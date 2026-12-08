@@ -50,6 +50,12 @@ order, reserve stock or collect payment. Sales confirms availability, final
 pricing, VAT and delivery. Invalid/unavailable lines must be corrected before
 submission. Retrying the same request opens its existing quotation.
 
+See [Terms](https://testing.greenleafpacific.com/terms) for the calculation in Fiji dollars, [Shipping](https://testing.greenleafpacific.com/shipping)
+for delivery and [Returns](https://testing.greenleafpacific.com/returns) to request a change or cancellation.
+Give sales your reference. Keep card details out of notes and email.
+[Payment security](https://testing.greenleafpacific.com/payment-security) describes the planned Windcave redirect.
+Online card payments are currently unavailable.
+
 ## Customer Account
 
 1. Open `/account`.
@@ -63,10 +69,14 @@ submission. Retrying the same request opens its existing quotation.
 For purchases made on the former storefront, select **Orders from the previous website** to contact sales.
 
 Use **Load older records** to view older records. A new request appears under quotations
-as **Under review**. When sales issues a quotation or creates an order in ERP,
-refresh your account to see the current status. Orders can be confirmed, on hold,
-partially delivered, completed or cancelled. A quotation and a sales order are
-different documents; submitting a basket creates the quotation request first.
+as **Under review**. Refresh your account after sales issues the quotation.
+Draft requests show quantities without prices. Internal drafts of orders and
+invoices are hidden. Cancelled documents can remain in your history.
+
+Check the currency next to each amount. The invoice total and its outstanding
+balance can use different currencies. If an amount is unavailable, ask sales
+to confirm it before paying. If your session expires while you open a document
+or load more history, sign in again.
 
 ## Recover Your Password
 
