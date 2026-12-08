@@ -156,6 +156,13 @@ for (const user of [{ enabled: false, userType: "Website User" }, { enabled: fal
   f.access({ user, customerNames: ["EXISTING"] });
   check((await f.service.complete("register", f.details())).error === "customer_access_unavailable" && !f.credentials.size, "Disabled ERP users cannot self-register regardless of user type");
 }
+{
+  const f = fixture();
+  f.access({ user: null, customerNames: ["ONE", "TWO"] });
+  await f.service.request("register", "buyer@example.com");
+  const result = await f.service.complete("register", f.details());
+  check(result.error === "customer_access_unavailable" && !f.credentials.size, "Ambiguous Customer links never auto-select the first company");
+}
 for (const customerNames of [[], ["EXISTING-CUSTOMER"]]) {
   const f = fixture();
   const user = Object.freeze({ enabled: true, userType: "System User", roles: Object.freeze(["Employee"]), name: "buyer@example.com" });

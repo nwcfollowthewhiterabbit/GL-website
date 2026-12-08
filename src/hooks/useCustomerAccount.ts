@@ -40,6 +40,11 @@ const actionErrors: Record<string, string> = {
   too_many_requests: "Too many attempts. Please wait a few minutes before trying again."
 };
 
+function notifyAccountChange() {
+  try { window.localStorage.setItem("greenleaf.accountChanged", crypto.randomUUID()); }
+  catch { /* Response scope still protects reads when storage is unavailable. */ }
+}
+
 export function useCustomerAccount(isAccountRoute: boolean) {
   const [link] = useState(captureAccountLink);
   const tokenRef = useRef(link.token);
@@ -61,7 +66,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
   const [historyMore, setHistoryMore] = useState({ quotes: false, orders: false, invoices: false });
   const historyOffsets = useRef({ quotes: 0, orders: 0, invoices: 0 });
   const requestGeneration = useRef(0);
-  const accountIdentity = useRef("");
+  const accountScope = useRef("");
 
   // Invalidate in-flight reads before clearing state. A late response must never
   // repopulate private documents or sign out a subsequent account.
@@ -75,7 +80,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
 
   function clearAccount(message: string) {
     invalidateReads();
-    accountIdentity.current = "";
+    accountScope.current = "";
     tokenRef.current = "";
     setSession(null);
     setEmail("");
@@ -100,9 +105,9 @@ export function useCustomerAccount(isAccountRoute: boolean) {
     else setStatus(fallback);
   }
 
-  function applySession(account: AccountSession) {
-    if (accountIdentity.current !== account.email) invalidateReads();
-    accountIdentity.current = account.email;
+  function applySession(account: AccountSession & { scope: string }) {
+    if (accountScope.current !== account.scope) invalidateReads();
+    accountScope.current = account.scope;
     setSession(account);
     setEmail(account.email);
     setHistoryMore({ quotes: account.quotes.length >= 20, orders: account.orders.length >= 20, invoices: account.invoices.length >= 20 });
@@ -139,7 +144,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
       })
       .catch((error) => {
         // A guest probe also returns 401. Preserve registration/reset links.
-        if (ignore || generation !== requestGeneration.current || !accountIdentity.current) return;
+        if (ignore || generation !== requestGeneration.current || !accountScope.current) return;
         if (error?.status === 401) expireSession();
         else clearAccount("Account data could not be loaded. Please sign in again.");
       })
@@ -169,6 +174,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
     try {
       const result = await loginAccount(email, password);
       if (!result.ok) { setStatus("Incorrect email or password."); return; }
+      notifyAccountChange();
       requestGeneration.current += 1;
       const generation = requestGeneration.current;
       const account = await fetchAccountSession();
@@ -204,6 +210,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
           ? "Check your inbox for the next step. If this email can be registered, we have sent a verification link. Already registered? Sign in or reset your password."
           : "If an active account matches this email, we have sent a password reset link. Check your inbox and spam folder.");
       } else if (authMode === "register-complete") {
+        notifyAccountChange();
         tokenRef.current = "";
         setPassword("");
         setConfirmPassword("");
@@ -218,6 +225,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
           setStatus("Account created. You can now send your basket for a quote.");
         } catch { setStatus("Account created. Sign in with your email and new password."); }
       } else {
+        notifyAccountChange();
         clearAccount("Password updated. Sign in with your new password.");
       }
     } catch { setStatus("We could not reach the account service. Please try again."); }
@@ -245,7 +253,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
     setHistoryLoading(kind);
     const generation = requestGeneration.current;
     try {
-      const page = await fetchAccountHistory(kind, historyOffsets.current[kind]);
+      const page = await fetchAccountHistory(kind, historyOffsets.current[kind], accountScope.current);
       if (generation !== requestGeneration.current) return;
       const records = page[kind] || [];
       setSession((current) => {
@@ -262,14 +270,14 @@ export function useCustomerAccount(isAccountRoute: boolean) {
     }
   }
 
-  async function loadDetail(name: string, kind: string, loader: (name: string) => Promise<AccountDocumentDetail>) {
+  async function loadDetail(name: string, kind: string, loader: (name: string, scope: string) => Promise<AccountDocumentDetail>) {
     if (!session) { setStatus(`Sign in to view ${kind} details.`); return; }
     const generation = requestGeneration.current;
     setIsDetailLoading(true);
     setDetail(null);
     setStatus(`Loading ${kind} details...`);
     try {
-      const result = await loader(name);
+      const result = await loader(name, accountScope.current);
       if (generation !== requestGeneration.current) return;
       setDetail(result);
       setStatus("");
@@ -281,11 +289,21 @@ export function useCustomerAccount(isAccountRoute: boolean) {
   }
 
   useEffect(() => {
-    function syncLogout(event: StorageEvent) {
-      if (event.key === "greenleaf.signedOut") window.location.reload();
+    function syncAccount(event: StorageEvent) {
+      if (event.key !== "greenleaf.accountChanged" && event.key !== "greenleaf.signedOut") return;
+      // A guest may still be completing a single-use registration or reset link.
+      if (accountScope.current) expireSession();
+      else invalidateReads();
     }
-    window.addEventListener("storage", syncLogout);
-    return () => window.removeEventListener("storage", syncLogout);
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload();
+    }
+    window.addEventListener("storage", syncAccount);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      window.removeEventListener("storage", syncAccount);
+      window.removeEventListener("pageshow", restore);
+    };
   }, []);
 
   async function logout() {
@@ -296,7 +314,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
       return;
     }
     if (generation === requestGeneration.current) clearAccount("Signed out.");
-    try { window.localStorage.setItem("greenleaf.signedOut", String(Date.now())); } catch { /* Optional cross-tab notification. */ }
+    notifyAccountChange();
   }
 
   function captureSession() {

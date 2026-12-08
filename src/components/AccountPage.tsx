@@ -386,7 +386,7 @@ export function AccountPage({
             <span>Account activity</span>
             <h2>Your requests and orders</h2>
           </div>
-          <p>Quote requests appear here first. Confirmed orders and invoices are added as Green Leaf processes your request. <a href="/previous-orders">Orders from the previous website</a></p>
+          <p>Only quote requests, orders and invoices linked to you appear here. Contact Green Leaf if a document is missing. <a href="/previous-orders">Orders from the previous website</a></p>
         </div>
 
         <div className="account-next-actions account-panel--wide">

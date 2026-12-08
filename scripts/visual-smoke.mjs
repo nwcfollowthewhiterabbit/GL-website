@@ -463,7 +463,7 @@ async function main() {
         const originalFetch = window.fetch.bind(window);
         const json = (value) => new Response(JSON.stringify(value), {
           status: 200,
-          headers: { "Content-Type": "application/json" }
+          headers: { "Content-Type": "application/json", "X-Account-Scope": "fixture-A" }
         });
         window.fetch = (input, options) => {
           const url = typeof input === "string" ? input : input.url;

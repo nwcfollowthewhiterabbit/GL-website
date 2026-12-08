@@ -87,7 +87,7 @@ Current local API endpoints:
 - `GET /api/catalog/products/:sku`
 - `GET /api/catalog/item-groups`
 - `GET /api/catalog/facets`
-- `GET /api/files/:filename`
+- `GET /api/files/:filename` for published product images only
 - `POST /api/quote-requests`
 - `GET /api/sync/status`
 - `GET /api/sync/legacy-rules`

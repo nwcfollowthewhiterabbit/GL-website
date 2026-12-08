@@ -132,7 +132,7 @@ export type RecentQuote = {
   status: string;
   orderType?: string;
   creation?: string;
-  marker: string;
+  marker?: string;
 };
 
 export type CustomerOrder = {

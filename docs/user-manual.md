@@ -66,6 +66,8 @@ Online card payments are currently unavailable.
    status.
 6. Select **Sign out** when finished on a shared device. This closes the current browser session. Your other devices stay signed in. Contact and delivery fields are cleared when you sign out or reload. Your product basket stays in this browser.
 
+You see only documents linked to your own account. A colleague at the same company has a separate history. If a document is missing, contact Green Leaf sales with its reference so they can check the link. Use a personal email address and keep your sign-in details private.
+
 For purchases made on the former storefront, select **Orders from the previous website** to contact sales.
 
 Use **Load older records** to view older records. A new request appears under quotations

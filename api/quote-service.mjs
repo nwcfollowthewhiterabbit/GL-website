@@ -1,3 +1,4 @@
+import { documentIdentity, identitySql, quoteAccessSql } from "./document-access.mjs";
 import { documentTotal } from "./document-money.mjs";
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import crypto from "node:crypto";
@@ -164,50 +165,6 @@ async function getErpItemsBySku(skus) {
   return items;
 }
 
-async function findCustomerByEmail(email) {
-  if (!email) return null;
-  const [rows] = await getErpPool().execute(
-    "SELECT name, customer_name FROM `tabCustomer` WHERE BINARY LOWER(email_id) = BINARY :email LIMIT 1",
-    { email }
-  );
-  return rows[0] || null;
-}
-
-function buildCustomerName(customer) {
-  return clean(customer.company) || clean(customer.contact) || clean(customer.email) || "Website Customer";
-}
-
-async function getOrCreateCustomer(customer) {
-  const email = clean(customer.email);
-  const existing = await findCustomerByEmail(email);
-  if (existing) return { name: existing.name, created: false };
-
-  if (!hasErpnextRestCredentials()) {
-    return {
-      name: `WEB-${(email || buildCustomerName(customer)).toLowerCase().replace(/\s+/g, "-").slice(0, 120)}`,
-      created: false,
-      pendingCreate: true
-    };
-  }
-
-  const customerFields = await hasCustomFields("Customer", ["website_origin", "website_last_quote_request"]);
-  const customerDoc = {
-    customer_name: buildCustomerName(customer).slice(0, 140),
-    customer_group: process.env.ERP_CUSTOMER_GROUP || DEFAULTS.customerGroup,
-    territory: process.env.ERP_TERRITORY || DEFAULTS.territory,
-    customer_type: "Company",
-    email_id: email || undefined,
-    mobile_no: clean(customer.phone) || undefined
-  };
-
-  if (customerFields.website_origin) customerDoc.website_origin = "greenleaf-storefront";
-  if (customerFields.website_last_quote_request) customerDoc.website_last_quote_request = new Date().toISOString().slice(0, 19).replace("T", " ");
-
-  const created = await createDoc("Customer", customerDoc);
-
-  return { name: created.name, created: true };
-}
-
 export function quoteRequestFingerprint(payload = {}) {
   const customer = payload.customer || payload;
   const binding = {
@@ -224,7 +181,7 @@ export function quoteRequestFingerprint(payload = {}) {
 }
 
 export function quoteLookupSql(fields) {
-  const columns = ["name", "enq_det",
+  const columns = ["name", "quotation_to", "party_name", "enq_det",
     fields.website_quote_id ? "website_quote_id" : "NULL AS website_quote_id",
     fields.website_customer_email ? "website_customer_email" : "NULL AS website_customer_email",
     fields.website_payload ? "website_payload" : "NULL AS website_payload"];
@@ -236,25 +193,30 @@ export function quoteLookupSql(fields) {
   return `SELECT ${columns.join(", ")} FROM \`tabQuotation\` WHERE ${where} ORDER BY creation DESC LIMIT 2`;
 }
 
-export function quoteReplayMatches(row, payload) {
+export function quoteReplayMatches(row, payload, customer) {
+  if (!customer || row.quotation_to !== "Customer" || row.party_name !== customer) return false;
   try {
     const stored = JSON.parse(row.website_payload || "null");
     if (!stored || stored.id !== payload.id || !stored.customer?.email) return false;
     const email = clean(payload.customer?.email || payload.email).toLowerCase();
     if (clean(stored.customer.email).toLowerCase() !== email) return false;
-    if (row.website_customer_email && clean(row.website_customer_email).toLowerCase() !== email) return false;
+    if (!email || clean(row.website_customer_email).toLowerCase() !== email) return false;
     return quoteRequestFingerprint(stored) === quoteRequestFingerprint(payload);
   } catch {
     return false;
   }
 }
 
-async function existingQuotationByMarker(marker, id, payload) {
+async function existingQuotationByMarker(marker, id, payload, account) {
   const fields = await hasCustomFields("Quotation", ["website_quote_id", "website_customer_email", "website_payload"]);
   const [rows] = await getErpPool().execute(quoteLookupSql(fields), { id, marker });
   if (!rows.length) return null;
-  if (rows.length !== 1 || !quoteReplayMatches(rows[0], payload)) return { conflict: true };
-  return { name: rows[0].name };
+  if (rows.length !== 1 || !quoteReplayMatches(rows[0], payload, account.customer)) return { conflict: true };
+  const [owned] = await getErpPool().execute(
+    `${quoteAccessSql} SELECT name FROM visible_quotes WHERE BINARY name = BINARY :name`,
+    { ...documentIdentity(account), name: rows[0].name }
+  );
+  return owned[0] || { conflict: true };
 }
 
 export async function withQuoteRequestLock(id, operation, openConnection = null) {
@@ -278,8 +240,8 @@ export async function withQuoteRequestLock(id, operation, openConnection = null)
   }
 }
 
-export function coalesceQuoteRequest(payload, operation) {
-  const fingerprint = quoteRequestFingerprint(payload);
+export function coalesceQuoteRequest(payload, operation, websiteAccount) {
+  const fingerprint = JSON.stringify([websiteAccount, quoteRequestFingerprint(payload)]);
   const requestKey = payload.id.toLowerCase();
   const existing = inFlightQuoteRequests.get(requestKey);
   if (existing) {
@@ -336,7 +298,7 @@ export function resolveSellingLines(lines, erpItems) {
   return { missing, validLines };
 }
 
-export async function prepareQuoteRequest(payload = {}, account = null) {
+async function prepareQuoteRequest(payload, account) {
   const id = normalizeQuoteRequestId(payload.id);
   const marker = quoteMarkerFromId(id);
   const customer = payload.customer || {
@@ -367,13 +329,10 @@ export async function prepareQuoteRequest(payload = {}, account = null) {
     onlinePaymentEnabled: false
   };
 
-  const duplicate = await existingQuotationByMarker(marker, id, { ...payload, id });
+  const duplicate = await existingQuotationByMarker(marker, id, { ...payload, id }, account);
   const duplicateQuotation = duplicate?.name || null;
   const requestConflict = Boolean(duplicate?.conflict);
-  // Invalid or repeated requests must not create a new Customer as a side effect.
-  const erpCustomer = validLines.length && !missing.length && !duplicateQuotation && !requestConflict
-    ? account?.customer ? { name: account.customer, created: false } : await getOrCreateCustomer(normalizedCustomer)
-    : { name: "", created: false };
+  const erpCustomer = { name: account.customer, created: false };
 
   const notes = [
     marker,
@@ -419,20 +378,20 @@ export async function prepareQuoteRequest(payload = {}, account = null) {
     "website_payload"
   ]);
 
-  if (quotationFields.website_quote_id) quotationDoc.website_quote_id = id;
-  if (quotationFields.website_source) quotationDoc.website_source = "greenleaf-storefront";
-  if (quotationFields.website_customer_email) quotationDoc.website_customer_email = normalizedCustomer.email || undefined;
-  if (quotationFields.website_payload) {
-    quotationDoc.website_payload = JSON.stringify({
-      id,
-      marker,
-      customer: normalizedCustomer,
-      lines,
-      fulfillment,
-      missing,
-      notes: clean(payload.notes)
-    });
-  }
+  if (!Object.values(quotationFields).every(Boolean)) throw new Error("website_quote_ownership_fields_missing");
+  quotationDoc.website_quote_id = id;
+  quotationDoc.website_source = "greenleaf-storefront";
+  quotationDoc.website_customer_email = normalizedCustomer.email;
+  quotationDoc.website_payload = JSON.stringify({
+    id,
+    marker,
+    websiteAccount: account.websiteAccount,
+    customer: normalizedCustomer,
+    lines,
+    fulfillment,
+    missing,
+    notes: clean(payload.notes)
+  });
 
   return {
     id,
@@ -521,14 +480,19 @@ async function createQuoteRequestOnce(payload = {}, account = null) {
 }
 
 export async function createQuoteRequest(payload = {}, account = null) {
-  if (account) {
-    const bound = bindQuoteToAccount(payload, account);
-    if (bound.error) return { mode: "validation_failed", error: bound.error };
-    payload = bound.payload;
-  }
+  const bound = bindQuoteToAccount(payload, account);
+  if (bound.error) return { mode: "validation_failed", error: bound.error };
+  const identity = documentIdentity(account);
+  if (!identity) return { mode: "validation_failed", error: "not_authenticated" };
+  const [[websiteAccount]] = await getErpPool().execute(
+    `${identitySql} SELECT credential_id AS id, customer, CAST(registered AS CHAR) AS registered FROM personal`, identity
+  );
+  if (!websiteAccount) return { mode: "validation_failed", error: "customer_access_unavailable" };
+  account = { ...identity, websiteAccount };
+  payload = bound.payload;
   const requestPayload = structuredClone({ ...payload, id: normalizeQuoteRequestId(payload.id) });
   return coalesceQuoteRequest(requestPayload, () =>
-    withQuoteRequestLock(requestPayload.id, () => createQuoteRequestOnce(requestPayload, account))
+    withQuoteRequestLock(requestPayload.id, () => createQuoteRequestOnce(requestPayload, account)), websiteAccount
   );
 }
 
@@ -551,49 +515,6 @@ export async function getRecentWebsiteQuotes(limit = 12) {
     transactionDate: row.transaction_date,
     ...documentTotal(row),
     status: row.status,
-    creation: row.creation,
-    marker: String(row.enq_det || "").split("\n")[0] || ""
-  }));
-}
-
-export async function getWebsiteQuotesByEmail(email, limit = 20) {
-  const cleanEmail = clean(email).toLowerCase();
-  if (!cleanEmail) return [];
-
-  const hasWebsiteEmail = await hasCustomField("Quotation", "website_customer_email");
-  const maxLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
-  const [rows] = hasWebsiteEmail
-    ? await getErpPool().execute(
-        `
-          SELECT name, owner, party_name, transaction_date, valid_till, currency, grand_total, status, order_type, creation, enq_det, website_customer_email
-          FROM \`tabQuotation\`
-          WHERE website_customer_email = :email
-             OR enq_det LIKE :emailMarker
-          ORDER BY creation DESC
-          LIMIT :limit
-        `,
-        { email: cleanEmail, emailMarker: `%Email: ${cleanEmail}%`, limit: maxLimit }
-      )
-    : await getErpPool().execute(
-        `
-          SELECT name, owner, party_name, transaction_date, valid_till, currency, grand_total, status, order_type, creation, enq_det
-          FROM \`tabQuotation\`
-          WHERE enq_det LIKE :emailMarker
-          ORDER BY creation DESC
-          LIMIT :limit
-        `,
-        { emailMarker: `%Email: ${cleanEmail}%`, limit: maxLimit }
-      );
-
-  return rows.map((row) => ({
-    name: row.name,
-    owner: row.owner,
-    customer: row.party_name,
-    transactionDate: row.transaction_date,
-    validTill: row.valid_till,
-    ...documentTotal(row),
-    status: row.status,
-    orderType: row.order_type || "",
     creation: row.creation,
     marker: String(row.enq_det || "").split("\n")[0] || ""
   }));

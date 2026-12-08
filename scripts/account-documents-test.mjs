@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import {
-  getAccountInvoiceDetailByEmail, getAccountOrderDetailByEmail, getAccountQuotationDetailByEmail,
-  getCustomerInvoicesByEmail, getCustomerOrdersByEmail, getCustomerQuotesForAccount, getWebsiteCustomerAccessList
+  getAccountInvoiceDetail, getAccountOrderDetail, getAccountQuotationDetail,
+  getCustomerInvoicesForAccount, getCustomerOrdersForAccount, getCustomerQuotesForAccount, getWebsiteCustomerAccessList
 } from "../api/account-service.mjs";
 import { getErpPool } from "../api/erpnext-db.mjs";
 import { websiteMigrationIds } from "../api/migrations/runner.mjs";
@@ -26,6 +26,7 @@ const migrations = await Promise.all(websiteMigrationIds().map(async id => {
 }));
 const email = "buyer@example.test";
 const customer = "GL-WEB-E2E-ACCOUNT";
+const account = { email, customer };
 const invoice = { name: "INV1", company: "GL", customer, currency: "AUD", party_account_currency: "FJD",
   grand_total: "120.00", outstanding_amount: "150.00", status: "Partly Paid", docstatus: 1 };
 const event = { name: "EVENT1", request_id: "REQUEST-123", provider_session_id: "SESSION1", customer_email: email,
@@ -47,49 +48,41 @@ pool.execute = async (sql, params) => {
   }
   if (sql.includes("FROM `tabWebsite Payment Event`")) return [previousEvent ? [previousEvent] : []];
   if (sql.includes("UPDATE `tabWebsite Payment Event`")) return [{ affectedRows: 1 }];
-  if (sql.includes("FROM `tabSales Invoice`\n")) {
+  if (sql.includes("FROM visible_invoices\n")) {
     assert.match(sql, /party_account_currency/);
     assert.match(sql, /docstatus = 1/);
     return [[invoice]];
   }
-  if (sql.includes("FROM `tabQuotation` q")) {
-    assert.match(sql, /q.currency, CASE WHEN q.docstatus IN \(1, 2\) THEN q.grand_total END/);
+  if (sql.includes("FROM visible_quotes d")) {
+    assert.match(sql, /CASE WHEN d.docstatus IN \(1, 2\) THEN d.grand_total END/);
     const rows = [{ name: "DRAFT", issued_total: null }, { name: "ISSUED", issued_total: "12" }];
-    return [rows.filter(r => !params.name || r.name === params.name).map(r => ({ ...r, currency: "NZD", party_name: customer }))];
+    return [rows.filter(r => !params.name || r.name === params.name).map(r => ({
+      ...r, currency: "NZD", party_name: customer, line_id: "L", item_code: "ITEM", qty: 1, rate: 12, amount: 12
+    }))];
   }
-  if (sql.includes("FROM `tabQuotation Item`")) {
-    assert.equal(sql.includes(", rate, amount"), params.name === "ISSUED");
-    return [[{ item_code: "ITEM", qty: 1, ...(params.name === "ISSUED" ? { rate: 12, amount: 12 } : {}) }]];
-  }
-  if (/FROM `tabSales (Order|Invoice) Item`/.test(sql)) return [[{ item_code: "ITEM", qty: 1, rate: "120", amount: "120" }]];
-  if (/FROM `tabSales (Order|Invoice)` (so|si)/.test(sql)) {
-    const alias = sql.includes("tabSales Invoice") ? "si" : "so";
-    assert.ok(sql.includes(alias + ".currency"));
-    if (alias === "si") assert.match(sql, /si.party_account_currency/);
-    assert.match(sql, /docstatus IN \(1, 2\)\s+AND \(BINARY .* OR s[oi]\.customer IN/);
+  if (/FROM visible_(orders|invoices) d/.test(sql)) {
+    assert.match(sql, /docstatus IN \(1, 2\)/);
     return [params.name === "DRAFT" ? [] : [{ ...invoice, status: "Cancelled" }]];
   }
-  if (sql.includes("FROM `tabCustomer`")) return [[{ name: customer, email_id: email }]];
-  if (/FROM `tab(User|Contact)`/.test(sql)) return [[]];
   throw new Error("Unexpected query: " + sql);
 };
 try {
   await getWebsiteCustomerAccessList();
-  const quotes = await getCustomerQuotesForAccount(email);
+  const quotes = await getCustomerQuotesForAccount(account);
   assert.equal(quotes[1].currency, "NZD");
-  const draft = await getAccountQuotationDetailByEmail(email, "DRAFT");
+  const draft = await getAccountQuotationDetail(account, "DRAFT");
   assert.doesNotMatch(JSON.stringify([quotes[0], draft]), /"(grandTotal|currency|rate|amount)":/);
-  const issued = await getAccountQuotationDetailByEmail(email, "ISSUED");
+  const issued = await getAccountQuotationDetail(account, "ISSUED");
   assert.equal(issued.currency, "NZD");
   assert.equal(issued.lines[0].rate, 12);
-  for (const [list, detail] of [[getCustomerOrdersByEmail, getAccountOrderDetailByEmail],
-    [getCustomerInvoicesByEmail, getAccountInvoiceDetailByEmail]]) {
-    assert.equal(await detail(email, "DRAFT"), null);
-    for (const doc of [(await list(email))[0], await detail(email, "ISSUED")]) {
+  for (const [list, detail] of [[getCustomerOrdersForAccount, getAccountOrderDetail],
+    [getCustomerInvoicesForAccount, getAccountInvoiceDetail]]) {
+    assert.equal(await detail(account, "DRAFT"), null);
+    for (const doc of [(await list(account))[0], await detail(account, "ISSUED")]) {
       assert.equal(doc.status, "Cancelled");
       assert.equal(doc.currency, "AUD");
       assert.equal(doc.grandTotal, 120);
-      if (list === getCustomerInvoicesByEmail) {
+      if (list === getCustomerInvoicesForAccount) {
         assert.equal(doc.outstandingCurrency, "FJD");
         assert.equal(doc.outstandingAmount, 150);
       }
@@ -100,11 +93,11 @@ try {
   for (const [currency, party, docstatus] of [["AUD", "FJD", 1], ["AUD", "AUD", 1], ["FJD", null, 1], ["FJD", "FJD", 0], ["FJD", "FJD", 2]]) {
     Object.assign(invoice, { currency, party_account_currency: party, docstatus });
     for (previousEvent of [null, event]) {
-      assert.equal((await createPaymentSessionForAccount(email, request, noGateway)).error, "payable_document_not_found");
+      assert.equal((await createPaymentSessionForAccount(account, request, noGateway)).error, "payable_document_not_found");
     }
   }
   invoice.docstatus = 1;
-  assert.equal((await createPaymentSessionForAccount(email, request, noGateway)).reused, true);
+  assert.equal((await createPaymentSessionForAccount(account, request, noGateway)).reused, true);
   invoice.party_account_currency = "AUD";
   const approved = async () => Response.json({
     id: event.provider_session_id, merchantReference: event.request_id, currency: "FJD", amount: event.amount,

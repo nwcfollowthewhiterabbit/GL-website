@@ -49,3 +49,7 @@ notification, amount mismatch и invalid provider result. ERP effect созда�
 Приемка завершена, когда `npm run verify`, public smoke, visual smoke, exact SHA,
 container status и применимые role scenarios подтверждены для одного release
 commit. Payment production approval является отдельным gate.
+
+## Личная история
+
+`npm run test:integration` проверяет два контакта одного клиента, общий адрес, вторую компанию, смешанные и неполные строки, пагинацию, прямые запросы и недоступность чужой платёжной сессии. Тест использует SQLite в памяти. В CI команда `TEST_DISPOSABLE_MARIADB=true npm run test:integration` повторяет проверки во временном контейнере MariaDB. Не запускать создание фикстур в базе ERP. На изолированной копии с локальным почтовым ящиком проверить регистрацию, свою заявку, повтор, чужой номер, выход и отзыв сессии. Очистить только созданные проверкой записи и сверить остатки.

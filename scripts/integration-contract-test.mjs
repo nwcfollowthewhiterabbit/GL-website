@@ -19,7 +19,6 @@ process.env.ERP_PAYMENT_PAID_TO = "Windcave Clearing - GL";
 process.env.ERPNEXT_API_KEY = "test-api-key";
 process.env.ERPNEXT_API_SECRET = "test-api-secret";
 
-const { isDocumentWithinCustomerAccess } = await import("../api/account-service.mjs");
 const { verifyWindcaveNotification } = await import("../api/payment-service.mjs");
 const {
   buildPaymentEntry,
@@ -46,26 +45,6 @@ const expiredRead = cachePublicRead(async () => ++publicReads, 0);
 assert.deepEqual(await Promise.all([expiredRead(), expiredRead()]), [3, 3]);
 assert.equal(await expiredRead(), 4);
 
-const buyerAccess = {
-  email: "buyer@example.com",
-  customerNames: ["CUS-0001"]
-};
-assert.equal(
-  isDocumentWithinCustomerAccess({ customer: "CUS-0001" }, buyerAccess),
-  true,
-  "linked customer documents must be visible"
-);
-assert.equal(
-  isDocumentWithinCustomerAccess({ websiteCustomerEmail: "BUYER@example.com" }, buyerAccess),
-  true,
-  "email-scoped quotations must be visible"
-);
-assert.equal(
-  isDocumentWithinCustomerAccess({ customer: "CUS-0002", websiteCustomerEmail: "other@example.com" }, buyerAccess),
-  false,
-  "another customer's documents must remain isolated"
-);
-
 assert.equal(normalizeQuoteRequestId(" GLQ/123% "), "GLQ-123");
 assert.equal(quoteMarkerFromId("GLQ/123%"), "Green Leaf Website Quote #GLQ-123");
 assert.equal(
@@ -78,14 +57,18 @@ const quoteRequest = {
   id: "GLQ-A_B", customer: { company: "Example", contact: "Buyer", email: "buyer@example.com", phone: "123", location: "Nadi" },
   lines: [{ sku: "ITEM-1", qty: 2 }], notes: "Please confirm"
 };
-const existingQuote = { website_customer_email: "buyer@example.com", website_payload: JSON.stringify(quoteRequest) };
-assert.equal(quoteReplayMatches(existingQuote, quoteRequest), true);
-assert.equal(quoteReplayMatches(existingQuote, { ...quoteRequest, id: "GLQ-A" }), false, "a request ID prefix must not replay another quote");
-assert.equal(quoteReplayMatches(existingQuote, { ...quoteRequest, customer: { ...quoteRequest.customer, email: "other@example.com" } }), false);
-assert.equal(quoteReplayMatches(existingQuote, { ...quoteRequest, lines: [{ sku: "ITEM-1", qty: 3 }] }), false);
-assert.equal(quoteReplayMatches(existingQuote, { ...quoteRequest, notes: "Changed terms" }), false);
-assert.equal(quoteReplayMatches({ website_payload: "invalid-json" }, quoteRequest), false);
-assert.equal(quoteReplayMatches({ website_payload: null }, quoteRequest), false, "unbound legacy requests must fail closed");
+const matches = (row, payload) => quoteReplayMatches(row, payload, "ACME");
+const existingQuote = { quotation_to: "Customer", party_name: "ACME", website_customer_email: "buyer@example.com", website_payload: JSON.stringify(quoteRequest) };
+assert.equal(matches(existingQuote, quoteRequest), true);
+assert.equal(quoteReplayMatches(existingQuote, quoteRequest, "OTHER"), false);
+assert.equal(matches({ ...existingQuote, quotation_to: "Lead" }, quoteRequest), false);
+assert.equal(matches({ ...existingQuote, website_customer_email: null }, quoteRequest), false);
+assert.equal(matches(existingQuote, { ...quoteRequest, id: "GLQ-A" }), false, "a request ID prefix must not replay another quote");
+assert.equal(matches(existingQuote, { ...quoteRequest, customer: { ...quoteRequest.customer, email: "other@example.com" } }), false);
+assert.equal(matches(existingQuote, { ...quoteRequest, lines: [{ sku: "ITEM-1", qty: 3 }] }), false);
+assert.equal(matches(existingQuote, { ...quoteRequest, notes: "Changed terms" }), false);
+assert.equal(matches({ website_payload: "invalid-json" }, quoteRequest), false);
+assert.equal(matches({ website_payload: null }, quoteRequest), false, "unbound legacy requests must fail closed");
 assert.notEqual(quoteRequestFingerprint(quoteRequest), quoteRequestFingerprint({ ...quoteRequest, customer: { ...quoteRequest.customer, email: "other@example.com" } }));
 for (const fields of [{ website_quote_id: true, website_payload: true, website_customer_email: true }, {}]) {
   const query = quoteLookupSql(fields);
@@ -97,12 +80,13 @@ assert.ok(quoteLookupSql({ website_quote_id: true }).includes("website_quote_id 
 let releaseQuote;
 let operations = 0;
 const quoteOperation = () => { operations += 1; return new Promise((resolve) => { releaseQuote = resolve; }); };
-const firstQuote = coalesceQuoteRequest(quoteRequest, quoteOperation);
-const sameQuote = coalesceQuoteRequest(quoteRequest, quoteOperation);
-const conflictingQuote = await coalesceQuoteRequest({ ...quoteRequest, customer: { ...quoteRequest.customer, email: "other@example.com" } }, quoteOperation);
+const firstQuote = coalesceQuoteRequest(quoteRequest, quoteOperation, "ACME");
+const sameQuote = coalesceQuoteRequest(quoteRequest, quoteOperation, "ACME");
+assert.equal((await coalesceQuoteRequest(quoteRequest, quoteOperation, "OTHER")).error, "request_id_conflict");
+const conflictingQuote = await coalesceQuoteRequest({ ...quoteRequest, customer: { ...quoteRequest.customer, email: "other@example.com" } }, quoteOperation, "ACME");
 assert.equal(conflictingQuote.error, "request_id_conflict");
 assert.equal(conflictingQuote.quotation, undefined, "a conflict must not disclose the first quotation");
-const caseConflict = await coalesceQuoteRequest({ ...quoteRequest, id: quoteRequest.id.toLowerCase() }, quoteOperation);
+const caseConflict = await coalesceQuoteRequest({ ...quoteRequest, id: quoteRequest.id.toLowerCase() }, quoteOperation, "ACME");
 assert.equal(caseConflict.error, "request_id_conflict", "case aliases sharing the ERP unique key must not create concurrent writes");
 assert.equal(operations, 1);
 releaseQuote({ quotation: "QTN-TEST" });
@@ -238,4 +222,6 @@ assert.deepEqual(websiteMigrationIds(), [
 ]);
 
 await import("./account-documents-test.mjs");
+await (await import("./account-ownership-test.mjs")).testOwnershipInMemory();
+if (process.env.TEST_DISPOSABLE_MARIADB === "true") await import("./account-mariadb-test.mjs");
 console.log("Integration contract tests passed.");

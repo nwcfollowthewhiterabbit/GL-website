@@ -1,3 +1,4 @@
+import { documentIdentity, identitySql, quoteAccessSql, orderAccessSql, invoiceAccessSql } from "./document-access.mjs";
 import { amountOrNull, currencyCode, documentTotal, invoiceAmounts } from "./document-money.mjs";
 import { displayItemName, withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import crypto from "node:crypto";
@@ -128,9 +129,7 @@ function namedList(values, prefix = "value") {
   return Object.fromEntries(values.map((value, index) => [`${prefix}${index}`, value]));
 }
 
-function accountLine(row) {
-  // Draft quotation queries omit rates. Submitted business documents keep the original ERP copy.
-  const issued = row.rate !== undefined;
+function accountLine(row, issued) {
   const name = displayItemName(row.item_code, row.item_name || row.item_code);
   const description = row.description || "";
   return {
@@ -140,8 +139,8 @@ function accountLine(row) {
     qty: Number(row.qty || 0),
     uom: row.uom || row.stock_uom || "",
     ...(issued ? { rate: amountOrNull(row.rate), amount: amountOrNull(row.amount) } : {}),
-    image: row.image || null,
-    deliveryDate: row.delivery_date,
+    image: null,
+    deliveryDate: row.line_delivery_date,
     deliveredQty: row.delivered_qty === undefined ? undefined : Number(row.delivered_qty || 0),
     billedAmount: row.billed_amt === undefined ? undefined : Number(row.billed_amt || 0)
   };
@@ -200,7 +199,7 @@ async function getCustomersForContacts(contacts) {
   const params = namedList(contactNames, "contact");
   const [rows] = await getErpPool().execute(
     `
-      SELECT DISTINCT c.name, c.customer_name, c.email_id, c.mobile_no, c.customer_group, c.territory
+      SELECT DISTINCT c.name, c.customer_name, c.email_id, c.mobile_no, c.customer_group, c.territory, dl.parent AS linked_contact
       FROM \`tabCustomer\` c
       JOIN \`tabDynamic Link\` dl ON dl.link_doctype = 'Customer' AND dl.link_name = c.name
       WHERE dl.parenttype = 'Contact'
@@ -257,7 +256,7 @@ export async function resolveCustomerAccessByEmail(emailValue) {
   let source = customers.length ? "user_contact_customer" : "customer_email_fallback";
   if (!customers.length) customers = await getFallbackCustomersByEmail(email);
 
-  const customerNames = customers.map((customer) => customer.name).filter(Boolean);
+  const customerNames = [...new Set(customers.map((customer) => customer.name).filter(Boolean))];
   return {
     email,
     user,
@@ -265,12 +264,13 @@ export async function resolveCustomerAccessByEmail(emailValue) {
       name: contact.name,
       firstName: contact.first_name || "",
       lastName: contact.last_name || "",
-      email: contact.email_id || email,
+      email: contact.email_id || "",
+      customerNames: customers.filter(row => row.linked_contact === contact.name).map(row => row.name),
       phone: contact.mobile_no || contact.phone || "",
       user: contact.user || "",
       status: contact.status || ""
     })),
-    customers: customers.map((customer) => profileFromCustomer(customer, email)),
+    customers: customers.map((customer) => profileFromCustomer(customer, "")),
     customerNames,
     profile: profileFromCustomer(customers[0], email),
     source
@@ -282,30 +282,22 @@ export function isProvisionedWebsiteCustomerAccess(access, customerValue) {
   if (!customer || !access?.customerNames?.includes(customer)) return false;
 
   const email = normalizeEmail(access.email);
+  if (!email) return false;
+  const linked = (access.contacts || []).filter(contact => contact.customerNames?.includes(customer));
   const customerEmailMatches = access.customers?.some(
     (entry) => entry.name === customer && normalizeEmail(entry.email) === email
   );
-  const contactEmailMatches = access.contacts?.some(
+  const contactEmailMatches = linked.some(
     (contact) => normalizeEmail(contact.email) === email
   );
   const websiteUserMatches = Boolean(
     access.user?.enabled &&
       access.user.userType === "Website User" &&
       access.user.roles.includes(WEBSITE_CUSTOMER_ROLE) &&
-      access.contacts.some((contact) => normalizeEmail(contact.user) === email)
+      linked.some((contact) => normalizeEmail(contact.user) === email)
   );
 
   return Boolean(customerEmailMatches || contactEmailMatches || websiteUserMatches);
-}
-
-export function isDocumentWithinCustomerAccess(document, access) {
-  const documentEmail = normalizeEmail(document?.websiteCustomerEmail);
-  const customer = clean(document?.customer);
-  return Boolean(
-    access?.email &&
-      ((documentEmail && documentEmail === normalizeEmail(access.email)) ||
-        (customer && Array.isArray(access.customerNames) && access.customerNames.includes(customer)))
-  );
 }
 
 function passwordValue(value) {
@@ -503,285 +495,99 @@ export async function endAccountSession(req) {
   );
 }
 
-export async function getCustomerProfileByEmail(emailValue) {
-  return (await resolveCustomerAccessByEmail(emailValue)).profile;
+export async function getCustomerProfileForAccount(account) {
+  const identity = documentIdentity(account);
+  if (!identity) return null;
+  const [[row]] = await getErpPool().execute(`${identitySql}
+    SELECT customer AS name, customer_name, customer_group, territory,
+           CASE WHEN contact IS NOT NULL THEN COALESCE(NULLIF(mobile_no, ''), phone) END AS mobile_no FROM personal`, identity);
+  return row ? profileFromCustomer(row, identity.email) : null;
 }
 
-export async function getCustomerQuotesForAccount(emailValue, limit = 20, offset = 0) {
-  const access = await resolveCustomerAccessByEmail(emailValue);
-  const maxLimit = Math.min(Math.max(Math.trunc(Number(limit)) || 20, 1), 51);
-  const params = { email: access.email, limit: maxLimit, offset: Math.max(0, Math.trunc(Number(offset)) || 0) };
-  const customerClause = access.customerNames.length
-    ? `OR q.party_name IN (${placeholders(access.customerNames, "customer")})`
-    : "";
-  Object.assign(params, namedList(access.customerNames, "customer"));
-
-  const [rows] = await getErpPool().execute(
-    `
-      SELECT q.name, q.owner, q.party_name, q.transaction_date, q.valid_till, q.currency, CASE WHEN q.docstatus IN (1, 2) THEN q.grand_total END AS issued_total, q.status, q.order_type, q.creation, q.enq_det
-      FROM \`tabQuotation\` q
-      WHERE BINARY LOWER(IFNULL(q.website_customer_email, '')) = BINARY :email
-         ${customerClause}
-      ORDER BY q.creation DESC, q.name DESC
-      LIMIT :limit OFFSET :offset
-    `,
-    params
-  );
-
-  return rows.map((row) => ({
-    name: row.name,
-    owner: row.owner,
-    customer: row.party_name,
-    transactionDate: row.transaction_date,
-    validTill: row.valid_till,
-    ...(row.issued_total == null ? {} : { currency: currencyCode(row.currency), grandTotal: amountOrNull(row.issued_total) }),
-    status: row.status,
-    orderType: row.order_type || "",
-    creation: row.creation,
-    marker: String(row.enq_det || "").split("\n")[0] || ""
-  }));
-}
-
-export async function getCustomerOrdersByEmail(emailValue, limit = 20, offset = 0) {
-  const access = await resolveCustomerAccessByEmail(emailValue);
-  if (!access.email) return [];
-  const maxLimit = Math.min(Math.max(Math.trunc(Number(limit)) || 20, 1), 51);
-  const params = { email: access.email, limit: maxLimit, offset: Math.max(0, Math.trunc(Number(offset)) || 0) };
-  const customerClause = access.customerNames.length ? `OR so.customer IN (${placeholders(access.customerNames, "customer")})` : "";
-  Object.assign(params, namedList(access.customerNames, "customer"));
-
-  const [rows] = await getErpPool().execute(
-    `
-      SELECT so.name, so.customer, so.customer_name, so.transaction_date, so.delivery_date, so.currency, so.grand_total, so.status,
-             so.per_delivered, so.per_billed, so.creation
-      FROM \`tabSales Order\` so
-      JOIN \`tabCustomer\` c ON c.name = so.customer
-      WHERE so.docstatus IN (1, 2)
-        AND (BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email ${customerClause})
-      ORDER BY so.creation DESC, so.name DESC
-      LIMIT :limit OFFSET :offset
-    `,
-    params
-  );
-
-  return rows.map((row) => ({
-    name: row.name,
-    customer: row.customer_name || row.customer,
-    transactionDate: row.transaction_date,
-    deliveryDate: row.delivery_date,
-    ...documentTotal(row),
-    status: row.status,
-    perDelivered: Number(row.per_delivered || 0),
-    perBilled: Number(row.per_billed || 0),
-    creation: row.creation
-  }));
-}
-
-export async function getCustomerInvoicesByEmail(emailValue, limit = 20, offset = 0) {
-  const access = await resolveCustomerAccessByEmail(emailValue);
-  if (!access.email) return [];
-  const maxLimit = Math.min(Math.max(Math.trunc(Number(limit)) || 20, 1), 51);
-  const params = { email: access.email, limit: maxLimit, offset: Math.max(0, Math.trunc(Number(offset)) || 0) };
-  const customerClause = access.customerNames.length ? `OR si.customer IN (${placeholders(access.customerNames, "customer")})` : "";
-  Object.assign(params, namedList(access.customerNames, "customer"));
-
-  const [rows] = await getErpPool().execute(
-    `
-      SELECT si.name, si.customer, si.customer_name, si.posting_date, si.due_date, si.currency, si.party_account_currency, si.grand_total, si.outstanding_amount,
-             si.status, si.creation
-      FROM \`tabSales Invoice\` si
-      JOIN \`tabCustomer\` c ON c.name = si.customer
-      WHERE si.docstatus IN (1, 2)
-        AND (BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email ${customerClause})
-      ORDER BY si.creation DESC, si.name DESC
-      LIMIT :limit OFFSET :offset
-    `,
-    params
-  );
-
-  return rows.map((row) => ({
-    name: row.name,
-    customer: row.customer_name || row.customer,
-    postingDate: row.posting_date,
-    dueDate: row.due_date,
-    ...invoiceAmounts(row),
-    status: row.status,
-    creation: row.creation
-  }));
-}
-
-export async function getAccountQuotationDetailByEmail(emailValue, quotationName) {
-  const access = await resolveCustomerAccessByEmail(emailValue);
-  const name = clean(quotationName);
-  if (!access.email || !name) return null;
-  const params = { name, email: access.email };
-  const customerClause = access.customerNames.length
-    ? `OR q.party_name IN (${placeholders(access.customerNames, "customer")})`
-    : "";
-  Object.assign(params, namedList(access.customerNames, "customer"));
-
-  const [rows] = await getErpPool().execute(
-    `
-      SELECT q.name, q.owner, q.party_name, q.transaction_date, q.valid_till, q.currency, CASE WHEN q.docstatus IN (1, 2) THEN q.grand_total END AS issued_total, q.status, q.order_type,
-             q.creation, q.enq_det, q.contact_email, q.contact_mobile, q.terms, q.website_customer_email
-      FROM \`tabQuotation\` q
-      WHERE q.name = :name
-        AND (
-          BINARY LOWER(IFNULL(q.website_customer_email, '')) = BINARY :email
-          ${customerClause}
-        )
-      LIMIT 1
-    `,
-    params
-  );
-  const row = rows[0];
-  if (
-    !row ||
-    !isDocumentWithinCustomerAccess(
-      { customer: row.party_name, websiteCustomerEmail: row.website_customer_email },
-      access
-    )
-  ) {
-    return null;
+// The same access query runs before pagination, direct lookup and line reads.
+// Join lines in the detail statement so reassignment cannot race a second read.
+const documents = {
+  quote: {
+    access: quoteAccessSql, view: "visible_quotes", table: "Quotation",
+    columns: `d.party_name, d.transaction_date, d.valid_till, d.order_type,
+              CASE WHEN d.docstatus IN (1, 2) THEN d.grand_total END AS issued_total`,
+    detail: `CASE WHEN d.docstatus IN (1, 2) THEN l.rate END AS rate,
+             CASE WHEN d.docstatus IN (1, 2) THEN l.amount END AS amount`,
+    summary: row => ({
+      customer: row.party_name, transactionDate: row.transaction_date, validTill: row.valid_till,
+      orderType: row.order_type || "",
+      ...(row.issued_total == null ? {} : { currency: currencyCode(row.currency), grandTotal: amountOrNull(row.issued_total) })
+    })
+  },
+  order: {
+    access: orderAccessSql, view: "visible_orders", table: "Sales Order",
+    columns: `d.customer, d.customer_name, d.transaction_date, d.delivery_date, d.grand_total,
+              d.per_delivered, d.per_billed`,
+    detail: `d.delivery_status, d.billing_status, d.po_no, d.po_date, l.rate, l.amount,
+             l.delivery_date AS line_delivery_date, l.delivered_qty, l.billed_amt`,
+    summary: row => ({
+      customer: row.customer_name || row.customer, transactionDate: row.transaction_date,
+      deliveryDate: row.delivery_date, ...documentTotal(row),
+      perDelivered: Number(row.per_delivered || 0), perBilled: Number(row.per_billed || 0)
+    })
+  },
+  invoice: {
+    access: invoiceAccessSql, view: "visible_invoices", table: "Sales Invoice",
+    columns: `d.customer, d.customer_name, d.posting_date, d.due_date, d.party_account_currency,
+              d.grand_total, d.outstanding_amount`,
+    detail: "d.po_no, d.po_date, l.rate, l.amount",
+    summary: row => ({
+      customer: row.customer_name || row.customer, postingDate: row.posting_date,
+      dueDate: row.due_date, ...invoiceAmounts(row)
+    })
   }
+};
 
-  const [lineRows] = await getErpPool().execute(
-    `
-      SELECT item_code, item_name, description, qty, uom, stock_uom, image
-             ${row.issued_total == null ? "" : ", rate, amount"}
-      FROM \`tabQuotation Item\`
-      WHERE parent = :name
-      ORDER BY idx
-    `,
-    { name }
-  );
-
-  return {
-    type: "quote",
-    name: row.name,
-    owner: row.owner,
-    customer: row.party_name,
-    transactionDate: row.transaction_date,
-    validTill: row.valid_till,
-    ...(row.issued_total == null ? {} : { currency: currencyCode(row.currency), grandTotal: amountOrNull(row.issued_total) }),
-    status: row.status,
-    orderType: row.order_type || "",
-    creation: row.creation,
-    marker: String(row.enq_det || "").split("\n")[0] || "",
-    contactEmail: row.contact_email || access.email,
-    contactMobile: row.contact_mobile || "",
-    notes: row.enq_det || "",
-    terms: row.terms || "",
-    lines: lineRows.map(accountLine)
-  };
+function documentSummary(spec, row) {
+  return { name: row.name, status: row.status, creation: row.creation, ...spec.summary(row) };
 }
 
-export async function getAccountOrderDetailByEmail(emailValue, orderName) {
-  const access = await resolveCustomerAccessByEmail(emailValue);
-  const name = clean(orderName);
-  if (!access.email || !name) return null;
-  const params = { name, email: access.email };
-  const customerClause = access.customerNames.length ? `OR so.customer IN (${placeholders(access.customerNames, "customer")})` : "";
-  Object.assign(params, namedList(access.customerNames, "customer"));
+async function listDocuments(spec, account, limit, offset) {
+  const identity = documentIdentity(account);
+  if (!identity) return [];
+  const [rows] = await getErpPool().execute(`${spec.access}
+    SELECT d.name, d.status, d.creation, d.currency, ${spec.columns}
+    FROM ${spec.view} d
+    ORDER BY d.creation DESC, d.name DESC LIMIT :limit OFFSET :offset`, {
+    ...identity, limit: Math.min(Math.max(Math.trunc(Number(limit)) || 20, 1), 51),
+    offset: Math.max(0, Math.trunc(Number(offset)) || 0)
+  });
+  return rows.map(row => documentSummary(spec, row));
+}
 
-  const [rows] = await getErpPool().execute(
-    `
-      SELECT so.name, so.customer, so.customer_name, so.transaction_date, so.delivery_date, so.currency, so.grand_total, so.status,
-             so.delivery_status, so.billing_status, so.per_delivered, so.per_billed, so.contact_email, so.contact_phone,
-             so.po_no, so.po_date, so.terms, so.creation
-      FROM \`tabSales Order\` so
-      JOIN \`tabCustomer\` c ON c.name = so.customer
-      WHERE so.name = :name AND so.docstatus IN (1, 2)
-        AND (BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email ${customerClause})
-      LIMIT 1
-    `,
-    params
-  );
+async function documentDetail(type, account, documentName) {
+  const spec = documents[type];
+  const identity = documentIdentity(account);
+  const name = clean(documentName);
+  if (!identity || !name) return null;
+  const [rows] = await getErpPool().execute(`${spec.access}
+    SELECT d.name, d.status, d.creation, d.currency, ${spec.columns}, ${spec.detail},
+           l.name AS line_id, l.item_code, l.item_name, l.description, l.qty, l.uom, l.stock_uom
+    FROM ${spec.view} d
+    LEFT JOIN \`tab${spec.table} Item\` l ON l.parent = d.name AND BINARY l.parent = BINARY d.name
+      AND l.parenttype = '${spec.table}' AND l.parentfield = 'items'
+    WHERE d.name = :name AND BINARY d.name = BINARY :name ORDER BY l.idx`, { ...identity, name });
   const row = rows[0];
-  if (!row || !isDocumentWithinCustomerAccess({ customer: row.customer }, access)) return null;
-
-  const [lineRows] = await getErpPool().execute(
-    `
-      SELECT item_code, item_name, description, qty, uom, stock_uom, rate, amount, image, delivery_date, delivered_qty, billed_amt
-      FROM \`tabSales Order Item\`
-      WHERE parent = :name
-      ORDER BY idx
-    `,
-    { name }
-  );
-
+  if (!row) return null;
   return {
-    type: "order",
-    name: row.name,
-    customer: row.customer_name || row.customer,
-    transactionDate: row.transaction_date,
-    deliveryDate: row.delivery_date,
-    ...documentTotal(row),
-    status: row.status,
-    deliveryStatus: row.delivery_status || "",
-    billingStatus: row.billing_status || "",
-    perDelivered: Number(row.per_delivered || 0),
-    perBilled: Number(row.per_billed || 0),
-    contactEmail: row.contact_email || access.email,
-    contactPhone: row.contact_phone || "",
-    poNo: row.po_no || "",
-    poDate: row.po_date,
-    terms: row.terms || "",
-    creation: row.creation,
-    lines: lineRows.map(accountLine)
+    type, ...documentSummary(spec, row),
+    ...(type === "quote" ? {} : { poNo: row.po_no || "", poDate: row.po_date }),
+    ...(type === "order" ? { deliveryStatus: row.delivery_status || "", billingStatus: row.billing_status || "" } : {}),
+    lines: rows.filter(line => line.line_id).map(line => accountLine(line, type !== "quote" || row.issued_total != null))
   };
 }
 
-export async function getAccountInvoiceDetailByEmail(emailValue, invoiceName) {
-  const access = await resolveCustomerAccessByEmail(emailValue);
-  const name = clean(invoiceName);
-  if (!access.email || !name) return null;
-  const params = { name, email: access.email };
-  const customerClause = access.customerNames.length ? `OR si.customer IN (${placeholders(access.customerNames, "customer")})` : "";
-  Object.assign(params, namedList(access.customerNames, "customer"));
-
-  const [rows] = await getErpPool().execute(
-    `
-      SELECT si.name, si.customer, si.customer_name, si.posting_date, si.due_date, si.currency, si.party_account_currency, si.grand_total, si.outstanding_amount,
-             si.status, si.contact_email, si.contact_mobile, si.po_no, si.po_date, si.terms, si.creation
-      FROM \`tabSales Invoice\` si
-      JOIN \`tabCustomer\` c ON c.name = si.customer
-      WHERE si.name = :name AND si.docstatus IN (1, 2)
-        AND (BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email ${customerClause})
-      LIMIT 1
-    `,
-    params
-  );
-  const row = rows[0];
-  if (!row || !isDocumentWithinCustomerAccess({ customer: row.customer }, access)) return null;
-
-  const [lineRows] = await getErpPool().execute(
-    `
-      SELECT item_code, item_name, description, qty, uom, stock_uom, rate, amount
-      FROM \`tabSales Invoice Item\`
-      WHERE parent = :name
-      ORDER BY idx
-    `,
-    { name }
-  );
-
-  return {
-    type: "invoice",
-    name: row.name,
-    customer: row.customer_name || row.customer,
-    postingDate: row.posting_date,
-    dueDate: row.due_date,
-    ...invoiceAmounts(row),
-    status: row.status,
-    contactEmail: row.contact_email || access.email,
-    contactMobile: row.contact_mobile || "",
-    poNo: row.po_no || "",
-    poDate: row.po_date,
-    terms: row.terms || "",
-    creation: row.creation,
-    lines: lineRows.map(accountLine)
-  };
-}
+export const getCustomerQuotesForAccount = (...args) => listDocuments(documents.quote, ...args);
+export const getCustomerOrdersForAccount = (...args) => listDocuments(documents.order, ...args);
+export const getCustomerInvoicesForAccount = (...args) => listDocuments(documents.invoice, ...args);
+export const getAccountQuotationDetail = (...args) => documentDetail("quote", ...args);
+export const getAccountOrderDetail = (...args) => documentDetail("order", ...args);
+export const getAccountInvoiceDetail = (...args) => documentDetail("invoice", ...args);
 
 export async function linkWebsiteCustomerAccess({ customer, email }) {
   const customerName = clean(customer);
@@ -801,7 +607,7 @@ export async function linkWebsiteCustomerAccess({ customer, email }) {
     customer: customerRecord.name,
     customerName: customerRecord.customerName,
     email: normalizedEmail,
-    contact: access.contacts[0]?.name || "",
+    contact: access.contacts.find(entry => entry.customerNames.includes(customerName))?.name || "",
     user: access.user?.name || "",
     role: access.user ? WEBSITE_CUSTOMER_ROLE : ""
   };

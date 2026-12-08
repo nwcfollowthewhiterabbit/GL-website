@@ -567,6 +567,8 @@ export function App({ initialRoute }: AppProps = {}) {
         setQuoteLines([]);
       } else if (data.error === "not_authenticated") {
         account.expireSession();
+      } else if (data.error === "customer_access_unavailable") {
+        setQuoteStatus("Please contact Green Leaf sales to check your account details before submitting this request.");
       } else if (data.error === "invalid_pack_quantity") {
         const line = data.missing?.find((item) => item.reason === "invalid_pack_quantity");
         setQuoteStatus(`${line?.sku || "This item"} must be ordered in multiples of ${line?.packingUnit || "the displayed pack"}. Review its quantity in the basket.`);

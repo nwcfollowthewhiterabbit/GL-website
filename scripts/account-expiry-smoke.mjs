@@ -45,22 +45,33 @@ export async function checkAccountExpiry(send, waitForSelector) {
   })()`);
   await expectSignIn();
 
-  // Reload the synthetic account and exercise the separate history pagination path.
+  // The shared cookie can change before another tab sees the storage event.
+  // A 200 from that different session must never extend the previous list.
+  for (const switched of [false, true]) {
+    await send("Page.reload");
+    await waitForSelector(send, ".account-tabs");
+    await evaluate(`(() => {
+      const original = window.fetch;
+      window.fetch = async (url, options) => {
+        if (typeof url === "string" && url.startsWith("/api/account/quotes?")) {
+          return ${switched} ? Response.json({ quotes: [{ name: "FOREIGN" }], hasMore: false },
+            { headers: { "X-Account-Scope": "fixture-B" } }) : new Response("{}", { status: 401 });
+        }
+        const response = await original(url, options);
+        if (url !== "/api/account/session") return response;
+        const body = await response.json();
+        body.account.quotes = Array.from({length: 20}, (_, i) => ({...body.account.quotes[0], name: "Q-" + i}));
+        return Response.json(body, { headers: response.headers });
+      };
+      document.querySelector(".account-header__actions button").click();
+    })()`);
+    await waitForSelector(send, ".account-load-more");
+    await evaluate(`document.querySelector(".account-load-more").click()`);
+    await expectSignIn();
+  }
+
   await send("Page.reload");
   await waitForSelector(send, ".account-tabs");
-  await evaluate(`(() => {
-    const original = window.fetch;
-    window.fetch = async (url, options) => {
-      if (typeof url === "string" && url.startsWith("/api/account/quotes?")) return new Response("{}", { status: 401 });
-      const response = await original(url, options);
-      if (url !== "/api/account/session") return response;
-      const body = await response.json();
-      body.account.quotes = Array.from({length: 20}, (_, i) => ({...body.account.quotes[0], name: "Q-" + i}));
-      return Response.json(body);
-    };
-    document.querySelector(".account-header__actions button").click();
-  })()`);
-  await waitForSelector(send, ".account-load-more");
-  await evaluate(`document.querySelector(".account-load-more").click()`);
+  await evaluate(`window.dispatchEvent(new StorageEvent("storage", { key: "greenleaf.accountChanged" }))`);
   await expectSignIn();
 }

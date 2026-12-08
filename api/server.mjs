@@ -1,9 +1,11 @@
 import cors from "cors";
 import "dotenv/config";
 import express from "express";
+import { createHash } from "node:crypto";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
+  isPublishedProductImage,
   getPublishedCatalogSkus,
   getVisibleItemReference,
   getCatalogDiagnostics,
@@ -49,14 +51,14 @@ import {
   disableWebsiteCustomerAccess,
   enableWebsiteCustomerAccess,
   endAccountSession,
-  getAccountInvoiceDetailByEmail,
-  getAccountOrderDetailByEmail,
-  getAccountQuotationDetailByEmail,
+  getAccountInvoiceDetail,
+  getAccountOrderDetail,
+  getAccountQuotationDetail,
   getVerifiedAccountSession,
-  getCustomerInvoicesByEmail,
-  getCustomerOrdersByEmail,
+  getCustomerInvoicesForAccount,
+  getCustomerOrdersForAccount,
   getCustomerQuotesForAccount,
-  getCustomerProfileByEmail,
+  getCustomerProfileForAccount,
   getWebsiteCustomerAccessList,
   isAccountLoginAvailable,
   linkWebsiteCustomerAccess,
@@ -109,7 +111,7 @@ app.set("trust proxy", 2);
 app.use(cors(corsOptions));
 app.use(express.json(JSON_BODY_OPTIONS));
 app.use(requestMetrics);
-app.use("/api/account", (_req, res, next) => {
+app.use(["/api/account", "/api/quote-requests", "/api/payments/session"], (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
   next();
@@ -173,7 +175,7 @@ app.post("/api/payments/session", async (req, res) => {
     return;
   }
   try {
-    const result = await createPaymentSessionForAccount(session.email, req.body || {});
+    const result = await createPaymentSessionForAccount(session, req.body || {});
     res.status(result.ok ? 200 : 422).json(result);
   } catch (error) {
     res.status(503).json({ ok: false, error: error?.code || "payment_session_failed" });
@@ -408,18 +410,18 @@ app.get("/api/catalog/item-groups", async (_req, res) => {
 
 app.get("/api/files/:filename", async (req, res) => {
   try {
-    if (!req.params.filename || req.params.filename.length > 180) {
-      res.status(400).json({ error: "invalid_filename" });
-      return;
-    }
+    if (!await isPublishedProductImage(req.params.filename)) return res.status(404).end();
     const base = (process.env.ERPNEXT_BASE_URL || "http://erp-greenleafpacific-local-frontend-1:8080").replace(/\/+$/, "");
     const upstream = await fetch(`${base}/files/${encodeURIComponent(req.params.filename)}`, {
       headers: process.env.ERPNEXT_SITE_NAME ? { "X-Frappe-Site-Name": process.env.ERPNEXT_SITE_NAME } : {},
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000)
     });
 
-    if (!upstream.ok || !upstream.body) {
-      res.status(upstream.status === 404 ? 404 : 502).end();
+    const mime = upstream.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (!upstream.ok || !upstream.body || !/^image\/(?:jpeg|png|gif|webp|avif)$/.test(mime)) {
+      await upstream.body?.cancel();
+      res.status(404).end();
       return;
     }
 
@@ -430,8 +432,9 @@ app.get("/api/files/:filename", async (req, res) => {
       return;
     }
 
-    res.setHeader("Content-Type", upstream.headers.get("content-type") || "application/octet-stream");
-    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.setHeader("Content-Type", mime);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
     let receivedBytes = 0;
     const byteLimiter = new Transform({
       transform(chunk, _encoding, callback) {
@@ -457,15 +460,23 @@ app.post("/api/quote-requests", async (req, res) => {
   }
 });
 
+// This opaque response tag keeps one tab from combining two cookie sessions.
+// It is never accepted as a credential.
+function tagAccountResponse(res, session) {
+  const scope = createHash("sha256").update(JSON.stringify(["account-view", session.token, session.customer])).digest("base64url");
+  res.setHeader("X-Account-Scope", scope);
+}
+
 for (const [kind, loader] of Object.entries({
-  quotes: getCustomerQuotesForAccount, orders: getCustomerOrdersByEmail, invoices: getCustomerInvoicesByEmail
+  quotes: getCustomerQuotesForAccount, orders: getCustomerOrdersForAccount, invoices: getCustomerInvoicesForAccount
 })) {
   app.get(`/api/account/${kind}`, async (req, res) => {
     try {
       const session = await getVerifiedAccountSession(req);
       if (!session) return res.status(401).json({ error: "not_authenticated" });
+      tagAccountResponse(res, session);
       const page = accountHistoryPage(req.query);
-      const rows = await loader(session.email, page.limit + 1, page.offset);
+      const rows = await loader(session, page.limit + 1, page.offset);
       res.json(accountHistoryResult(kind, rows, page));
     } catch (error) {
       serviceFailure(res, `erpnext_account_${kind}_unavailable`, error);
@@ -522,11 +533,12 @@ app.get("/api/account/session", async (req, res) => {
   }
 
   try {
+    tagAccountResponse(res, session);
     const [profile, quotes, orders, invoices] = await Promise.all([
-      getCustomerProfileByEmail(session.email),
-      getCustomerQuotesForAccount(session.email, 20),
-      getCustomerOrdersByEmail(session.email, 20),
-      getCustomerInvoicesByEmail(session.email, 20)
+      getCustomerProfileForAccount(session),
+      getCustomerQuotesForAccount(session, 20),
+      getCustomerOrdersForAccount(session, 20),
+      getCustomerInvoicesForAccount(session, 20)
     ]);
     res.json({ account: { email: session.email, profile, quotes, orders, invoices } });
   } catch (error) {
@@ -542,7 +554,8 @@ app.get("/api/account/invoices/:name", async (req, res) => {
   }
 
   try {
-    const invoice = await getAccountInvoiceDetailByEmail(session.email, req.params.name);
+    tagAccountResponse(res, session);
+    const invoice = await getAccountInvoiceDetail(session, req.params.name);
     if (!invoice) {
       res.status(404).json({ error: "invoice_not_found" });
       return;
@@ -561,7 +574,8 @@ app.get("/api/account/quotes/:name", async (req, res) => {
   }
 
   try {
-    const quote = await getAccountQuotationDetailByEmail(session.email, req.params.name);
+    tagAccountResponse(res, session);
+    const quote = await getAccountQuotationDetail(session, req.params.name);
     if (!quote) {
       res.status(404).json({ error: "quote_not_found" });
       return;
@@ -580,7 +594,8 @@ app.get("/api/account/orders/:name", async (req, res) => {
   }
 
   try {
-    const order = await getAccountOrderDetailByEmail(session.email, req.params.name);
+    tagAccountResponse(res, session);
+    const order = await getAccountOrderDetail(session, req.params.name);
     if (!order) {
       res.status(404).json({ error: "order_not_found" });
       return;

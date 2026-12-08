@@ -1,8 +1,8 @@
 import { catalogProductImage } from "../api/catalog-product-media.mjs";
 import { withoutEmbeddedPrices } from "../api/catalog-verified-content.mjs";
-import { getAccountQuotationDetailByEmail } from "../api/account-service.mjs";
+import { getAccountQuotationDetail } from "../api/account-service.mjs";
 import assert from "node:assert/strict";
-import { getCatalogProducts, getVisibleItemReference } from "../api/catalog-service.mjs";
+import { isPublishedProductImage, getCatalogProducts, getVisibleItemReference } from "../api/catalog-service.mjs";
 import { getErpPool } from "../api/erpnext-db.mjs";
 import { normalizeCategoryRule } from "../api/storefront-rules.mjs";
 
@@ -44,13 +44,14 @@ pool.execute = async (sql, params) => {
     sku: "FUR-AT-K1556-1", name: "5-Roller Hotdog Grill - 1/Case", stock_uom: "Case", price_mode: "Price List"
   }]];
   if (sql.includes("SELECT uom FROM")) return [[{ uom: "Each", price_list_rate: 137.25, currency: "FJD" }]];
-  if (/FROM `tab(?:User|Contact|Customer)`/.test(sql)) return [[]];
-  if (sql.includes("FROM `tabQuotation` q")) return [[{
-    name: params.name, website_customer_email: "fixture@example.test", issued_total: params.name === "ISSUED" ? 137.25 : null
-  }]];
-  if (sql.includes("FROM `tabQuotation Item`")) return [[{
-    item_code: row.sku, item_name: row.name, description: row.description, qty: 1, uom: row.uom,
-    ...(sql.includes(", rate, amount") ? { rate: 137.25, amount: 137.25 } : {})
+  if (params.imagePath) {
+    assert.match(sql, /BINARY :imagePath/);
+    return [[{ ...row, image: "/files/public.jpg" }]];
+  }
+  if (sql.includes("FROM visible_quotes d")) return [[{
+    name: params.name, issued_total: params.name === "ISSUED" ? 137.25 : null,
+    line_id: "LINE", item_code: row.sku, item_name: row.name, description: row.description, qty: 1, uom: "Each",
+    rate: 137.25, amount: 137.25
   }]];
   throw new Error("Unexpected catalog lookup");
 };
@@ -75,8 +76,13 @@ try {
   });
   const enquiry = await getVisibleItemReference("FUR-AT-K1556-1", { withDetails: true });
   assert.equal(enquiry.uom, "Each");
-  const draft = await getAccountQuotationDetailByEmail("fixture@example.test", "DRAFT");
-  const issued = await getAccountQuotationDetailByEmail("fixture@example.test", "ISSUED");
+  assert.equal(await isPublishedProductImage("public.jpg"), true);
+  for (const path of ["private.jpg", "PUBLIC.jpg", "invoice.pdf", "x.svg", "../private.jpg", "%2fprivate.jpg"]) {
+    assert.equal(await isPublishedProductImage(path), false);
+  }
+  const account = { email: "fixture@example.test", customer: "ACME" };
+  const draft = await getAccountQuotationDetail(account, "DRAFT");
+  const issued = await getAccountQuotationDetail(account, "ISSUED");
   assert.equal(draft.lines[0].itemName, "Sample cups");
   assert.equal(draft.lines[0].description, standard.products[0].description);
   assert.equal(issued.lines[0].itemName, row.name);

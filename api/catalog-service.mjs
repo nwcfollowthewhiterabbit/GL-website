@@ -181,7 +181,17 @@ export function getCatalogProducts(options = {}, { includeTotal = true } = {}) {
   return loadCatalogProducts(options, includeTotal);
 }
 
-async function loadCatalogProducts(options, includeTotal = true) {
+// Only a raster image actually returned by the public catalog may pass
+// through the ERP file proxy. Never treat a guessed document path as a grant.
+export async function isPublishedProductImage(filename) {
+  if (!filename || filename.length > 180 || /[/\\%?#\x00-\x1f\x7f]/.test(filename)
+    || !/\.(?:jpe?g|png|gif|webp|avif)$/i.test(filename)) return false;
+  const path = "/files/" + filename;
+  const { products } = await loadCatalogProducts({ pageSize: 100 }, false, path);
+  return products.some(product => product.image === path);
+}
+
+async function loadCatalogProducts(options, includeTotal = true, imagePath = null) {
   const page = normalizePage(options.page, 1, 1000);
   const pageSize = normalizePage(options.pageSize, 24, 100);
   const offset = (page - 1) * pageSize;
@@ -224,6 +234,10 @@ async function loadCatalogProducts(options, includeTotal = true) {
   });
   const categoryNames = category ? await getItemGroupBranchNames(category) : [];
   const where = itemWhere({ q, category, categoryNames, categories, featured, includeHidden, includeWeakGroups, hasItemFields, hasGroupFields, productReadySql: publication.productReady });
+  if (imagePath) {
+    where.sql += ` AND BINARY (${publication.imageValue}) = BINARY :imagePath`;
+    where.params.imagePath = imagePath;
+  }
   if (options.exactSku) {
     where.sql += " AND i.name = :exactSku";
     where.params.exactSku = options.exactSku;

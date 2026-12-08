@@ -29,6 +29,10 @@ export class ResourceNotFound extends Error {}
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path);
+  return parseJson<T>(path, response);
+}
+
+async function parseJson<T>(path: string, response: Response): Promise<T> {
   if (response.status === 404) throw new ResourceNotFound();
   if (!response.ok) throw Object.assign(new Error(`${path} failed`), { status: response.status });
   return response.json();
@@ -121,19 +125,32 @@ export async function loginAccount(email: string, password: string): Promise<Acc
 }
 
 export async function fetchAccountSession() {
-  return (await getJson<{ account: AccountSession }>("/api/account/session")).account;
+  const path = "/api/account/session";
+  const response = await fetch(path);
+  const { account } = await parseJson<{ account: AccountSession }>(path, response);
+  const scope = response.headers.get("X-Account-Scope");
+  if (!scope) throw Object.assign(new Error("Missing account scope"), { status: 401 });
+  return { ...account, scope };
 }
 
-export async function fetchAccountQuoteDetail(name: string) {
-  return (await getJson<{ quote: AccountQuoteDetail }>(`/api/account/quotes/${encodeURIComponent(name)}`)).quote;
+async function getAccountJson<T>(path: string, scope: string): Promise<T> {
+  const response = await fetch(path);
+  if ((response.ok || response.status === 404) && (!scope || response.headers.get("X-Account-Scope") !== scope)) {
+    throw Object.assign(new Error("Account changed"), { status: 401 });
+  }
+  return parseJson<T>(path, response);
 }
 
-export async function fetchAccountOrderDetail(name: string) {
-  return (await getJson<{ order: AccountOrderDetail }>(`/api/account/orders/${encodeURIComponent(name)}`)).order;
+export async function fetchAccountQuoteDetail(name: string, scope: string) {
+  return (await getAccountJson<{ quote: AccountQuoteDetail }>(`/api/account/quotes/${encodeURIComponent(name)}`, scope)).quote;
 }
 
-export async function fetchAccountInvoiceDetail(name: string) {
-  return (await getJson<{ invoice: AccountInvoiceDetail }>(`/api/account/invoices/${encodeURIComponent(name)}`)).invoice;
+export async function fetchAccountOrderDetail(name: string, scope: string) {
+  return (await getAccountJson<{ order: AccountOrderDetail }>(`/api/account/orders/${encodeURIComponent(name)}`, scope)).order;
+}
+
+export async function fetchAccountInvoiceDetail(name: string, scope: string) {
+  return (await getAccountJson<{ invoice: AccountInvoiceDetail }>(`/api/account/invoices/${encodeURIComponent(name)}`, scope)).invoice;
 }
 
 export async function logoutAccount() {
@@ -228,12 +245,12 @@ export async function accountAction(path: string, body: Record<string, string>):
   return response.json();
 }
 
-export function fetchAccountHistory(kind: AccountHistoryKind, offset: number) {
-  return getJson<{
+export function fetchAccountHistory(kind: AccountHistoryKind, offset: number, scope: string) {
+  return getAccountJson<{
     quotes?: RecentQuote[];
     orders?: CustomerOrder[];
     invoices?: CustomerInvoice[];
     hasMore: boolean;
     nextOffset: number | null;
-  }>(`/api/account/${kind}?limit=20&offset=${offset}`);
+  }>(`/api/account/${kind}?limit=20&offset=${offset}`, scope);
 }

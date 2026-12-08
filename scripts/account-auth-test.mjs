@@ -52,7 +52,7 @@ const provisionedAccess = {
   },
   customerNames: ["CUSTOMER-0001"],
   customers: [{ name: "CUSTOMER-0001", email: "" }],
-  contacts: [{ user: "buyer@example.com" }]
+  contacts: [{ user: "buyer@example.com", customerNames: ["CUSTOMER-0001"] }]
 };
 assert.equal(isProvisionedWebsiteCustomerAccess(provisionedAccess, "CUSTOMER-0001"), true);
 assert.equal(
@@ -88,7 +88,7 @@ assert.equal(
 const backendContactAccess = {
   ...backendCustomerAccess,
   customers: [{ name: "CUSTOMER-0001", email: "" }],
-  contacts: [{ email: "buyer@example.com", user: "" }]
+  contacts: [{ email: "buyer@example.com", user: "", customerNames: ["CUSTOMER-0001"] }]
 };
 assert.equal(
   isProvisionedWebsiteCustomerAccess(backendContactAccess, "CUSTOMER-0001"),
@@ -98,6 +98,11 @@ assert.equal(
   isProvisionedWebsiteCustomerAccess({ ...provisionedAccess, contacts: [{ user: "" }] }, "CUSTOMER-0001"),
   false
 );
+
+assert.equal(isProvisionedWebsiteCustomerAccess({
+  ...backendContactAccess,
+  contacts: [{ email: "buyer@example.com", customerNames: ["OTHER"] }]
+}, "CUSTOMER-0001"), false, "a contact linked only to another Customer cannot provision this one");
 
 const tampered = getAccountSession({
   headers: { cookie: `${ACCOUNT_SESSION_COOKIE}=${encodeURIComponent(`${token}x`)}` }

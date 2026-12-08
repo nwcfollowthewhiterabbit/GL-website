@@ -204,6 +204,9 @@ export function createAccountSelfService({
         if (purpose === "reset" && (!credential || Number(credential.enabled) !== 1 || Number(credential.session_version) !== Number(challenge.credential_version))) return invalidToken();
         const access = await resolveAccess(challenge.email);
         if (access.user && !access.user.enabled) return { ok: false, error: "customer_access_unavailable" };
+        if (purpose === "register" && access.customerNames?.length > 1) {
+          return { ok: false, error: "customer_access_unavailable" };
+        }
         let customer = purpose === "reset" ? credential.customer : access.customerNames?.[0];
         // Never accept Customer IDs or email from the completing browser. The verified token is the identity.
         if (!customer && purpose === "register") {

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { currencyCode } from "./document-money.mjs";
 import { getErpPool } from "./erpnext-db.mjs";
 import { createDoc, listDoc, submitDoc } from "./erpnext-rest.mjs";
-import { resolveCustomerAccessByEmail } from "./account-service.mjs";
+import { documentIdentity, invoiceAccessSql } from "./document-access.mjs";
 import {
   createWindcaveHostedSession,
   getPaymentConfig,
@@ -87,21 +87,17 @@ function matchesPayable(event, invoice, email) {
     event.currency === invoice.currency && Number(event.amount).toFixed(2) === Number(invoice.outstanding_amount).toFixed(2);
 }
 
-async function payableInvoiceForCustomer(email, name) {
-  const access = await resolveCustomerAccessByEmail(email);
-  if (!access.customerNames.length) return null;
-  const params = Object.fromEntries(access.customerNames.map((customer, index) => [`customer${index}`, customer]));
-  params.name = clean(name);
-  const placeholders = access.customerNames.map((_, index) => `:customer${index}`).join(", ");
+async function payableInvoiceForCustomer(account, name) {
+  const identity = documentIdentity(account);
+  if (!identity) return null;
   const [rows] = await getErpPool().execute(
-    `
+    `${invoiceAccessSql}
       SELECT name, customer, company, currency, party_account_currency, grand_total, outstanding_amount, docstatus, status
-      FROM \`tabSales Invoice\`
-      WHERE name = :name AND docstatus = 1
-        AND customer IN (${placeholders})
+      FROM visible_invoices
+      WHERE name = :name AND BINARY name = BINARY :name AND docstatus = 1
       LIMIT 1
     `,
-    params
+    { ...identity, name: clean(name) }
   );
   const row = rows[0];
   if (!supportsInvoiceCurrency(row) || Number(row.docstatus) !== 1 || !(Number(row.outstanding_amount) > 0)) return null;
@@ -129,7 +125,7 @@ async function updateEvent(name, fields) {
   );
 }
 
-export async function createPaymentSessionForAccount(email, payload = {}, fetchImpl = fetch) {
+export async function createPaymentSessionForAccount(account, payload = {}, fetchImpl = fetch) {
   const config = getPaymentConfig();
   if (!config.enabled) {
     return { ok: false, error: "payment_flow_not_ready" };
@@ -141,7 +137,8 @@ export async function createPaymentSessionForAccount(email, payload = {}, fetchI
   }
 
   const existing = await eventBy("request_id", requestId);
-  const invoice = await payableInvoiceForCustomer(email, payload.name);
+  const email = account?.email;
+  const invoice = await payableInvoiceForCustomer(account, payload.name);
   if (!invoice) return { ok: false, error: "payable_document_not_found" };
   if (existing && !matchesPayable(existing, invoice, email)) {
     return { ok: false, error: "invalid_payment_request_id" };
@@ -248,7 +245,7 @@ async function ensureSubmittedPaymentEntry(paymentEntry) {
 }
 
 async function currentPayableForEvent(event) {
-  const invoice = await payableInvoiceForCustomer(event.customer_email, event.payable_name);
+  const invoice = await payableInvoiceForCustomer({ email: event.customer_email, customer: event.customer }, event.payable_name);
   if (!invoice || !matchesPayable(event, invoice, event.customer_email)) {
     const error = new Error("Payable document is no longer eligible for this payment");
     error.code = "payable_document_changed";
