@@ -528,6 +528,10 @@ async function main() {
                   outstandingAmount: 1240,
                   status: "Unpaid",
                   creation: "2026-07-21"
+                }, {
+                  name: "ACC-SINV-CANCELLED", customer: "Island Resort Supplies",
+                  currency: "AUD", grandTotal: 100, status: "Cancelled",
+                  outstandingCurrency: "FJD", outstandingAmount: 200, dueDate: "2026-08-21"
                 }]
               }
             }));
@@ -578,6 +582,13 @@ async function main() {
                 }]
               }
             }));
+          }
+          if (url === "/api/account/invoices/ACC-SINV-CANCELLED") {
+            return Promise.resolve(json({ invoice: {
+              type: "invoice", name: "ACC-SINV-CANCELLED", customer: "Island Resort Supplies",
+              currency: "AUD", grandTotal: 100, status: "Cancelled", lines: [],
+              outstandingCurrency: "FJD", outstandingAmount: 200, dueDate: "2026-08-21"
+            } }));
           }
           if (url === "/api/account/invoices/ACC-SINV-TEST-0001") {
             return Promise.resolve(json({
@@ -744,6 +755,28 @@ async function main() {
       height: 900,
       mobile: true
     }, ".account-detail-modal");
+    await page.send("Runtime.evaluate", {
+      expression: `document.querySelector('button[aria-label="Close document details"]')?.click()`
+    });
+    await waitForMissingSelector(page.send, ".account-detail-modal");
+
+    const cancelledRow = await page.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const row = [...document.querySelectorAll(".account-quotes article")].find(el => el.textContent.includes("ACC-SINV-CANCELLED"));
+        row.querySelector("button").click();
+        return row.innerText;
+      })()`
+    });
+    await waitForSelector(page.send, ".account-detail-modal");
+    const cancelledModal = await page.send("Runtime.evaluate", {
+      returnByValue: true, expression: `document.querySelector(".account-detail-modal").innerText`
+    });
+    for (const result of [cancelledRow, cancelledModal]) {
+      const text = result.result.result.value;
+      assert(/cancelled/i.test(text) && text.includes("100.00 AUD"), "Cancelled invoices must remain available as history");
+      assert(!/outstanding|\bdue\b|200\.00 FJD/i.test(text), "A cancelled invoice must not prompt for payment");
+    }
     await page.send("Runtime.evaluate", {
       expression: `document.querySelector('button[aria-label="Close document details"]')?.click()`
     });

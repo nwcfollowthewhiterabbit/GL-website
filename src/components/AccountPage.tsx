@@ -64,6 +64,10 @@ function percent(value?: number) {
 type AccountTab = "orders" | "quotes" | "invoices";
 type DocumentType = "order" | "quote" | "invoice";
 
+function isCancelled(status?: string) {
+  return Boolean(status?.toLowerCase().includes("cancel"));
+}
+
 function customerStatus(
   type: DocumentType,
   statusValue?: string,
@@ -72,7 +76,7 @@ function customerStatus(
   const status = String(statusValue || "").trim();
   const normalized = status.toLowerCase();
 
-  if (normalized.includes("cancel")) return { label: "Cancelled", detail: "This document is no longer active." };
+  if (isCancelled(status)) return { label: "Cancelled", detail: "This document is no longer active." };
   if (normalized.includes("closed")) return { label: "Closed", detail: "No further action is expected." };
 
   if (type === "order") {
@@ -168,10 +172,12 @@ function AccountDocumentModal({ detail, salesEmail, onClose }: AccountDocumentMo
               <span>Customer</span>
               <strong>{detail.customer}</strong>
             </article>
-            <article>
-              <span>{detail.type === "quote" ? "Valid until" : detail.type === "invoice" ? "Due date" : "Delivery date"}</span>
-              <strong>{detail.type === "quote" ? shortDate(detail.validTill) : detail.type === "invoice" ? shortDate(detail.dueDate) : shortDate(detail.deliveryDate)}</strong>
-            </article>
+            {detail.type === "invoice" && isCancelled(detail.status) ? null : (
+              <article>
+                <span>{detail.type === "quote" ? "Valid until" : detail.type === "invoice" ? "Due date" : "Delivery date"}</span>
+                <strong>{detail.type === "quote" ? shortDate(detail.validTill) : detail.type === "invoice" ? shortDate(detail.dueDate) : shortDate(detail.deliveryDate)}</strong>
+              </article>
+            )}
             {showAmounts && typeof detail.grandTotal === "number" && (
               <article>
                 <span>Total</span>
@@ -207,7 +213,7 @@ function AccountDocumentModal({ detail, salesEmail, onClose }: AccountDocumentMo
               <span>Billed {percent(detail.perBilled)}</span>
             </div>
           ) : null}
-          {detail.type === "invoice" ? (
+          {detail.type === "invoice" && !isCancelled(detail.status) ? (
             <div className="account-detail__progress">
               <span>{invoiceBalance(detail.outstandingAmount, detail.outstandingCurrency)}</span>
               <span>Due {shortDate(detail.dueDate)}</span>
@@ -475,7 +481,7 @@ export function AccountPage({
                   <div>
                     <strong>{invoice.name}</strong>
                     <span>{invoice.customer}</span>
-                    <small>Due {shortDate(invoice.dueDate)}</small>
+                    {!isCancelled(invoice.status) && <small>Due {shortDate(invoice.dueDate)}</small>}
                   </div>
                   <span className={statusClass(displayStatus.label)} title={`ERP status: ${invoice.status}`}>{displayStatus.label}</span>
                   <span className="account-status-copy">{displayStatus.detail}</span>
