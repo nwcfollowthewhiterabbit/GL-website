@@ -66,6 +66,7 @@ async function connectToPage(url) {
   });
 
   function send(method, params = {}) {
+    if (ws.readyState !== WebSocket.OPEN) throw new Error("Browser connection closed before " + method);
     messageId += 1;
     ws.send(JSON.stringify({ id: messageId, method, params }));
     return new Promise((resolve) => pending.set(messageId, resolve));
@@ -880,9 +881,6 @@ async function main() {
       expression: `document.querySelector(".about-page a[href='/how-we-operate']")?.getAttribute("href") || ""`
     });
     assert(aboutLink.result.result.value === "/how-we-operate", "About Us contextual link is missing");
-    assert(page.runtimeErrors.length === 0, `Browser runtime errors: ${page.runtimeErrors.join(" | ")}`);
-
-    page.close();
     await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await page.send("Page.navigate", { url: `${baseUrl}/catalog#contact` });
     await waitForSelector(page.send, ".product-card");
@@ -912,6 +910,9 @@ async function main() {
     });
     assert(mobileDepartments.result.result.value, "All storefront departments must be reachable in the mobile menu");
 
+    assert(page.runtimeErrors.length === 0, `Browser runtime errors: ${page.runtimeErrors.join(" | ")}`);
+
+    page.close();
     console.log("Visual smoke checks passed");
     console.log(`- Mobile width: ${mobile.innerWidth}, scroll width: ${mobile.scrollWidth}`);
     console.log(`- Desktop width: ${desktop.innerWidth}, scroll width: ${desktop.scrollWidth}`);

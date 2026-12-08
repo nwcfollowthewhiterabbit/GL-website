@@ -123,8 +123,17 @@ async function main() {
   const productPage = await readText(`/products/${encodeURIComponent(catalog.products[0].sku)}`);
   assert(productPage.includes('<div id="root"></div>'), "Product route did not return the SPA shell");
 
-  const categoryPage = await readText("/catalog/karcher-au");
-  assert(categoryPage.includes('<div id="root"></div>'), "Category route did not return the SPA shell");
+  // ERP can retire a group independently of a storefront release.
+  const departmentPaths = departments.departments.map(({ id }) => {
+    assert(typeof id === "string" && /^[a-z0-9-]+$/.test(id), "Invalid public department slug");
+    return "/catalog/" + id;
+  });
+  assert(departmentPaths.length > 0, "No published departments to check");
+  for (const path of departmentPaths) {
+    const categoryPage = await readText(path);
+    assert(categoryPage.includes('<div id="root"></div>'), `${path} did not return the SPA shell`);
+  }
+  await expectStatus("/catalog/gl-web-e2e-missing-department", 404);
 
   const accountPage = await readText("/account");
   assert(accountPage.includes('<div id="root"></div>'), "Account route did not return the SPA shell");
@@ -164,6 +173,9 @@ async function main() {
   assert(sitemap.includes(`${profile.publicSiteUrl}/catalog`), "Sitemap origin does not match deployment profile");
   assert(sitemap.includes("/payment-security"), "Policy sitemap is incomplete");
   assert(sitemap.includes("/how-we-operate"), "How We Operate is missing from the sitemap");
+  for (const path of departmentPaths) {
+    assert(sitemap.includes(`<loc>${profile.publicSiteUrl}${path}</loc>`), `${path} missing from sitemap`);
+  }
 
   await expectStatus("/api/account/quotes?email=patch.fields%40example.com", 401);
   const incompleteOrderResponse = await expectStatus("/api/quote-requests", 401, {
