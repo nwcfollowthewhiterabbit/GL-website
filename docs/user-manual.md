@@ -24,6 +24,16 @@ The catalog, basket and quotation requests under review show units and quantitie
 
 If you follow an older product link, the website opens its current listing when a match exists. For an archived item, send the displayed SKU to the sales team to check availability. For an order placed on the previous website, use the **Orders from the previous website** link on the account page and provide your order number.
 
+## Choose wooden furniture
+
+1. Open [Wooden Furniture](https://testing.greenleafpacific.com/wooden-furniture). Browse by category or search by name, current SKU or previous item code.
+2. Open a model to see its photographs and specifications. Select the required options and any extras, then choose **Add to quote basket**.
+3. For a second finish or size, choose the other options and add the model again. Check that the basket shows the two selections on separate lines. Adjust the quantity for each.
+4. Include engraving text or any special dimensions in your request notes. Mention the model and finish when the instructions apply to one line only.
+5. Sign in and send your request. Sales will confirm the specification, availability, price and any extra charges before issuing a quotation.
+
+If an option is no longer available, remove the affected line and add the model again with the current choices. If the model has disappeared, contact sales with its item code.
+
 ## Create Your Account
 
 1. Open `/account` and select **Create an account**.
