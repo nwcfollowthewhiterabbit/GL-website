@@ -6,6 +6,8 @@ cleanup и границу rollback. Для следующих релизов и�
 
 ## Релизы
 
+- [2026-12-08 — личная история в кабинете](releases/2026-12-08-personal-history.md).
+
 - [2026-12-08 — подготовка Westpac и проверка кабинета](releases/2026-12-08-quotation-ipg.md).
 
 - [2026-11-18 — публичные фотографии и навигация](releases/2026-11-18-public-photos-and-navigation.md).
