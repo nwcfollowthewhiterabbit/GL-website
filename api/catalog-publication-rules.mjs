@@ -60,6 +60,7 @@ export async function getCatalogPublicationSql() {
   const descriptionReady = `((${primaryReady}) OR ${specMatch})`;
 
   publicationSql = {
+    hasThumbnail: columns.has("thumbnail"),
     hasSpecFields: columns.has("manufacturer") && columns.has("manufacturer_part_no"),
     specMatch,
     primaryReady,

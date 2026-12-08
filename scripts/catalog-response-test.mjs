@@ -44,9 +44,15 @@ pool.execute = async (sql, params) => {
     sku: "FUR-AT-K1556-1", name: "5-Roller Hotdog Grill - 1/Case", stock_uom: "Case", price_mode: "Price List"
   }]];
   if (sql.includes("SELECT uom FROM")) return [[{ uom: "Each", price_list_rate: 137.25, currency: "FJD" }]];
+  if (sql.includes("SELECT name AS sku FROM tabItem")) {
+    return [params.path.includes("shared") ? Array(5).fill({ sku: row.sku }) : [{ sku: row.sku }]];
+  }
+  if (params.exactSku && sql.includes("AS website_sort_order")) {
+    return [[{ ...row, image: "/files/public.jpg" }]];
+  }
   if (params.imagePath) {
     assert.match(sql, /BINARY :imagePath/);
-    return [[{ ...row, image: "/files/public.jpg" }]];
+    return [[{ ...row, image: "/files/shared.jpg" }]];
   }
   if (sql.includes("FROM visible_quotes d")) return [[{
     name: params.name, issued_total: params.name === "ISSUED" ? 137.25 : null,
@@ -77,6 +83,7 @@ try {
   const enquiry = await getVisibleItemReference("FUR-AT-K1556-1", { withDetails: true });
   assert.equal(enquiry.uom, "Each");
   assert.equal(await isPublishedProductImage("public.jpg"), true);
+  assert.equal(await isPublishedProductImage("shared.jpg"), true);
   for (const path of ["private.jpg", "PUBLIC.jpg", "invoice.pdf", "x.svg", "../private.jpg", "%2fprivate.jpg"]) {
     assert.equal(await isPublishedProductImage(path), false);
   }

@@ -187,8 +187,24 @@ export async function isPublishedProductImage(filename) {
   if (!filename || filename.length > 180 || /[/\\%?#\x00-\x1f\x7f]/.test(filename)
     || !/\.(?:jpe?g|png|gif|webp|avif)$/i.test(filename)) return false;
   const path = "/files/" + filename;
-  const { products } = await loadCatalogProducts({ pageSize: 100 }, false, path);
-  return products.some(product => product.image === path);
+  // Narrow publication checks to candidate SKUs. Rebuilding stock and
+  // selling units for the entire catalog on every image request is expensive.
+  const { hasThumbnail } = await getCatalogPublicationSql();
+  const [items] = await getErpPool().execute(
+    `SELECT name AS sku FROM tabItem
+     WHERE IFNULL(disabled, 0) = 0 AND (BINARY image = BINARY :path
+       ${hasThumbnail ? "OR BINARY thumbnail = BINARY :path" : ""})
+     LIMIT 5`, { path });
+  // For widely reused images, bound the number of checks with one catalog lookup.
+  if (items.length === 5) {
+    const { products } = await loadCatalogProducts({ pageSize: 100 }, false, path);
+    return products.some(product => product.image === path);
+  }
+  for (const { sku } of items) {
+    const { products } = await loadCatalogProducts({ exactSku: sku, pageSize: 1 }, false);
+    if (products.some(product => product.image === path)) return true;
+  }
+  return false;
 }
 
 async function loadCatalogProducts(options, includeTotal = true, imagePath = null) {
