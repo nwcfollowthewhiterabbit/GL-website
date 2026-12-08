@@ -1,3 +1,4 @@
+import { woodDestination, woodProductPath, woodSkuPath, listWood } from "./wood-collection.mjs";
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import { cachePublicRead } from "./public-read-cache.mjs";
 import { readFileSync } from "node:fs";
@@ -24,6 +25,7 @@ for (const [kind, rows] of Object.entries(legacy)) {
     const target = replacement?.sku;
     const archiveId = kind === "products" && !currentSku && (ambiguousCodes.has(value) || target) ? id : null;
     const record = { kind, value: currentSku || value, title, archiveId, target, targetUom: replacement?.uom };
+    if (kind === "products") record.wood = woodProductPath(id);
     ids.set(kind + ":" + id, record);
     if (kind === "products") {
       if (!record.archiveId) {
@@ -84,6 +86,8 @@ export async function findCatalogReference(query, loadVisibleItem) {
 }
 
 export function legacyDestination(path, query) {
+  const wood = woodDestination(path, query);
+  if (wood) return wood;
   const key = path.toLowerCase().replace(/\/+$/, "");
   if (previousPages.has(key)) return previousPages.get(key);
   if (key === "/index.php") {
@@ -101,6 +105,7 @@ export function legacyDestination(path, query) {
   const parts = key.split("/").filter(Boolean);
   if (!parts.length || !parts.slice(0, -1).every(part => categoryAliases.has(part))) return null;
   const record = aliases.get(parts.at(-1));
+  if (record?.wood) return record.wood;
   return record ? destination(record) : null;
 }
 
@@ -156,7 +161,7 @@ function cachedSet(load) {
   return cachePublicRead(async () => new Set(await load()), 300_000);
 }
 
-export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPaths = categoryPaths, loadProduct, loadVisibleItem = async () => null) {
+export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPaths = categoryPaths, loadProduct, loadVisibleItem = async () => null, loadWood = listWood) {
   const published = cachedSet(loadPublishedSkus);
   const categories = cachedSet(loadCategoryPaths);
   const isPublished = loadProduct
@@ -175,7 +180,7 @@ export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPath
     const origin = req.get("X-Storefront-Origin") || process.env.STORE_PUBLIC_URL;
     try {
       const [items, groups] = await Promise.all([published(), categories()]);
-      const urls = [...groups, ...[...items].map(sku => "/products/" + encodeURIComponent(sku))];
+      const urls = [...groups, ...[...items].map(sku => "/products/" + encodeURIComponent(sku)), ...(await loadWood()).map(p => woodProductPath(p.id))];
       res.set("Cache-Control", "public, max-age=300").type("application/xml")
         .send(sitemapXml({ publicSiteUrl: new URL(origin).origin }, urls));
     } catch {
@@ -185,6 +190,8 @@ export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPath
   app.get("/contact", (_req, res) => informationPage(res, 200, "Contact Green Leaf", "Contact our Nadi sales team for availability, quotations, delivery or help with an order."));
   app.get("/previous-orders", (_req, res) => informationPage(res, 200, "Orders from the previous website", "For an order placed on our previous website, contact sales with your order number and the email used to order. To track quotations placed on this website, sign in to your customer account.", { account: true }));
   app.get("/previous-products/:id", async (req, res) => {
+    const wood = woodProductPath(req.params.id);
+    if (wood) return res.redirect(302, wood);
     const record = ids.get("products:" + req.params.id);
     if (!record?.archiveId) return informationPage(res, 404, "Product not found", "Search the catalog or contact sales for help identifying this item.");
     if (record.target) {
@@ -208,6 +215,7 @@ export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPath
       const record = previousProducts.get(sku);
       const choices = ambiguousProducts.get(sku);
       if (choices?.length) return informationPage(res, 200, "Previous catalog listings", "Select the product or packaging from the previous catalog.", { sku, choices });
+      if (woodSkuPath(sku)) return res.redirect(302, woodSkuPath(sku));
       if (record?.target) return res.redirect(302, destination(record));
       if (record && record.value !== sku) return res.redirect(301, destination(record));
       const item = await findCatalogReference(sku, code => loadVisibleItem(code, { withDetails: true }));

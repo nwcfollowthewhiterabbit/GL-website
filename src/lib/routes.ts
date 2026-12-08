@@ -1,6 +1,7 @@
 export type StorefrontRoute =
   | { view: "catalog"; categorySlug?: string; itemGroupSlug?: string; search?: string }
   | { view: "product"; sku: string; uom?: string }
+  | { view: "wood"; id: string; category: string; search: string }
   | { view: "account" }
   | { view: "about" }
   | { view: "how-we-operate" }
@@ -54,6 +55,11 @@ export function parseStorefrontRoute(pathname = window.location.pathname, search
   const query = queryIndex >= 0 ? pathAndQuery.slice(queryIndex) : search;
   const searchTerm = new URLSearchParams(query).get("q") || undefined;
   const path = routePath.replace(/\/+$/, "") || "/";
+
+  if (path === "/wooden-furniture") {
+    const params = new URLSearchParams(query);
+    return { view: "wood", id: params.get("id") || "", category: params.get("category") || "", search: searchTerm || "" };
+  }
 
   if (path.startsWith("/products/")) {
     return {

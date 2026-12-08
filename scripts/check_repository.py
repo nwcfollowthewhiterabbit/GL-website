@@ -343,7 +343,7 @@ def secret_text_findings(
         ("netrc password", NETRC_PASSWORD),
         *REAL_TOKEN_PATTERNS,
     ):
-        if label == "secret key token" and relative.as_posix() == "api/legacy-public-catalog.json":
+        if label == "secret key token" and relative.as_posix() in ("api/legacy-public-catalog.json", "api/wood-collection.json"):
             # Archived product URLs contain desk-, disk- and whisk-. Keep checking
             # the entire text for standalone credentials, including later in the same URL.
             pattern = re.compile(r"(?<!\bde)(?<!\bdi)(?<!\bwhi)" + pattern.pattern)

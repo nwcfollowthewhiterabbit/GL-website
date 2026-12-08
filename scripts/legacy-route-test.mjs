@@ -7,8 +7,8 @@ import { findCatalogReference, findPreviousOffer, installPublicNavigation, legac
 for (const [url, destination] of [
   ["/foodservice/", "/catalog/kitchen-equipment"], ["/contact-us/", "/contact"],
   ["/my-account/", "/account"], ["/order-history/", "/previous-orders"],
-  ["/furniture--outdoor/wooden-furniture/buffet/napkin-holder-2", "/products/ART-NH"],
-  ["/index.php?route=product/product&path=132_133_685&product_id=106098", "/products/ART-2C-WP"],
+  ["/furniture--outdoor/wooden-furniture/buffet/napkin-holder-2", "/wooden-furniture?id=103082"],
+  ["/index.php?route=product/product&path=132_133_685&product_id=106098", "/wooden-furniture?id=106098"],
   ["/index.php?route=product/category&path=59_65", "/catalog/front-of-house"],
   ["/index.php?route=product/manufacturer/info&manufacturer_id=12", "/catalog?q=Vicrila"],
   ["/index.php?route=product/product&product_id=106281", "/products/ALT-AT-ST49FGA"],
@@ -17,8 +17,8 @@ for (const [url, destination] of [
   ["/index.php?route=product/product&product_id=107824", "/products/ONT-55BP-SUNDRIED"],
   ["/m-series-gas-convection-oven", "/previous-products/106525"],
   ["/index.php?route=product/product&product_id=105069", "/previous-products/105069"],
-  ["/amenity-tray---five-star", "/previous-products/66449"],
-  ["/index.php?route=product/product&product_id=106100", "/previous-products/106100"],
+  ["/amenity-tray---five-star", "/wooden-furniture?id=66449"],
+  ["/index.php?route=product/product&product_id=106100", "/wooden-furniture?id=106100"],
   ["/unrelated/napkin-holder-2", null], ["/index.php?route=product/product&product_id=0", null]
 ]) {
   const parsed = new URL(url, "https://example.test");
@@ -46,7 +46,7 @@ const loadItem = async (sku, options = {}) => {
 };
 assert.equal((await findCatalogReference(" rew-3445745 ", loadItem))?.sku, "REW-3445745");
 assert.equal(await findCatalogReference("INTERNAL-UNKNOWN", () => assert.fail("private SKU lookup")), null);
-installPublicNavigation(app, async () => [], async () => [], async () => null, loadItem);
+installPublicNavigation(app, async () => [], async () => [], async () => null, loadItem, async () => []);
 const server = app.listen(0, "127.0.0.1");
 try {
   await new Promise(resolve => server.once("listening", resolve));

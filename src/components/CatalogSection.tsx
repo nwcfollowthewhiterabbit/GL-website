@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Clock3, Layers3, Search, ShoppingCart, X } from "lucide-react";
 import { availabilityLabel, availabilityTone, plainTextDescription, offerKey, sellingUnitLabel, productImage, productPlaceholder, purchaseFlowLabel } from "../lib/catalog";
-import type { CatalogFacets, CatalogProduct, CatalogReference, CatalogSuggestion, ItemGroup, WebsiteCategory } from "../types";
+import { fetchWoodCollection } from "../lib/api";
+import { searchWood, woodPath } from "../lib/wood";
+import type { WoodProduct, CatalogFacets, CatalogProduct, CatalogReference, CatalogSuggestion, ItemGroup, WebsiteCategory } from "../types";
 
 type WebsiteCategoryView = WebsiteCategory & {
   itemCount: number;
@@ -56,7 +58,7 @@ export function CatalogSection({
   totalPages,
   filtersOpen,
   catalogFacets,
-  searchSuggestions,
+  searchSuggestions: standardSuggestions,
   suggestionsLoading,
   onToggleFilters,
   onDepartmentChange,
@@ -69,6 +71,28 @@ export function CatalogSection({
   onSelectProduct,
   onAddToQuote
 }: CatalogSectionProps) {
+  const [wood, setWood] = useState<WoodProduct[]>([]);
+  const searching = Boolean(searchTerm.trim());
+  useEffect(() => {
+    if (!searching || wood.length) return;
+    let active = true;
+    fetchWoodCollection().then(({ products }) => { if (active) setWood(products); }).catch(() => {
+      // The ordinary catalog remains usable when the separate collection is offline.
+    });
+    return () => { active = false; };
+  }, [searching, wood.length]);
+  const matches = useMemo(() => searching ? searchWood(wood, searchTerm) : [], [wood, searchTerm, searching]);
+  const woodSuggestions: CatalogSuggestion[] = matches.slice(0, 3).map((item) => ({
+    type: "wood", id: "wood-" + item.id, label: item.name, detail: item.sku, woodPath: woodPath(item.id, "", searchTerm)
+  }));
+  const collectionQuery = searching && "wooden furniture".startsWith(searchTerm.trim().toLowerCase());
+  if (collectionQuery) woodSuggestions.unshift({
+    type: "wood", id: "wood-collection", label: "Wooden Furniture", woodPath: woodPath()
+  });
+  const exactWood = matches.some((item) => [item.sku, item.legacySku].some((code) => code?.toLowerCase() === searchTerm.trim().toLowerCase()));
+  const searchSuggestions = collectionQuery || exactWood
+    ? [...woodSuggestions, ...standardSuggestions].slice(0, 8)
+    : [...standardSuggestions.slice(0, 4), ...woodSuggestions, ...standardSuggestions.slice(4)].slice(0, 8);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const activeDepartment = visibleCategories.find((category) => category.id === activeWebsiteCategory);
@@ -122,6 +146,7 @@ export function CatalogSection({
           <h1>Commercial catalog</h1>
           <p>Choose products and selling units for your quote basket. Sales will confirm pricing, availability and delivery.</p>
         </div>
+        <a className="secondary-button wood-entry" href="/wooden-furniture">Wooden Furniture <ChevronRight size={17} /></a>
       </div>
 
       <div className="catalog-layout">
@@ -210,7 +235,7 @@ export function CatalogSection({
                         onClick={() => selectSuggestion(suggestion)}
                       >
                         <span className="search-suggestion__type">
-                          {suggestion.type === "product" ? "Product" : suggestion.type === "department" ? "Department" : "Category"}
+                          {suggestion.type === "wood" ? "Furniture" : suggestion.type === "product" ? "Product" : suggestion.type === "department" ? "Department" : "Category"}
                         </span>
                         <strong>{suggestion.label}</strong>
                         {suggestion.detail ? <small>{suggestion.detail}</small> : null}
@@ -281,6 +306,15 @@ export function CatalogSection({
             </div>
           ) : null}
 
+          {matches.length > 0 && <section className="wood-matches" aria-label="Wooden Furniture results">
+            <a className="wood-matches-title" href={woodPath("", "", searchTerm)}>Wooden Furniture · View all {matches.length} <ChevronRight size={16} /></a>
+            <div>{matches.slice(0, 3).map((item) => (
+              <a key={item.id} href={woodPath(item.id, "", searchTerm)}>
+                <img src={item.image || productPlaceholder} alt="" loading="lazy" />
+                <span>{item.name}<small>{item.sku}</small></span>
+              </a>
+            ))}</div>
+          </section>}
           {reference && products.length > 0 && (
             <div className="catalog-empty">
               <strong>{reference.name}</strong>
@@ -296,7 +330,7 @@ export function CatalogSection({
               <strong>The catalog is temporarily unavailable.</strong>
               <p>Please reload this page to try again.</p>
             </div>
-          ) : products.length ? (
+          ) : !products.length && matches.length ? null : products.length ? (
             <div className="product-grid">
               {products.map((product) => (
                 <article className="product-card" key={offerKey(product)}>

@@ -1,0 +1,147 @@
+.wood { padding-top: 28px; overflow-wrap: anywhere; }
+.wood :is(button, a, input, select):focus-visible,
+.wood-matches a:focus-visible { outline: 3px solid var(--leaf); outline-offset: 3px; }
+.wood-crumbs, .wood-back, .wood-card-link, .wood-matches-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wood-crumbs { margin-bottom: 24px; color: var(--muted); font-size: 14px; }
+.wood-crumbs a, .wood-back, .wood-category, .wood-card-link, .wood-matches-title {
+  color: var(--leaf-dark);
+  font-weight: 800;
+}
+.wood-crumbs a:hover, .wood-back:hover, .wood-category:hover, .wood-matches a:hover { text-decoration: underline; }
+.wood-intro { padding-bottom: 28px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+.wood h1 { margin: 0; font: 650 clamp(34px, 5vw, 58px)/1.08 Fraunces, Georgia, serif; }
+.wood-intro p { max-width: 660px; margin: 14px 0 0; color: var(--muted); line-height: 1.6; }
+.wood-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 36px; }
+.wood-categories h2, .wood-specs h2 { font-size: 19px; margin: 0 0 12px; }
+.wood-categories button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px;
+  gap: 12px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.35;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+.wood-categories button span { font-variant-numeric: tabular-nums; color: var(--muted); }
+.wood-categories button:hover { background: var(--wash); }
+.wood-categories button[aria-pressed="true"] { background: var(--leaf-action); color: white; border-radius: 7px; }
+.wood-categories button[aria-pressed="true"] span { color: inherit; }
+.wood-category-select { display: none; }
+.wood-search, .wood-category-select select {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.wood-search:focus-within { outline: 2px solid var(--leaf); }
+.wood-search input, .wood-search input:focus-visible {
+  min-width: 0;
+  flex: 1;
+  padding: 10px 0;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  outline: none;
+  font-size: 16px;
+}
+.wood-result-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0; font-size: 15px; }
+.wood-result-count button, .wood-clear { border: 0; color: var(--leaf-dark); background: transparent; text-decoration: underline; padding: 5px 0; }
+.wood-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.wood-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.wood-card:hover { border-color: var(--leaf); box-shadow: var(--control-shadow-hover); }
+.wood-card > img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; }
+.wood-card > div { padding: 16px; border-top: 1px solid var(--line); }
+.wood-card > div > span, .wood-category { color: var(--leaf-dark); font-size: 13px; font-weight: 800; }
+.wood-card h2 { margin: 7px 0; font: 700 18px/1.32 "DM Sans", sans-serif; letter-spacing: 0; }
+.wood-card small, .wood-code, .wood-hint, .wood-info legend small { color: var(--muted); }
+.wood-card-link { margin-top: auto; padding: 0 16px 16px; font-size: 14px; }
+.wood-back { width: fit-content; margin-bottom: 20px; }
+.wood-detail { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: clamp(24px, 4vw, 62px); }
+.wood-main-photo, .wood-thumbs button { display: block; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.wood-main-photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.wood-thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.wood-thumbs button { width: 72px; height: 72px; padding: 3px; }
+.wood-thumbs img { width: 100%; height: 100%; object-fit: contain; }
+.wood-thumbs button[aria-pressed="true"] { border: 3px solid var(--leaf); }
+.wood-info h1 { font-size: clamp(27px, 3.3vw, 42px); margin: 12px 0; }
+.wood-code { font-size: 14px; }
+.wood-description, .wood-specs dd { white-space: pre-line; line-height: 1.6; }
+.wood-info form, .wood-specs { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 22px; }
+.wood-info fieldset { min-width: 0; padding: 0; margin: 0 0 22px; border: 0; }
+.wood-info legend { padding: 0; margin-bottom: 10px; font-weight: 800; }
+.wood-info legend small { display: inline-block; margin-left: 6px; font-weight: 500; }
+.wood-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 9px; }
+.wood-options label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 46px;
+  gap: 9px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 15px;
+}
+.wood-options label:has(:checked) { background: var(--wash); border-color: var(--leaf); box-shadow: inset 0 0 0 1px var(--leaf); }
+.wood-options input { width: 17px; height: 17px; flex: none; accent-color: var(--leaf-action); margin: 0; }
+.wood-options img { width: 52px; height: 52px; border-radius: 4px; object-fit: contain; background: white; }
+.wood-info .primary-button { min-height: 48px; width: 100%; }
+.wood-error { color: var(--danger-ink); }
+.wood-hint { font-size: 14px; line-height: 1.5; }
+.wood-specs dl { margin: 0; }
+.wood-specs dl > div { display: grid; grid-template-columns: minmax(95px, 1fr) 2fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.wood-specs dt { font-weight: 700; }
+.wood-specs dd { margin: 0; }
+.wood-entry { flex-shrink: 0; }
+.wood-matches { padding: 16px; margin: 12px 0 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.wood-matches > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; gap: 12px; }
+.wood-matches > div a { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.wood-matches img { width: 52px; height: 52px; object-fit: contain; background: white; border-radius: 6px; }
+.wood-matches small { display: block; color: var(--muted); }
+.quote-line__body:has(.wood-basket-choice) { overflow-wrap: anywhere; }
+.quote-line__body .wood-basket-choice { color: var(--ink); }
+@media (max-width: 1080px) {
+  .wood-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .wood-matches > div { grid-template-columns: 1fr; }
+}
+@media (max-width: 800px) {
+  .wood-layout, .wood-detail { grid-template-columns: minmax(0, 1fr); }
+  .wood-categories { display: none; }
+  .wood-category-select { display: grid; min-width: 0; gap: 5px; font-size: 14px; font-weight: 700; }
+  .wood-category-select select { font-size: 16px; min-width: 0; }
+  .wood-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .wood-main-photo img { max-height: 52vh; }
+  .wood-intro { padding-bottom: 18px; margin-bottom: 18px; }
+}
+@media (max-width: 550px) {
+  .wood-grid { gap: 10px; }
+  .wood-card > div { padding: 12px; }
+  .wood-card h2 { font-size: 15px; }
+  .wood-card-link { padding: 0 12px 12px; font-size: 13px; }
+  .wood-thumbs button { width: 56px; height: 56px; }
+}

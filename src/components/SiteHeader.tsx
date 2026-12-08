@@ -132,6 +132,10 @@ export function SiteHeader({ departments, quoteCount, theme, onToggleTheme, onOp
             </a>
           </div>
           <div className="nav-menu__departments">
+            <a href="/wooden-furniture" onClick={closeMenu}>
+              <span>Wooden Furniture</span>
+              <small>Explore furniture, joinery and serving pieces. Choose options for a quote.</small>
+            </a>
             {departments.map((category) => (
               <a href={`/catalog/${category.id}#catalog`} key={category.id} onClick={closeMenu}>
                 <span>{category.label}</span>

@@ -2,6 +2,7 @@ import { documentIdentity, identitySql, quoteAccessSql } from "./document-access
 import { documentTotal } from "./document-money.mjs";
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import crypto from "node:crypto";
+import { normalizeWood, woodDetails, woodSelection } from "./wood-collection.mjs";
 import mysql from "mysql2/promise";
 import { getErpPool, getErpDbConfig } from "./erpnext-db.mjs";
 import { createDoc, hasErpnextRestCredentials } from "./erpnext-rest.mjs";
@@ -19,6 +20,10 @@ const MAX_QUOTE_LINES = 50;
 const MAX_QUOTE_QUANTITY = 1000;
 const MAX_CUSTOMER_FIELD_LENGTH = 200;
 const MAX_NOTES_LENGTH = 2000;
+
+function escapeDescription(text) {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
 
 function clean(value) {
   return String(value || "").trim();
@@ -66,11 +71,12 @@ function normalizeLines(lines) {
       sku: clean(line.sku || line.item_code || line.itemCode),
       uom: clean(line.uom),
       qty: Number(line.qty ?? line.quantity ?? 1),
-      note: clean(line.note).slice(0, 500)
+      note: clean(line.note).slice(0, 500),
+      ...(Object.hasOwn(line, "wood") ? {wood:normalizeWood(line.wood)} : {})
     }))
     .filter(
       (line) =>
-        line.sku &&
+        line.wood !== null && line.sku &&
         line.sku.length <= 140 &&
         line.uom.length <= 140 &&
         Number.isFinite(line.qty) &&
@@ -83,7 +89,7 @@ export function validQuoteLines(lines) {
   if (!Array.isArray(lines) || !lines.length || lines.length > MAX_QUOTE_LINES) return false;
   if (lines.some((line) => !line || typeof line !== "object")) return false;
   const normalized = normalizeLines(lines);
-  return normalized.length === lines.length && new Set(normalized.map((line) => JSON.stringify([line.sku, line.uom]))).size === normalized.length;
+  return normalized.length === lines.length && new Set(normalized.map((line) => JSON.stringify([line.sku, line.uom, line.wood]))).size === normalized.length;
 }
 
 export function bindQuoteToAccount(payload, account) {
@@ -318,7 +324,28 @@ async function prepareQuoteRequest(payload, account) {
   const lines = normalizeLines(payload.lines);
   const skus = [...new Set(lines.map((line) => line.sku))];
   const erpItems = await getErpItemsBySku(skus);
-  const { missing, validLines } = resolveSellingLines(lines, erpItems);
+  const { missing, validLines } = resolveSellingLines(lines.filter(line => !line.wood), erpItems);
+  const custom = lines.filter(line => line.wood);
+  const products = await woodDetails(custom.map(line => line.wood.id));
+  for (const line of custom) {
+    const product = products.get(line.wood.id);
+    const specification = woodSelection(line, product);
+    if (!specification) {
+      missing.push({sku:line.sku, uom:line.uom, reason:"invalid_wood_selection"});
+      continue;
+    }
+    // Only verified standard offers can seed a draft rate. Unpriced draft lines
+    // await a salesperson. No catalogue adjustment is applied to either kind.
+    const base = erpItems.get(line.sku)?.find(item => item.uom === product.uom);
+    const packingUnit = Number(base?.packing_unit || 0);
+    if (packingUnit > 0 && line.qty % packingUnit !== 0) {
+      missing.push({sku:line.sku, uom:line.uom, reason:"invalid_pack_quantity", packingUnit});
+      continue;
+    }
+    validLines.push({item_code:line.sku, item_name:product.name, qty:line.qty,
+      uom:product.uom, stock_uom:product.uom, conversion_factor:1,
+      rate:trustedQuoteRate(base), availableQuantity:0, fulfillmentStatus:"special_order", specification});
+  }
 
   const fulfillment = {
     mode: validLines.some((line) => line.fulfillmentStatus === "special_order")
@@ -345,6 +372,7 @@ async function prepareQuoteRequest(payload, account) {
     `Website quotation request: ${fulfillment.mode}`,
     "Sales review required. No online payment or confirmed Sales Order is created by this request.",
     "Sales will confirm availability, VAT, delivery and the final quotation with the customer.",
+    ...validLines.filter(line => line.specification).map(line => line.item_code + " × " + line.qty + " " + line.uom + " — " + line.specification),
     clean(payload.notes) ? `Notes: ${clean(payload.notes)}` : "",
     missing.length ? `Missing SKU lines: ${missing.map((line) => line.sku).join(", ")}` : ""
   ].filter(Boolean);
@@ -366,6 +394,7 @@ async function prepareQuoteRequest(payload, account) {
       stock_uom: line.stock_uom,
       conversion_factor: line.conversion_factor,
       qty: line.qty,
+      ...(line.specification ? {description:escapeDescription(line.item_name + " — " + line.specification)} : {}),
       price_list_rate: line.rate,
       rate: line.rate
     })),
@@ -456,7 +485,7 @@ async function createQuoteRequestOnce(payload = {}, account = null) {
     return {
       mode: "validation_failed",
       id: prepared.id,
-      error: prepared.missing.some((line) => line.reason === "invalid_pack_quantity") ? "invalid_pack_quantity" : "no_valid_erpnext_items",
+      error: prepared.missing.some(line => line.reason === "invalid_wood_selection") ? "invalid_wood_selection" : prepared.missing.some((line) => line.reason === "invalid_pack_quantity") ? "invalid_pack_quantity" : "no_valid_erpnext_items",
       missing: prepared.missing
     };
   }

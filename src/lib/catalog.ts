@@ -5,6 +5,7 @@ const productPlaceholder = "/product-placeholder.svg";
 export { productPlaceholder };
 
 export function productImage(product: CatalogProduct) {
+  if (product.wood && product.image?.startsWith("/api/wooden-furniture/media/")) return product.image;
   if (product.image?.startsWith("/catalog-reviewed/") || product.image?.startsWith("/image/")) return product.image;
   // Old baskets may contain a URL serialized before the public images moved.
   if (product.image && /^(?:https?:)?\/\/(?:www\.)?greenleafpacific\.com(?:[/:?#]|$)/i.test(product.image)) {
@@ -35,7 +36,12 @@ export function nextOrderQuantity(product: CatalogProduct, qty: number, directio
   return Math.max(1, Math.min(Math.floor(1000 / step), next)) * step;
 }
 
-export function offerKey(product: Pick<CatalogProduct, "sku" | "uom">) {
+export function offerKey(product: Pick<CatalogProduct, "sku" | "uom" | "wood">) {
+  if (product.wood) {
+    const choices = Object.keys(product.wood.choices).sort()
+      .map((label) => [label, [...product.wood!.choices[label]].sort()]);
+    return JSON.stringify([product.sku, product.uom || "", product.wood.id, choices]);
+  }
   return JSON.stringify([product.sku, product.uom || ""]);
 }
 
@@ -53,6 +59,7 @@ export function basketLine(product: CatalogProduct, qty: number, unitConfirmed: 
     uom: product.uom,
     packingUnit: product.packingUnit,
     image: product.image,
+    ...(product.wood ? { wood: product.wood } : {}),
     qty,
     unitConfirmed: Boolean(product.uom && unitConfirmed)
   };

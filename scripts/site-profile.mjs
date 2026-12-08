@@ -1,7 +1,7 @@
 const DEFAULT_SITE_URL = "https://testing.greenleafpacific.com";
 
 export const SITEMAP_PATHS = [
-  "/catalog", "/about-us", "/how-we-operate", "/privacy", "/terms",
+  "/catalog", "/wooden-furniture", "/about-us", "/how-we-operate", "/privacy", "/terms",
   "/shipping", "/returns", "/payment-security"
 ];
 

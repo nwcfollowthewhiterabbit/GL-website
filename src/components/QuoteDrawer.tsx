@@ -76,7 +76,13 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
             <div className="quote-drawer__section-title"><span>Selected products</span><button type="button" onClick={onClear} disabled={isSubmitting || Boolean(quoteResult)}>Clear all</button></div>
             {quoteLines.map((line) => <article className="quote-line" key={offerKey(line)}>
               <img src={productImage(line)} alt="" onError={(event) => { event.currentTarget.src = productPlaceholder; }} />
-              <div className="quote-line__body"><h3>{line.name}</h3><p>{line.sku}</p>{line.unitConfirmed ? <strong>{sellingUnitLabel(line)}</strong> : <a href={`/catalog?${new URLSearchParams({ q: line.sku })}`}>Choose the current selling unit</a>}{orderStep(line) > 1 && <small>Order in multiples of {orderStep(line)}</small>}</div>
+              <div className="quote-line__body">
+                <h3>{line.wood ? <a href={`/wooden-furniture?id=${encodeURIComponent(line.wood.id)}`}>{line.name}</a> : line.name}</h3>
+                <p>{line.sku}</p>
+                {line.wood && Object.entries(line.wood.choices).map(([label, values]) => (
+                  <p key={label} className="wood-basket-choice"><b>{label}</b> {values.join(", ")}</p>
+                ))}
+                {line.unitConfirmed ? <strong>{sellingUnitLabel(line)}</strong> : <a href={`/catalog?${new URLSearchParams({ q: line.sku })}`}>Choose the current selling unit</a>}{orderStep(line) > 1 && <small>Order in multiples of {orderStep(line)}</small>}</div>
               <div className="qty-control">
                 <button type="button" className="icon-button" onClick={() => onSetLineQty(offerKey(line), nextOrderQuantity(line, line.qty, -1))} disabled={line.qty <= orderStep(line) || isSubmitting || Boolean(quoteResult)} aria-label={`Decrease quantity of ${line.name}`}><Minus /></button>
                 <span aria-label={`Quantity of ${line.name}`}>{line.qty}</span>

@@ -1,4 +1,5 @@
 import cors from "cors";
+import { listWood, woodDetails, woodMedia } from "./wood-collection.mjs";
 import "dotenv/config";
 import express from "express";
 import { createHash } from "node:crypto";
@@ -71,6 +72,7 @@ import {
   accountSelfServiceLimiter,
   adminLimiter,
   catalogLimiter,
+  woodMediaLimiter,
   corsOptions,
   fileProxyLimiter,
   paymentNotificationLimiter,
@@ -413,11 +415,41 @@ app.get("/api/catalog/item-groups", async (_req, res) => {
   }
 });
 
+app.get("/api/wooden-furniture", catalogLimiter, async (req, res) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    if (req.query.id === undefined) return res.json({products:await listWood()});
+    const id = req.query.id;
+    const product = (await woodDetails([id])).get(id);
+    return product ? res.json({product}) : res.status(404).json({error:"product_not_found"});
+  } catch (error) {
+    serviceFailure(res, "erpnext_catalog_unavailable", error);
+  }
+});
+
+app.get("/api/wooden-furniture/media/:id/:key", woodMediaLimiter, async (req,res) => {
+  try {
+    const asset = await woodMedia(req.params.id, req.params.key);
+    if (!asset) return res.status(404).end();
+    if (asset.preview) return res.sendFile(asset.preview, {cacheControl:false, headers:{"Cache-Control":"private, max-age=60"}});
+    return await serveImage(asset.filename, res);
+  } catch (error) {
+    serviceFailure(res, "erpnext_file_unavailable", error, 404);
+  }
+});
+
 app.get("/api/files/:filename", async (req, res) => {
   try {
     if (!await isPublishedProductImage(req.params.filename)) return res.status(404).end();
+    return await serveImage(req.params.filename, res);
+  } catch (error) {
+    serviceFailure(res, "erpnext_file_unavailable", error, 404);
+  }
+});
+
+async function serveImage(filename, res) {
     const base = (process.env.ERPNEXT_BASE_URL || "http://erp-greenleafpacific-local-frontend-1:8080").replace(/\/+$/, "");
-    const upstream = await fetch(`${base}/files/${encodeURIComponent(req.params.filename)}`, {
+    const upstream = await fetch(`${base}/files/${encodeURIComponent(filename)}`, {
       headers: process.env.ERPNEXT_SITE_NAME ? { "X-Frappe-Site-Name": process.env.ERPNEXT_SITE_NAME } : {},
       redirect: "manual",
       signal: AbortSignal.timeout(10_000)
@@ -448,10 +480,7 @@ app.get("/api/files/:filename", async (req, res) => {
       }
     });
     await pipeline(Readable.fromWeb(upstream.body), byteLimiter, res);
-  } catch (error) {
-    serviceFailure(res, "erpnext_file_unavailable", error, 404);
-  }
-});
+}
 
 app.post("/api/quote-requests", async (req, res) => {
   try {

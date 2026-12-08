@@ -89,3 +89,7 @@ ERP System Manager может выполнять только list/link/disable 
 query, userinfo или redirect. Браузер не обращается к protected website admin
 API напрямую. Остальные ERP роли управляют content только через штатные формы и
 DocType permissions; видимость Page не добавляет им customer-admin права.
+
+## Деревянная мебель · 8 декабря 2026
+
+Гость видит разрешённые фотографии и публичные характеристики видимых моделей. SQL читает только parent, parenttype, parentfield, idx, kind, label, value_text, selection, is_required и swatch_url таблицы GreenLeaf Wood Specification. Создание черновика и проверка владельца используют обычный путь кабинета. [Условия и проверка](../05-decisions/ADR-0003-wood-quotation.md).

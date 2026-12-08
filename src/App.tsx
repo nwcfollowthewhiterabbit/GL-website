@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
+import { WoodenFurniturePage } from "./components/WoodenFurniturePage";
 import { AboutPage } from "./components/AboutPage";
 import { AccountPage } from "./components/AccountPage";
 import { CatalogServiceBand } from "./components/CatalogServiceBand";
@@ -32,6 +33,7 @@ import {
   fetchRelatedCatalogProducts
 } from "./lib/api";
 import { catalogPath, departmentCategoryPath, findCategoryBySlug, parseStorefrontRoute, productPath, type StorefrontRoute } from "./lib/routes";
+import { isWoodSelection } from "./lib/wood";
 import { basketLine, offerKey, nextOrderQuantity, orderStep } from "./lib/catalog";
 import type {
   CatalogFacets,
@@ -46,6 +48,7 @@ import type {
 import "./styles/account.css";
 import "./styles/payment.css";
 import "./main.css";
+import "./styles/wooden-furniture.css";
 
 const PAGE_SIZE = 12;
 
@@ -94,7 +97,7 @@ export function App({ initialRoute }: AppProps = {}) {
       const saved = JSON.parse(window.localStorage.getItem("greenleaf.quoteLines") || "[]");
       if (Array.isArray(saved)) {
         const lines = saved
-          .filter((line) => typeof line?.sku === "string" && Number.isFinite(line.qty) && line.qty > 0)
+          .filter((line) => typeof line?.sku === "string" && Number.isFinite(line.qty) && line.qty > 0 && (line.wood === undefined || isWoodSelection(line.wood)))
           .slice(0, 100)
           .map((line) => basketLine(line, line.qty, line.unitConfirmed === true));
         setQuoteLines(lines);
@@ -108,11 +111,11 @@ export function App({ initialRoute }: AppProps = {}) {
     if (!basketRestored) return;
     let active = true;
     async function refreshLegacyBasket() {
-      for (const saved of quoteLines.filter((line) => !line.unitConfirmed)) {
+      for (const saved of quoteLines.filter((line) => !line.wood && !line.unitConfirmed)) {
         if (!active) return;
         const product = await fetchCatalogProduct(saved.sku).catch(() => null);
         if (!active || !product || product.sellingUnitCount !== 1) continue;
-        setQuoteLines((lines) => lines.map((line) => line.sku === saved.sku && !line.unitConfirmed
+        setQuoteLines((lines) => lines.map((line) => line.sku === saved.sku && !line.wood && !line.unitConfirmed
           ? basketLine(product, line.qty, true) : line));
       }
     }
@@ -160,6 +163,7 @@ export function App({ initialRoute }: AppProps = {}) {
 
   useEffect(() => {
     const pageTitle =
+      route.view === "wood" ? "Wooden Furniture | Green Leaf Pacific" :
       route.view === "policy"
         ? `${policyContent[route.policy].title} | Green Leaf Pacific`
         : route.view === "how-we-operate"
@@ -186,7 +190,9 @@ export function App({ initialRoute }: AppProps = {}) {
           document.head.append(canonical);
         }
         const path = route.view === "about" ? "/about-us" : route.view === "policy" ? "/" + route.policy : location.pathname.replace(/\/+$/, "") || "/catalog";
-        canonical.href = new URL(path, origin).href;
+        const url = new URL(path, origin);
+        if (route.view === "wood" && route.id) url.searchParams.set("id", route.id);
+        canonical.href = url.href;
       }
     }
   }, [activeProduct, route]);
@@ -450,6 +456,10 @@ export function App({ initialRoute }: AppProps = {}) {
   }
 
   function selectCatalogSuggestion(suggestion: CatalogSuggestion) {
+    if (suggestion.type === "wood" && suggestion.woodPath) {
+      window.location.assign(suggestion.woodPath);
+      return;
+    }
     if (suggestion.type === "product" && suggestion.sku) {
       navigate(productPath(suggestion.sku, suggestion.uom), { view: "product", sku: suggestion.sku, uom: suggestion.uom });
       return;
@@ -480,7 +490,7 @@ export function App({ initialRoute }: AppProps = {}) {
     }
     setQuoteResult(null);
     setQuoteLines((current) => {
-      const unresolved = current.find((line) => !line.unitConfirmed && line.sku === product.sku);
+      const unresolved = !product.wood && current.find((line) => !line.wood && !line.unitConfirmed && line.sku === product.sku);
       if (unresolved) {
         return current.map((line) => line === unresolved ? basketLine(product, line.qty, true) : line);
       }
@@ -549,7 +559,8 @@ export function App({ initialRoute }: AppProps = {}) {
         lines: quoteLines.map((line) => ({
           sku: line.sku,
           qty: line.qty,
-          uom: line.uom
+          uom: line.uom,
+          ...(line.wood ? { wood: line.wood } : {})
         })),
         notes: quoteNotes || "Order basket from storefront"
       });
@@ -569,6 +580,8 @@ export function App({ initialRoute }: AppProps = {}) {
         account.expireSession();
       } else if (data.error === "customer_access_unavailable") {
         setQuoteStatus("Please contact Green Leaf sales to check your account details before submitting this request.");
+      } else if (data.error === "invalid_wood_selection") {
+        setQuoteStatus("A furniture option has changed. Remove the affected item, open its product page and choose the options again.");
       } else if (data.error === "invalid_pack_quantity") {
         const line = data.missing?.find((item) => item.reason === "invalid_pack_quantity");
         setQuoteStatus(`${line?.sku || "This item"} must be ordered in multiples of ${line?.packingUnit || "the displayed pack"}. Review its quantity in the basket.`);
@@ -640,6 +653,8 @@ export function App({ initialRoute }: AppProps = {}) {
           onViewInvoice={account.viewInvoice}
           onCloseDetail={account.closeDetail}
         />
+      ) : route.view === "wood" ? (
+        <WoodenFurniturePage key={JSON.stringify(route)} route={route} onAdd={addToQuote} />
       ) : route.view === "product" ? (
         <ProductDetailPage
           product={activeProduct}

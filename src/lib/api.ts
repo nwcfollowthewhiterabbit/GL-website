@@ -22,7 +22,9 @@ import type {
   WebsiteCatalogDownload,
   WebsiteCategory,
   CustomerCornerSettings,
-  WebsiteManufacturer
+  WebsiteManufacturer,
+  WoodProduct,
+  WoodDetail
 } from "../types";
 
 export class ResourceNotFound extends Error {}
@@ -36,6 +38,14 @@ async function parseJson<T>(path: string, response: Response): Promise<T> {
   if (response.status === 404) throw new ResourceNotFound();
   if (!response.ok) throw Object.assign(new Error(`${path} failed`), { status: response.status });
   return response.json();
+}
+
+export function fetchWoodCollection() {
+  return getJson<{ products: WoodProduct[] }>("/api/wooden-furniture");
+}
+
+export function fetchWoodProduct(id: string) {
+  return getJson<{ product: WoodDetail }>(`/api/wooden-furniture?${new URLSearchParams({ id })}`);
 }
 
 export function fetchCatalogProducts(params: {

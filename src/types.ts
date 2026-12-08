@@ -1,4 +1,29 @@
+export type WoodSelection = { id: string; choices: Record<string, string[]> };
+
+export type WoodProduct = {
+  id: string;
+  sku: string;
+  legacySku: string;
+  name: string;
+  category: string;
+  image: string;
+  uom: string;
+};
+
+export type WoodDetail = WoodProduct & {
+  images: string[];
+  description: string;
+  specifications: Array<{ label: string; value: string }>;
+  options: Array<{
+    label: string;
+    required: boolean;
+    multiple: boolean;
+    values: Array<{ value: string; image: string }>;
+  }>;
+};
+
 export type CatalogProduct = {
+  wood?: WoodSelection;
   sku: string;
   name: string;
   category: string;
@@ -15,7 +40,8 @@ export type CatalogProduct = {
 
 export type CatalogSuggestion = {
   id: string;
-  type: "product" | "item_group" | "department";
+  type: "product" | "item_group" | "department" | "wood";
+  woodPath?: string;
   label: string;
   detail?: string;
   sku?: string;
@@ -253,7 +279,7 @@ export type QuoteRequestPayload = {
     phone?: string;
     location?: string;
   };
-  lines: Array<{ sku: string; uom?: string; qty: number }>;
+  lines: Array<{ sku: string; uom?: string; qty: number; wood?: WoodSelection }>;
   notes?: string;
 };
 
