@@ -1,3 +1,4 @@
+import { readCatalog } from "./catalog-reads.mjs";
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import { cachePublicRead } from "./public-read-cache.mjs";
 import { getErpPool, availableCustomFields } from "./erpnext-db.mjs";
@@ -50,7 +51,7 @@ async function loadCategoryRules() {
   const itemFields = await availableCustomFields("Item", ["website_show_on_storefront"]);
   const selectFields = selected.length ? `, ${selected.map((field) => `ig.\`${field}\``).join(", ")}` : "";
 
-  const [rows] = await getErpPool().execute(
+  const [rows] = await readCatalog(
     `
       SELECT ig.name, ig.parent_item_group AS parent, ig.is_group, ${fields.website_show_on_storefront ? "IF(IFNULL(ig.website_show_on_storefront, 1) = 1, COALESCE(SUM(i.offer_count), 0), 0)" : "COALESCE(SUM(i.offer_count), 0)"} AS item_count${selectFields}
       FROM \`tabItem Group\` ig

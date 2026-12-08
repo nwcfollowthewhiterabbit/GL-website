@@ -9,6 +9,7 @@ import {
   getPublishedCatalogSkus,
   getVisibleItemReference,
   getCatalogDiagnostics,
+  getCatalogFacetInfo,
   getCatalogItemGroups,
   getCatalogQualityReport,
   getCatalogProductBySku,
@@ -17,7 +18,7 @@ import {
   getFeaturedCatalogProducts
 } from "./catalog-service.mjs";
 import { findCatalogReference, installPublicNavigation } from "./public-navigation.mjs";
-import { pingErpDb } from "./erpnext-db.mjs";
+import { pingErpDb, startApiPool } from "./erpnext-db.mjs";
 import { legacySyncRules } from "./legacy-sync-rules.mjs";
 import { assertWebsiteMigrationsApplied, websiteMigrationIds } from "./migrations/runner.mjs";
 import {
@@ -137,6 +138,10 @@ function serviceFailure(res, code, error, status = 503) {
     res.destroy();
     return;
   }
+  if (error?.code === "catalog_busy") {
+    res.set("Cache-Control", "no-store").set("Retry-After", "5").status(503).json({ error: "catalog_busy" });
+    return;
+  }
   res.status(status).json({ error: code });
 }
 
@@ -237,8 +242,8 @@ app.get(["/api/catalog/products", "/api/catalog/search"], async (req, res) => {
 
 app.get("/api/catalog/facets", async (_req, res) => {
   try {
-    const [itemGroups, diagnostics] = await Promise.all([getCatalogItemGroups(), getCatalogDiagnostics()]);
-    const excluded = new Set(diagnostics.storefrontRules.excludedGroups);
+    const [itemGroups, facets] = await Promise.all([getCatalogItemGroups(), getCatalogFacetInfo()]);
+    const excluded = new Set(facets.storefrontRules.excludedGroups);
     const weakFacetNames = new Set(["All Item Groups", "Products", "Construction project activities"]);
     res.json({
       itemGroups: itemGroups.filter(
@@ -249,8 +254,8 @@ app.get("/api/catalog/facets", async (_req, res) => {
           !excluded.has(group.parent || "") &&
           !weakFacetNames.has(group.name)
       ),
-      rules: diagnostics.storefrontRules,
-      topGroups: diagnostics.topGroups
+      rules: facets.storefrontRules,
+      topGroups: facets.topGroups
     });
   } catch (error) {
     serviceFailure(res, "erpnext_catalog_facets_unavailable", error);
@@ -722,6 +727,7 @@ app.post("/api/admin/customer-access/enable", async (req, res) => {
 
 installPublicNavigation(app, publishedCatalogSkus, undefined, getCatalogProductBySku, getVisibleItemReference);
 
+startApiPool();
 await assertWebsiteMigrationsApplied();
 app.listen(port, () => {
   logEvent("info", "api_started", { port, migrations: websiteMigrationIds() });

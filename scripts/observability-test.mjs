@@ -7,6 +7,8 @@ import {
   requestMetrics
 } from "../api/observability.mjs";
 
+await import("./catalog-reads-test.mjs");
+
 const response = new EventEmitter();
 response.statusCode = 202;
 let nextCalled = false;
@@ -22,6 +24,9 @@ recordPaymentOutcome("approved", "reused");
 
 assert.equal(nextCalled, true);
 const metrics = metricsText();
+assert.match(metrics, /gl_catalog_reads_active 0/);
+assert.match(metrics, /gl_catalog_reads_expired_total 0/);
+
 assert.match(metrics, /gl_process_uptime_seconds \d+/);
 assert.match(metrics, /gl_http_requests_total\{method="POST",path="\/api\/payments\/notification",status="202"\} 1/);
 assert.match(metrics, /gl_http_request_duration_seconds_count\{method="POST",path="\/api\/payments\/notification"\} 1/);

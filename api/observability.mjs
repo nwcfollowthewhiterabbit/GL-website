@@ -1,3 +1,5 @@
+import { catalogReadStats } from "./catalog-reads.mjs";
+
 const startedAt = Date.now();
 const counters = new Map();
 const durations = new Map();
@@ -87,6 +89,10 @@ export function metricsText() {
     const labels = brace === -1 ? "" : key.slice(brace);
     lines.push(`${name}_count${labels} ${value.count}`);
     lines.push(`${name}_sum${labels} ${value.sum.toFixed(6)}`);
+  }
+  for (const [key, value] of Object.entries(catalogReadStats())) {
+    const name = `gl_catalog_reads_${key}`;
+    lines.push(`# TYPE ${name} ${key.endsWith("_total") ? "counter" : "gauge"}`, `${name} ${value}`);
   }
   return `${lines.join("\n")}\n`;
 }

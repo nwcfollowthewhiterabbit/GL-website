@@ -7,7 +7,7 @@ import { getErpPool, getErpDbConfig } from "./erpnext-db.mjs";
 import { createDoc, hasErpnextRestCredentials } from "./erpnext-rest.mjs";
 import { EXCLUDED_STOREFRONT_GROUPS } from "./catalog-service.mjs";
 import { getCatalogPublicationSql } from "./catalog-publication-rules.mjs";
-import { erpLocalDate as quoteTransactionDate, publicSellingUnitsSql, sellingName, storePriceParams } from "./selling-units.mjs";
+import { erpLocalDate as quoteTransactionDate, publicSellingUnitsSql, sellingName, skuPlaceholders, storePriceParams } from "./selling-units.mjs";
 import { legacySyncRules } from "./legacy-sync-rules.mjs";
 import { availableCustomFields } from "./storefront-rules.mjs";
 
@@ -102,7 +102,7 @@ export function trustedQuoteRate(item) {
 async function getErpItemsBySku(skus) {
   if (!skus.length) return new Map();
 
-  const placeholders = skus.map((_, index) => `:sku${index}`).join(", ");
+  const placeholders = skuPlaceholders(skus.length);
   const params = Object.fromEntries(skus.map((sku, index) => [`sku${index}`, sku]));
   const excludedGroups = EXCLUDED_STOREFRONT_GROUPS.map((_, index) => `:excludedGroup${index}`).join(", ");
   EXCLUDED_STOREFRONT_GROUPS.forEach((group, index) => {
@@ -140,12 +140,13 @@ async function getErpItemsBySku(skus) {
         IFNULL(price.currency, :currency) AS currency,
         GREATEST(IFNULL(stock.actual_qty, 0), 0) AS available_quantity
       FROM \`tabItem\` i
-      JOIN (${await publicSellingUnitsSql()}) price ON price.item_code = i.name
+      JOIN (${await publicSellingUnitsSql({ skuCount: skus.length })}) price ON price.item_code = i.name
       LEFT JOIN (
         SELECT b.item_code, SUM(b.actual_qty) AS actual_qty
         FROM \`tabBin\` b
         JOIN \`tabWarehouse\` w ON w.name = b.warehouse
         WHERE IFNULL(w.disabled, 0) = 0
+          AND b.item_code IN (${placeholders})
           AND w.name NOT IN (:excludedWarehouse0, :excludedWarehouse1)
           AND LOWER(w.name) NOT LIKE '%showroom%'
         GROUP BY b.item_code

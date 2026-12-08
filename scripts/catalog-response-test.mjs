@@ -2,8 +2,8 @@ import { catalogProductImage } from "../api/catalog-product-media.mjs";
 import { withoutEmbeddedPrices } from "../api/catalog-verified-content.mjs";
 import { getAccountQuotationDetail } from "../api/account-service.mjs";
 import assert from "node:assert/strict";
-import { isPublishedProductImage, getCatalogProducts, getVisibleItemReference } from "../api/catalog-service.mjs";
-import { getErpPool } from "../api/erpnext-db.mjs";
+import { isPublishedProductImage, getCatalogProducts, getVisibleItemReference, getCatalogFacetInfo, getPublishedCatalogSkus } from "../api/catalog-service.mjs";
+import { hasCustomField, getErpPool } from "../api/erpnext-db.mjs";
 import { normalizeCategoryRule } from "../api/storefront-rules.mjs";
 
 const archiveSku = "WIN-WB-29S";
@@ -33,7 +33,18 @@ const row = {
   description: "<p>Foam - $450</p><p>10cm US$1,200.20 cushion, 180*94*83-$5000</p><p>5mm glass -FJD&nbsp;20.50</p><p>Metal 29.99 FJD, 20 USD frame</p>"
 };
 const lookups = [];
+let metadata = 0;
 pool.execute = async (sql, params) => {
+  if (params?.fieldname === "retry" && !metadata++) throw new Error("temporary");
+  if (sql.includes("SELECT i.item_group, COUNT(*) AS item_count")) {
+    assert.doesNotMatch(sql, /tabItem Price|tabBin/);
+    return [[{ item_group: "Cups", item_count: 1 }]];
+  }
+  if (sql.includes("SELECT DISTINCT i.name")) {
+    assert.doesNotMatch(sql, /tabBin/);
+    assert.match(sql, /tabItem Price/);
+    return [[{ name: row.sku }]];
+  }
   if (sql.includes("FROM `tabCustom Field`")) return [[{ name: params.fieldname }]];
   if (sql.includes("INFORMATION_SCHEMA.COLUMNS")) return [[{ COLUMN_NAME: "description" }]];
   if (sql.includes("AS offer_count")) {
@@ -62,11 +73,19 @@ pool.execute = async (sql, params) => {
   throw new Error("Unexpected catalog lookup");
 };
 try {
+  await assert.rejects(hasCustomField("Item", "retry"), /temporary/);
+  assert.deepEqual(await Promise.all([hasCustomField("Item", "retry"), hasCustomField("Item", "retry")]), [true, true]);
+  assert.equal(metadata, 2);
+  assert.deepEqual((await getCatalogFacetInfo()).topGroups, [{ item_group: "Cups", item_count: 1 }]);
+  assert.deepEqual(await getPublishedCatalogSkus(), [row.sku]);
   const standard = await getCatalogProducts({ q: "sample" });
   const obsolete = await getCatalogProducts({ q: "sample", sort: "price_desc", minPrice: 150, maxPrice: 160 });
   assert.deepEqual(lookups[0], lookups[1]);
   assert.deepEqual(standard, obsolete);
   assert.equal(standard.total, 1);
+  const results = await Promise.all(Array.from({ length: 7 }, () => getCatalogProducts({ q: "parallel" })));
+  assert.equal(lookups.length, 3);
+  for (const result of results) assert.deepEqual(result, standard);
   const engraving = "<p>Local Fijian timber</p><p>Additional 20 FJD/board for logo engraving</p>";
   assert.equal(withoutEmbeddedPrices(engraving, "ART-SB2050RT"),
     "<p>Local Fijian timber</p><p>Logo engraving is available at an additional charge per board.</p>");

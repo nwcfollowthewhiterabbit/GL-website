@@ -28,6 +28,18 @@ export function getErpDbConfig() {
 
 let pool;
 
+// Only the long-lived API needs the mysql2 idle-connection timer.
+export function startApiPool() {
+  if (pool) throw new Error("erp_pool_already_started");
+  pool = mysql.createPool({
+    ...getErpDbConfig(),
+    maxIdle: 3,
+    idleTimeout: 30_000,
+    maxPreparedStatements: 64,
+    queueLimit: 128
+  });
+}
+
 export function getErpPool() {
   if (!pool) {
     pool = mysql.createPool(getErpDbConfig());
@@ -46,13 +58,15 @@ export async function hasCustomField(dt, fieldname) {
   const key = `${dt}.${fieldname}`;
   if (fieldCache.has(key)) return fieldCache.get(key);
 
-  const [rows] = await getErpPool().execute(
+  const pending = Promise.resolve().then(() => getErpPool().execute(
     "SELECT name FROM `tabCustom Field` WHERE dt = :dt AND fieldname = :fieldname LIMIT 1",
     { dt, fieldname }
-  );
-  const exists = Boolean(rows[0]);
-  fieldCache.set(key, exists);
-  return exists;
+  )).then(([rows]) => Boolean(rows[0])).catch(error => {
+    fieldCache.delete(key);
+    throw error;
+  });
+  fieldCache.set(key, pending);
+  return pending;
 }
 
 export async function availableCustomFields(dt, fieldnames) {

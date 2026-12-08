@@ -1,3 +1,4 @@
+import { readCatalog } from "./catalog-reads.mjs";
 import { catalogProductImage } from "./catalog-product-media.mjs";
 import { reviewedEnquiryDescription, reviewedProductDescription, reviewedProductImage } from "./reviewed-product-specs.mjs";
 import { readFileSync } from "node:fs";
@@ -135,12 +136,12 @@ async function getItemGroupBranchNames(category) {
   return names.length ? names : [category];
 }
 
-async function itemBaseSql({ exactSku = false, search = false, featured = false } = {}) {
+async function itemBaseSql({ exactSku = false, search = false, featured = false, stock = true } = {}) {
   const excluded = EXCLUDED_WAREHOUSES.map((_, index) => `:excludedWarehouse${index}`).join(", ");
   return `
     FROM \`tabItem\` i
     JOIN (${await publicSellingUnitsSql({ exactSku, search, featured, requireImage: true })}) price ON price.item_code = i.name
-    LEFT JOIN (
+    ${stock ? `LEFT JOIN (
       SELECT b.item_code, SUM(b.actual_qty) AS actual_qty
       FROM \`tabBin\` b
       JOIN \`tabWarehouse\` w ON w.name = b.warehouse
@@ -149,7 +150,7 @@ async function itemBaseSql({ exactSku = false, search = false, featured = false 
         AND w.name NOT IN (${excluded})
         AND LOWER(w.name) NOT LIKE '%showroom%'
       GROUP BY b.item_code
-    ) stock ON stock.item_code = i.name
+    ) stock ON stock.item_code = i.name` : ""}
     LEFT JOIN \`tabItem Group\` ig ON ig.name = i.item_group
   `;
 }
@@ -272,8 +273,11 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
     params[`excludedGroup${index}`] = group;
   });
 
-  const pool = getErpPool();
-  const [rows] = await pool.execute(
+  // Exact lookups already constrain both expensive subqueries to one SKU.
+  const read = options.exactSku
+    ? (sql, values) => getErpPool().execute(sql, values)
+    : (sql, values) => readCatalog(sql, values, { share: !imagePath });
+  const [rows] = await read(
     `
       SELECT
         ${includeTotal ? "COUNT(*) OVER () AS offer_count," : ""}
@@ -303,7 +307,7 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
   // An out-of-range page has no row to carry the window count.
   let total = Number(rows[0]?.offer_count || 0);
   if (includeTotal && !rows.length && page > 1) {
-    const [countRows] = await pool.execute(
+    const [countRows] = await read(
       `
         SELECT COUNT(*) AS total
         ${base}
@@ -474,14 +478,14 @@ export async function getCatalogProductBySku(sku, uom = "") {
 
 export async function getPublishedCatalogSkus() {
   const [base, publication, hasItemFields, hasGroupFields] = await Promise.all([
-    itemBaseSql(), getCatalogPublicationSql(),
+    itemBaseSql({ stock: false }), getCatalogPublicationSql(),
     availableCustomFields("Item", ["website_show_on_storefront"]),
     availableCustomFields("Item Group", ["website_show_on_storefront"])
   ]);
   const where = itemWhere({ categories: [], hasItemFields, hasGroupFields, productReadySql: publication.productReady });
   const params = { ...baseParams(), ...where.params };
   EXCLUDED_STOREFRONT_GROUPS.forEach((group, index) => { params[`excludedGroup${index}`] = group; });
-  const [rows] = await getErpPool().execute(`SELECT DISTINCT i.name ${base} WHERE ${where.sql} ORDER BY i.name`, params);
+  const [rows] = await readCatalog(`SELECT DISTINCT i.name ${base} WHERE ${where.sql} ORDER BY i.name`, params);
   return rows.map((row) => row.name);
 }
 
@@ -513,10 +517,9 @@ export async function getCatalogQualityReport() {
     SUM(CASE WHEN IFNULL(price.price_list_rate, 0) <= 0 THEN 1 ELSE 0 END) AS missing_price,
     SUM(CASE WHEN NOT (${publication.descriptionReady}) THEN 1 ELSE 0 END) AS incomplete_description
   `;
-  const pool = getErpPool();
   const [[summaryRows], [groupRows], [brandRows]] = await Promise.all([
-    pool.execute(`SELECT 'All products' AS scope, ${qualityColumns} ${base} WHERE ${where}`, params),
-    pool.execute(
+    readCatalog(`SELECT 'All products' AS scope, ${qualityColumns} ${base} WHERE ${where}`, params),
+    readCatalog(
       `
         SELECT COALESCE(NULLIF(i.item_group, ''), 'Unassigned') AS item_group, ${qualityColumns}
         ${base}
@@ -526,7 +529,7 @@ export async function getCatalogQualityReport() {
       `,
       params
     ),
-    pool.execute(
+    readCatalog(
       `
         SELECT COALESCE(NULLIF(i.brand, ''), 'Unassigned') AS brand, ${qualityColumns}
         ${base}
@@ -551,7 +554,7 @@ export const getCatalogDiagnostics = cachePublicRead(loadCatalogDiagnostics, 60_
 
 async function loadCatalogDiagnostics() {
   const publication = await getCatalogPublicationSql();
-  const [rows] = await getErpPool().execute(
+  const [rows] = await readCatalog(
     `
       SELECT
         COUNT(*) AS total_items,
@@ -568,7 +571,12 @@ async function loadCatalogDiagnostics() {
     storePriceParams()
   );
 
-  const [groups] = await getErpPool().execute(
+  return { ...await getCatalogFacetInfo(), totals: rows[0] };
+}
+
+// Facets need group counts, without a full price and description audit.
+export const getCatalogFacetInfo = cachePublicRead(async () => {
+  const [groups] = await readCatalog(
     `
       SELECT i.item_group, COUNT(*) AS item_count
       FROM \`tabItem\` i
@@ -587,7 +595,6 @@ async function loadCatalogDiagnostics() {
       excludedWarehouses: EXCLUDED_WAREHOUSES,
       source: "ERPNext Item Group website fields when present"
     },
-    totals: rows[0],
     topGroups: groups
   };
-}
+}, 60_000);

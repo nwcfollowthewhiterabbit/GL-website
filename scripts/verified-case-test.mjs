@@ -70,6 +70,16 @@ db.exec("UPDATE \`tabItem Price\` SET customer = 'scoped' WHERE rowid = 2");
 assert.equal((await offers(enquiry)).length, 1);
 db.exec("UPDATE \`tabItem Price\` SET supplier = 'scoped' WHERE rowid = 1");
 assert.equal((await offers(enquiry)).length, 0);
+// Quote reads restrict price ranking to the requested cart, preserving the
+// full catalogue result for those SKUs (including the same priority rules).
+db.exec("UPDATE \`tabItem Price\` SET supplier = NULL, uom = 'Case' WHERE rowid = 1");
+db.exec("INSERT INTO \`tabItem\` SELECT 'SECOND', item_name, stock_uom, sales_uom, item_group, variant_of FROM \`tabItem\`");
+db.exec("INSERT INTO \`tabItem Price\` SELECT 'SECOND', uom, price_list, currency, price_list_rate, packing_unit, valid_from, valid_upto, modified, docstatus, selling, customer, supplier, batch_no FROM \`tabItem Price\`");
+const all = await offers();
+assert.equal(all.length, 2);
+const subset = db.prepare(await publicSellingUnitsSql({ skuCount: 2 }));
+assert.deepEqual(subset.all({ ...params, sku0: sku, sku1: "absent" }), all.filter(row => row.item_code === sku));
+assert.deepEqual(subset.all({ ...params, sku0: sku, sku1: "SECOND" }), all);
 await pool.end();
 db.close();
 console.log("Verified case bindings, native master priority and quotation lines passed.");
