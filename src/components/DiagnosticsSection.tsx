@@ -1,3 +1,4 @@
+import { money } from "../lib/documentMoney.js";
 import type { CatalogDiagnostics, RecentQuote } from "../types";
 
 type DiagnosticsSectionProps = {
@@ -40,7 +41,7 @@ export function DiagnosticsSection({ diagnostics, recentQuotes }: DiagnosticsSec
               <article key={quote.name}>
                 <strong>{quote.name}</strong>
                 <span>{quote.customer}</span>
-                {quote.status?.toLowerCase() !== "draft" && typeof quote.grandTotal === "number" && <span>{quote.grandTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} FJD</span>}
+                {quote.status?.toLowerCase() !== "draft" && typeof quote.grandTotal === "number" && <span>{money(quote.grandTotal, quote.currency)}</span>}
                 <span>{quote.status}</span>
               </article>
             ))}

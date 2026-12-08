@@ -127,7 +127,8 @@ export type RecentQuote = {
   customer: string;
   transactionDate?: string;
   validTill?: string;
-  grandTotal?: number;
+  currency?: string | null;
+  grandTotal?: number | null;
   status: string;
   orderType?: string;
   creation?: string;
@@ -139,7 +140,8 @@ export type CustomerOrder = {
   customer: string;
   transactionDate?: string;
   deliveryDate?: string;
-  grandTotal: number;
+  currency: string | null;
+  grandTotal: number | null;
   status: string;
   perDelivered?: number;
   perBilled?: number;
@@ -151,8 +153,10 @@ export type CustomerInvoice = {
   customer: string;
   postingDate?: string;
   dueDate?: string;
-  grandTotal: number;
-  outstandingAmount: number;
+  currency: string | null;
+  grandTotal: number | null;
+  outstandingCurrency: string | null;
+  outstandingAmount: number | null;
   status: string;
   creation?: string;
 };
@@ -163,8 +167,8 @@ export type AccountDocumentLine = {
   description?: string;
   qty: number;
   uom?: string;
-  rate?: number;
-  amount?: number;
+  rate?: number | null;
+  amount?: number | null;
   image?: string | null;
   deliveryDate?: string;
   deliveredQty?: number;

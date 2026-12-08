@@ -143,9 +143,18 @@ async function main() {
   assert(Array.isArray(diagnostics.storefrontRules?.excludedGroups), "Public catalog diagnostics are invalid");
   checkPublicCatalog(diagnostics);
 
-  for (const policyPath of ["/privacy", "/terms", "/shipping", "/returns", "/payment-security"]) {
+  const disclosures = {
+    "/privacy": ["session cookie", "store account", "hashes"],
+    "/terms": ["Fiji dollars (FJD)", "selling unit", "VAT", "handling"],
+    "/shipping": ["within two days", "outside Fiji"],
+    "/returns": ["cancelling an order", "refund arrangements"],
+    "/payment-security": ["No online payment is taken", "Windcave", "3-D Secure", "HTTPS", "Fiji dollars (FJD)"]
+  };
+  for (const [policyPath, terms] of Object.entries(disclosures)) {
     const policyPage = await readText(policyPath);
-    assert(policyPage.includes('<div id="root"></div>'), `${policyPath} did not return the SPA shell`);
+    assert(policyPage.includes(`rel="canonical" href="${profile.publicSiteUrl}${policyPath}"`), `Wrong canonical for ${policyPath}`);
+    assert((policyPage.match(/<h1[ >]/g) || []).length === 1, `Missing unique heading on ${policyPath}`);
+    for (const term of terms) assert(policyPage.includes(term), `Missing ${term} in initial HTML on ${policyPath}`);
   }
 
   const robots = await readText("/robots.txt");

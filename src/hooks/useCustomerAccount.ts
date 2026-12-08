@@ -63,8 +63,45 @@ export function useCustomerAccount(isAccountRoute: boolean) {
   const requestGeneration = useRef(0);
   const accountIdentity = useRef("");
 
+  // Invalidate in-flight reads before clearing state. A late response must never
+  // repopulate private documents or sign out a subsequent account.
+  function invalidateReads() {
+    requestGeneration.current += 1;
+    setDetail(null);
+    setIsLoading(false);
+    setIsDetailLoading(false);
+    setHistoryLoading(null);
+  }
+
+  function clearAccount(message: string) {
+    invalidateReads();
+    accountIdentity.current = "";
+    tokenRef.current = "";
+    setSession(null);
+    setEmail("");
+    setPassword("");
+    setConfirmPassword("");
+    setContact("");
+    setCompany("");
+    setPhone("");
+    setAuthMode("login");
+    setHistoryMore({ quotes: false, orders: false, invoices: false });
+    historyOffsets.current = { quotes: 0, orders: 0, invoices: 0 };
+    setStatus(message);
+  }
+
+  function expireSession() {
+    clearAccount("Your session has expired. Sign in again to continue.");
+  }
+
+  function handleReadError(generation: number, error: unknown, fallback: string) {
+    if (generation !== requestGeneration.current) return;
+    if ((error as { status?: number })?.status === 401) expireSession();
+    else setStatus(fallback);
+  }
+
   function applySession(account: AccountSession) {
-    if (accountIdentity.current !== account.email) { requestGeneration.current += 1; setDetail(null); }
+    if (accountIdentity.current !== account.email) invalidateReads();
     accountIdentity.current = account.email;
     setSession(account);
     setEmail(account.email);
@@ -100,8 +137,11 @@ export function useCustomerAccount(isAccountRoute: boolean) {
       .then((account) => {
         if (!ignore && generation === requestGeneration.current) applySession(account);
       })
-      .catch(() => {
-        if (!ignore && generation === requestGeneration.current) setSession(null);
+      .catch((error) => {
+        // A guest probe also returns 401. Preserve registration/reset links.
+        if (ignore || generation !== requestGeneration.current || !accountIdentity.current) return;
+        if (error?.status === 401) expireSession();
+        else clearAccount("Account data could not be loaded. Please sign in again.");
       })
       .finally(() => {
         if (!ignore) {
@@ -178,15 +218,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
           setStatus("Account created. You can now send your basket for a quote.");
         } catch { setStatus("Account created. Sign in with your email and new password."); }
       } else {
-        tokenRef.current = "";
-        setPassword("");
-        setConfirmPassword("");
-        requestGeneration.current += 1;
-        accountIdentity.current = "";
-        setSession(null);
-        setDetail(null);
-        setAuthMode("login");
-        setStatus("Password updated. Sign in with your new password.");
+        clearAccount("Password updated. Sign in with your new password.");
       }
     } catch { setStatus("We could not reach the account service. Please try again."); }
     finally { setIsLoading(false); }
@@ -202,11 +234,10 @@ export function useCustomerAccount(isAccountRoute: boolean) {
       applySession(account);
       setStatus("Account refreshed.");
     } catch (error) {
-      if (generation !== requestGeneration.current) return;
-      if ((error as { status?: number }).status === 401) { requestGeneration.current += 1; accountIdentity.current = ""; setSession(null); setDetail(null); setStatus("Your session has expired. Sign in again to continue."); }
-      else setStatus("Account data could not be loaded. Please try again.");
+      handleReadError(generation, error, "Account data could not be loaded. Please try again.");
+    } finally {
+      if (generation === requestGeneration.current) setIsLoading(false);
     }
-    finally { setIsLoading(false); }
   }
 
   async function loadMore(kind: AccountHistoryKind) {
@@ -224,8 +255,11 @@ export function useCustomerAccount(isAccountRoute: boolean) {
       });
       setHistoryMore((current) => ({ ...current, [kind]: Boolean(page.hasMore) }));
       historyOffsets.current[kind] = page.nextOffset ?? historyOffsets.current[kind] + records.length;
-    } catch { setStatus("Older records could not be loaded. Please try again."); }
-    finally { setHistoryLoading(null); }
+    } catch (error) {
+      handleReadError(generation, error, "Older records could not be loaded. Please try again.");
+    } finally {
+      if (generation === requestGeneration.current) setHistoryLoading(null);
+    }
   }
 
   async function loadDetail(name: string, kind: string, loader: (name: string) => Promise<AccountDocumentDetail>) {
@@ -239,8 +273,11 @@ export function useCustomerAccount(isAccountRoute: boolean) {
       if (generation !== requestGeneration.current) return;
       setDetail(result);
       setStatus("");
-    } catch { setStatus(`${kind} details could not be loaded.`); }
-    finally { setIsDetailLoading(false); }
+    } catch (error) {
+      handleReadError(generation, error, `${kind} details could not be loaded.`);
+    } finally {
+      if (generation === requestGeneration.current) setIsDetailLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -252,25 +289,19 @@ export function useCustomerAccount(isAccountRoute: boolean) {
   }, []);
 
   async function logout() {
-    requestGeneration.current += 1;
+    const generation = requestGeneration.current;
     try { await logoutAccount(); }
-    catch { setStatus("Sign-out failed. Please try again."); return; }
-    accountIdentity.current = "";
+    catch {
+      if (generation === requestGeneration.current) setStatus("Sign-out failed. Please try again.");
+      return;
+    }
+    if (generation === requestGeneration.current) clearAccount("Signed out.");
     try { window.localStorage.setItem("greenleaf.signedOut", String(Date.now())); } catch { /* Optional cross-tab notification. */ }
-    tokenRef.current = "";
-    setEmail("");
-    setConfirmPassword("");
-    setContact("");
-    setCompany("");
-    setPhone("");
-    setAuthMode("login");
-    setSession(null);
-    setDetail(null);
-    setIsLoading(false);
-    setIsDetailLoading(false);
-    setHistoryLoading(null);
-    setPassword("");
-    setStatus("Signed out.");
+  }
+
+  function captureSession() {
+    const generation = requestGeneration.current;
+    return () => generation === requestGeneration.current;
   }
 
   return {
@@ -278,7 +309,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
     quotes: session?.quotes || [], status, isLoading, sessionReady, authMode,
     detail, isDetailLoading, historyLoading, historyMore,
     setEmail, setPassword, setConfirmPassword, setCompany, setContact, setPhone,
-    changeAuthMode, submitAuth, login, refresh, logout, loadMore,
+    changeAuthMode, submitAuth, login, refresh, logout, loadMore, expireSession, captureSession,
     viewQuote: (name: string) => loadDetail(name, "Quotation", fetchAccountQuoteDetail),
     viewOrder: (name: string) => loadDetail(name, "Order", fetchAccountOrderDetail),
     viewInvoice: (name: string) => loadDetail(name, "Invoice", fetchAccountInvoiceDetail),

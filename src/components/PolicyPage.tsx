@@ -16,7 +16,7 @@ type PolicyContent = {
   sections: PolicySection[];
 };
 
-const policyContent: Record<PolicySlug, PolicyContent> = {
+export const policyContent: Record<PolicySlug, PolicyContent> = {
   privacy: {
     eyebrow: "Customer information",
     title: "Privacy policy",
@@ -40,9 +40,10 @@ const policyContent: Record<PolicySlug, PolicyContent> = {
         ]
       },
       {
-        title: "Service providers",
+        title: "Where we store and share information",
         paragraphs: [
-          "Green Leaf uses its business systems, hosting and email providers to manage account access, prepare quotations and communicate with customers. The storefront does not collect card details.",
+          "We store account and contact details, quotations and order records electronically in our website and business systems. We store website passwords as hashes. Our hosting and email providers help us run these services and send account messages.",
+          "Your browser saves your basket on this device and uses a session cookie when you sign in. Sign out after using a shared device. Never include card details in a request. The website has no card entry form.",
           "When arranging delivery, Green Leaf may share the contact and delivery information needed to fulfil your order."
         ]
       },
@@ -63,7 +64,9 @@ const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "Pricing and availability",
         items: [
-          "Choose products, selling units and quantities in the catalog. Green Leaf sales confirms availability, prices, applicable VAT and any delivery or service charges in your quotation."
+          "We cannot give a final total in the basket. Prices, availability and delivery depend on the items, quantities and destination. We quote in Fiji dollars (FJD).",
+          "For each item we multiply the price per selling unit by the number of units. We add the lines, deduct any agreed discounts and include applicable delivery, handling, installation or other agreed charges and VAT. Tax already included in a price is counted only once.",
+          "Sales confirms the total and delivery terms in your quotation before you decide whether to order. Ask for an updated quotation if the quantities or destination change."
         ]
       },
       {
@@ -121,7 +124,13 @@ const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "Unable to fulfil",
         paragraphs: [
-          "If Green Leaf cannot fulfil an order after payment, Green Leaf will contact the customer and arrange a refund. No separate export service is offered through this storefront unless confirmed in writing."
+          "If Green Leaf cannot fulfil an order after payment, Green Leaf will contact the customer and arrange a refund."
+        ]
+      },
+      {
+        title: "Delivery outside Fiji",
+        paragraphs: [
+          "This website does not arrange exports automatically. Contact sales before ordering for an overseas destination. Export and import restrictions, permits, customs charges and delays can depend on the goods and destination. Obtain written confirmation of availability, restrictions, costs and arrangements before you agree to an overseas shipment."
         ]
       }
     ]
@@ -132,6 +141,14 @@ const policyContent: Record<PolicySlug, PolicyContent> = {
     intro: "These terms cover goods ordered from Green Leaf. Return requests must be made within 14 days and are subject to product condition, exclusions and approval. For changes to a quotation request, contact sales with its reference.",
     icon: RotateCcw,
     sections: [
+      {
+        title: "Changing a request or cancelling an order",
+        paragraphs: [
+          "You can withdraw or change a quotation request by contacting sales with its reference. Sending a request does not commit you to buy.",
+          "For an order you have already accepted, email buy@greenleafpacific.com or call +679 670 2222 as soon as possible. Give your order number, the items and quantities affected and a way to reach you. Do not send card details.",
+          "Sales will check the order and dispatch status and confirm whether cancellation is possible, any applicable charges and the refund arrangements. Wait for confirmation before treating the order as cancelled. If goods have already shipped, follow the returns process below."
+        ]
+      },
       {
         title: "Eligible returns",
         items: [
@@ -169,7 +186,15 @@ const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "After you send a request",
         paragraphs: [
-          "Your account shows the quotation reference and status. When you are ready to order, contact sales with this reference to confirm the order and payment arrangements."
+          "Your account shows the quotation reference and status. Sales confirms the total in Fiji dollars (FJD), including applicable taxes and charges. Contact sales with the reference to agree on the order and payment arrangements."
+        ]
+      },
+      {
+        title: "Planned card payments are not available yet",
+        paragraphs: [
+          "Green Leaf plans to offer online card payments in Fiji dollars (FJD) through Windcave. You cannot pay by card on this site today.",
+          "Once available, the payment link will take you to a separate Windcave page over an encrypted HTTPS connection. You will enter your card number, expiry date and security code there. Your bank may ask you to verify the payment using 3-D Secure.",
+          "Windcave will handle the card details. Green Leaf will use the payment reference, amount and result to match the payment to your account without collecting your full card number or security code."
         ]
       },
       {
@@ -215,6 +240,9 @@ export function PolicyPage({ policy }: { policy: PolicySlug }) {
                 ) : null}
               </section>
             ))}
+            {policy === "payment-security" && (
+              <p><a href="https://sec.windcave.com/pxmi3/privacy-policy">Read the Windcave privacy policy</a></p>
+            )}
           </div>
         </div>
         <footer className="policy-page__contact">

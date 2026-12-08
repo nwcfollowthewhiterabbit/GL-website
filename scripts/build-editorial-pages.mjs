@@ -101,10 +101,20 @@ const vite = await createServer({
 });
 
 try {
-  const [{ App }, shell] = await Promise.all([
+  const [{ App }, { policyContent }, shell] = await Promise.all([
     vite.ssrLoadModule("/src/App.tsx"),
+    vite.ssrLoadModule("/src/components/PolicyPage.tsx"),
     readFile(shellPath, "utf8")
   ]);
+
+  for (const [policy, content] of Object.entries(policyContent)) {
+    routes.push({
+      path: "/" + policy,
+      route: { view: "policy", policy },
+      title: content.title + " | Green Leaf Pacific",
+      description: content.intro
+    });
+  }
 
   for (const route of routes) {
     const rendered = renderToString(React.createElement(App, { initialRoute: route.route }));

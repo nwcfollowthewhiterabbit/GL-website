@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { currencyCode } from "./document-money.mjs";
 import { getErpPool } from "./erpnext-db.mjs";
 import { createDoc, listDoc, submitDoc } from "./erpnext-rest.mjs";
 import { resolveCustomerAccessByEmail } from "./account-service.mjs";
@@ -73,6 +74,19 @@ export function buildPaymentEntry(event, transactionId, config = getPaymentRunti
   };
 }
 
+// This flow posts at exchange rate 1. Never relabel an account balance as the invoice currency.
+export function supportsInvoiceCurrency(invoice, gatewayCurrency = getPaymentConfig().currency) {
+  const currency = currencyCode(gatewayCurrency);
+  return Boolean(currency && invoice?.currency === currency && invoice.party_account_currency === currency);
+}
+
+function matchesPayable(event, invoice, email) {
+  return clean(event.customer_email).toLowerCase() === clean(email).toLowerCase() &&
+    event.payable_doctype === "Sales Invoice" && event.payable_name === invoice.name &&
+    event.customer === invoice.customer && event.company === invoice.company &&
+    event.currency === invoice.currency && Number(event.amount).toFixed(2) === Number(invoice.outstanding_amount).toFixed(2);
+}
+
 async function payableInvoiceForCustomer(email, name) {
   const access = await resolveCustomerAccessByEmail(email);
   if (!access.customerNames.length) return null;
@@ -81,16 +95,16 @@ async function payableInvoiceForCustomer(email, name) {
   const placeholders = access.customerNames.map((_, index) => `:customer${index}`).join(", ");
   const [rows] = await getErpPool().execute(
     `
-      SELECT name, customer, company, currency, grand_total, outstanding_amount, docstatus, status
+      SELECT name, customer, company, currency, party_account_currency, grand_total, outstanding_amount, docstatus, status
       FROM \`tabSales Invoice\`
-      WHERE name = :name
+      WHERE name = :name AND docstatus = 1
         AND customer IN (${placeholders})
       LIMIT 1
     `,
     params
   );
   const row = rows[0];
-  if (!row || Number(row.docstatus) !== 1 || Number(row.outstanding_amount) <= 0) return null;
+  if (!supportsInvoiceCurrency(row) || Number(row.docstatus) !== 1 || !(Number(row.outstanding_amount) > 0)) return null;
   return row;
 }
 
@@ -127,7 +141,9 @@ export async function createPaymentSessionForAccount(email, payload = {}, fetchI
   }
 
   const existing = await eventBy("request_id", requestId);
-  if (existing && clean(existing.customer_email).toLowerCase() !== clean(email).toLowerCase()) {
+  const invoice = await payableInvoiceForCustomer(email, payload.name);
+  if (!invoice) return { ok: false, error: "payable_document_not_found" };
+  if (existing && !matchesPayable(existing, invoice, email)) {
     return { ok: false, error: "invalid_payment_request_id" };
   }
   if (existing?.provider_session_id) {
@@ -141,8 +157,6 @@ export async function createPaymentSessionForAccount(email, payload = {}, fetchI
     };
   }
 
-  const invoice = await payableInvoiceForCustomer(email, payload.name);
-  if (!invoice) return { ok: false, error: "payable_document_not_found" };
   const amount = Number(invoice.outstanding_amount).toFixed(2);
   const now = nowSql();
   const name = stableName(requestId);
@@ -172,6 +186,9 @@ export async function createPaymentSessionForAccount(email, payload = {}, fetchI
   );
   if (Number(insert.affectedRows || 0) !== 1) {
     const current = await eventBy("request_id", requestId);
+    if (current && !matchesPayable(current, invoice, email)) {
+      return { ok: false, error: "invalid_payment_request_id" };
+    }
     if (current?.provider_session_id) {
       return {
         ok: true,
@@ -232,13 +249,7 @@ async function ensureSubmittedPaymentEntry(paymentEntry) {
 
 async function currentPayableForEvent(event) {
   const invoice = await payableInvoiceForCustomer(event.customer_email, event.payable_name);
-  if (
-    !invoice ||
-    invoice.customer !== event.customer ||
-    invoice.company !== event.company ||
-    clean(invoice.currency).toUpperCase() !== clean(event.currency).toUpperCase() ||
-    Number(invoice.outstanding_amount) < Number(event.amount)
-  ) {
+  if (!invoice || !matchesPayable(event, invoice, event.customer_email)) {
     const error = new Error("Payable document is no longer eligible for this payment");
     error.code = "payable_document_changed";
     throw error;
@@ -303,6 +314,8 @@ export async function processWindcaveNotification(payload, fetchImpl = fetch) {
 
   const alreadyCreated = await existingPaymentEntry(verified.session.transactionId);
   if (alreadyCreated) {
+    // A submitted entry already changed the balance. Recheck only before a new posting.
+    if (Number(alreadyCreated.docstatus) !== 1) await currentPayableForEvent(event);
     const submitted = await ensureSubmittedPaymentEntry(alreadyCreated);
     await updateEvent(event.name, {
       effect_status: "created",

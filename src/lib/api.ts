@@ -30,7 +30,7 @@ export class ResourceNotFound extends Error {}
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path);
   if (response.status === 404) throw new ResourceNotFound();
-  if (!response.ok) throw new Error(`${path} failed`);
+  if (!response.ok) throw Object.assign(new Error(`${path} failed`), { status: response.status });
   return response.json();
 }
 
@@ -121,31 +121,19 @@ export async function loginAccount(email: string, password: string): Promise<Acc
 }
 
 export async function fetchAccountSession() {
-  const response = await fetch("/api/account/session");
-  if (!response.ok) throw Object.assign(new Error("account_session_failed"), { status: response.status });
-  const data = (await response.json()) as { account: AccountSession };
-  return data.account;
+  return (await getJson<{ account: AccountSession }>("/api/account/session")).account;
 }
 
 export async function fetchAccountQuoteDetail(name: string) {
-  const response = await fetch(`/api/account/quotes/${encodeURIComponent(name)}`);
-  if (!response.ok) throw new Error("account_quote_detail_failed");
-  const data = (await response.json()) as { quote: AccountQuoteDetail };
-  return data.quote;
+  return (await getJson<{ quote: AccountQuoteDetail }>(`/api/account/quotes/${encodeURIComponent(name)}`)).quote;
 }
 
 export async function fetchAccountOrderDetail(name: string) {
-  const response = await fetch(`/api/account/orders/${encodeURIComponent(name)}`);
-  if (!response.ok) throw new Error("account_order_detail_failed");
-  const data = (await response.json()) as { order: AccountOrderDetail };
-  return data.order;
+  return (await getJson<{ order: AccountOrderDetail }>(`/api/account/orders/${encodeURIComponent(name)}`)).order;
 }
 
 export async function fetchAccountInvoiceDetail(name: string) {
-  const response = await fetch(`/api/account/invoices/${encodeURIComponent(name)}`);
-  if (!response.ok) throw new Error("account_invoice_detail_failed");
-  const data = (await response.json()) as { invoice: AccountInvoiceDetail };
-  return data.invoice;
+  return (await getJson<{ invoice: AccountInvoiceDetail }>(`/api/account/invoices/${encodeURIComponent(name)}`)).invoice;
 }
 
 export async function logoutAccount() {

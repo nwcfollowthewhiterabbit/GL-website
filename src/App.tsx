@@ -7,7 +7,7 @@ import { CatalogSection } from "./components/CatalogSection";
 import { HeroSection } from "./components/HeroSection";
 import { HowWeOperatePage } from "./components/HowWeOperatePage";
 import { LegacyContentSection } from "./components/LegacyContentSection";
-import { NotFoundPage, PolicyPage } from "./components/PolicyPage";
+import { NotFoundPage, PolicyPage, policyContent } from "./components/PolicyPage";
 import { ProductDetailPage } from "./components/ProductDetailPage";
 import { ProductModal } from "./components/ProductModal";
 import { QuoteDrawer } from "./components/QuoteDrawer";
@@ -161,7 +161,7 @@ export function App({ initialRoute }: AppProps = {}) {
   useEffect(() => {
     const pageTitle =
       route.view === "policy"
-        ? `${route.policy.replace(/-/g, " ")} | Green Leaf Pacific`
+        ? `${policyContent[route.policy].title} | Green Leaf Pacific`
         : route.view === "how-we-operate"
           ? "How Green Leaf Runs Connected Sales, Inventory and Service Operations"
           : route.view === "about"
@@ -533,6 +533,7 @@ export function App({ initialRoute }: AppProps = {}) {
       return;
     }
 
+    const sessionIsCurrent = account.captureSession();
     setQuoteSubmitting(true);
     setQuoteResult(null);
     setQuoteStatus("Sending your quote request...");
@@ -553,6 +554,7 @@ export function App({ initialRoute }: AppProps = {}) {
         notes: quoteNotes || "Order basket from storefront"
       });
 
+      if (!sessionIsCurrent()) return;
       const name = quotationName(data);
       if (name && typeof data.quotation !== "string") {
         setQuoteResult(quoteResultFromResponse(data, quoteEmail));
@@ -564,8 +566,7 @@ export function App({ initialRoute }: AppProps = {}) {
         setQuoteStatus("This quote request was already received. Its reference is shown above.");
         setQuoteLines([]);
       } else if (data.error === "not_authenticated") {
-        setQuoteStatus("Your session has expired. Sign in again; your basket is saved.");
-        void account.refresh();
+        account.expireSession();
       } else if (data.error === "invalid_pack_quantity") {
         const line = data.missing?.find((item) => item.reason === "invalid_pack_quantity");
         setQuoteStatus(`${line?.sku || "This item"} must be ordered in multiples of ${line?.packingUnit || "the displayed pack"}. Review its quantity in the basket.`);
@@ -585,6 +586,7 @@ export function App({ initialRoute }: AppProps = {}) {
         setQuoteStatus(errors[data.error || ""] || "The request was not submitted. Check your basket and try again.");
       }
     } catch {
+      if (!sessionIsCurrent()) return;
       setQuoteStatus("The request could not be confirmed. Your basket is saved; try again to check the same request.");
     } finally {
       setQuoteSubmitting(false);

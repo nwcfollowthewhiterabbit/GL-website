@@ -1,3 +1,4 @@
+import { invoiceBalance, invoiceStatus, money } from "../lib/documentMoney.js";
 import { useState } from "react";
 import { useModalFocus } from "../hooks/useModalFocus";
 import {
@@ -45,10 +46,6 @@ type AccountPageProps = {
   onCloseDetail: () => void;
 };
 
-function money(value: number) {
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
 function shortDate(value?: string) {
   if (!value) return "No date";
   const date = new Date(value);
@@ -70,7 +67,7 @@ type DocumentType = "order" | "quote" | "invoice";
 function customerStatus(
   type: DocumentType,
   statusValue?: string,
-  values: { perDelivered?: number; perBilled?: number; outstandingAmount?: number } = {}
+  values: { perDelivered?: number; perBilled?: number; outstandingAmount?: number | null; outstandingCurrency?: string | null } = {}
 ) {
   const status = String(statusValue || "").trim();
   const normalized = status.toLowerCase();
@@ -104,15 +101,7 @@ function customerStatus(
     return { label: status || "Under review", detail: "The quotation is being processed." };
   }
 
-  if (normalized === "draft") return { label: "Preparing", detail: "The invoice is being prepared." };
-  if (normalized === "paid" || Number(values.outstandingAmount || 0) <= 0) {
-    return { label: "Paid", detail: "No payment is outstanding." };
-  }
-  if (normalized.includes("overdue")) return { label: "Overdue", detail: `${money(Number(values.outstandingAmount || 0))} FJD outstanding.` };
-  if (normalized.includes("unpaid") || normalized.includes("outstanding")) {
-    return { label: "Payment due", detail: `${money(Number(values.outstandingAmount || 0))} FJD outstanding.` };
-  }
-  return { label: status || "Issued", detail: `${money(Number(values.outstandingAmount || 0))} FJD outstanding.` };
+  return invoiceStatus(status, values.outstandingAmount, values.outstandingCurrency);
 }
 
 type AccountDocumentModalProps = {
@@ -133,7 +122,8 @@ function AccountDocumentModal({ detail, salesEmail, onClose }: AccountDocumentMo
   const displayStatus = customerStatus(detail.type, detail.status, {
     perDelivered: detail.type === "order" ? detail.perDelivered : undefined,
     perBilled: detail.type === "order" ? detail.perBilled : undefined,
-    outstandingAmount: detail.type === "invoice" ? detail.outstandingAmount : undefined
+    outstandingAmount: detail.type === "invoice" ? detail.outstandingAmount : undefined,
+    outstandingCurrency: detail.type === "invoice" ? detail.outstandingCurrency : undefined
   });
 
   return (
@@ -185,7 +175,7 @@ function AccountDocumentModal({ detail, salesEmail, onClose }: AccountDocumentMo
             {showAmounts && typeof detail.grandTotal === "number" && (
               <article>
                 <span>Total</span>
-                <strong>{money(detail.grandTotal)} FJD</strong>
+                <strong>{money(detail.grandTotal, detail.currency)}</strong>
               </article>
             )}
           </div>
@@ -203,8 +193,8 @@ function AccountDocumentModal({ detail, salesEmail, onClose }: AccountDocumentMo
                     <span>{line.itemCode}</span>
                   </div>
                   <span>{line.qty} {line.uom}</span>
-                  {showAmounts && typeof line.rate === "number" && <span>{money(line.rate)} FJD</span>}
-                  {showAmounts && typeof line.amount === "number" && <strong>{money(line.amount)} FJD</strong>}
+                  {showAmounts && typeof line.rate === "number" && <span>{money(line.rate, detail.currency)}</span>}
+                  {showAmounts && typeof line.amount === "number" && <strong>{money(line.amount, detail.currency)}</strong>}
                 </article>
               ))
             ) : (
@@ -219,7 +209,7 @@ function AccountDocumentModal({ detail, salesEmail, onClose }: AccountDocumentMo
           ) : null}
           {detail.type === "invoice" ? (
             <div className="account-detail__progress">
-              <span>Outstanding {money(detail.outstandingAmount)} FJD</span>
+              <span>{invoiceBalance(detail.outstandingAmount, detail.outstandingCurrency)}</span>
               <span>Due {shortDate(detail.dueDate)}</span>
             </div>
           ) : null}
@@ -447,7 +437,7 @@ export function AccountPage({
                   </div>
                   <span className={statusClass(displayStatus.label)} title={`ERP status: ${quote.status}`}>{displayStatus.label}</span>
                   <span className="account-status-copy">{displayStatus.detail}</span>
-                  {quote.status?.toLowerCase() !== "draft" && typeof quote.grandTotal === "number" && <strong>{money(quote.grandTotal)} FJD</strong>}
+                  {quote.status?.toLowerCase() !== "draft" && typeof quote.grandTotal === "number" && <strong>{money(quote.grandTotal, quote.currency)}</strong>}
                   <button className="secondary-button" type="button" onClick={() => onViewQuote(quote.name)} disabled={!isAuthenticated || isDetailLoading}>
                     <Eye size={16} /> View
                   </button>
@@ -480,7 +470,7 @@ export function AccountPage({
           <div className="account-quotes">
             {invoices.length ? (
               invoices.map((invoice) => {
-                const displayStatus = customerStatus("invoice", invoice.status, { outstandingAmount: invoice.outstandingAmount });
+                const displayStatus = customerStatus("invoice", invoice.status, invoice);
                 return <article key={invoice.name}>
                   <div>
                     <strong>{invoice.name}</strong>
@@ -489,7 +479,7 @@ export function AccountPage({
                   </div>
                   <span className={statusClass(displayStatus.label)} title={`ERP status: ${invoice.status}`}>{displayStatus.label}</span>
                   <span className="account-status-copy">{displayStatus.detail}</span>
-                  <strong>{money(invoice.grandTotal)} FJD</strong>
+                  <strong>{money(invoice.grandTotal, invoice.currency)}</strong>
                   <button className="secondary-button" type="button" onClick={() => onViewInvoice(invoice.name)} disabled={!isAuthenticated || isDetailLoading}>
                     <Eye size={16} /> View
                   </button>
@@ -531,7 +521,7 @@ export function AccountPage({
                   </div>
                   <span className={statusClass(displayStatus.label)} title={`ERP status: ${order.status}`}>{displayStatus.label}</span>
                   <span className="account-status-copy">{displayStatus.detail}</span>
-                  <strong>{money(order.grandTotal)} FJD</strong>
+                  <strong>{money(order.grandTotal, order.currency)}</strong>
                   <button className="secondary-button" type="button" onClick={() => onViewOrder(order.name)} disabled={!isAuthenticated || isDetailLoading}>
                     <Eye size={16} /> View
                   </button>

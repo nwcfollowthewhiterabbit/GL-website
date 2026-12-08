@@ -237,4 +237,5 @@ assert.deepEqual(websiteMigrationIds(), [
   "004-website-session-revocation"
 ]);
 
+await import("./account-documents-test.mjs");
 console.log("Integration contract tests passed.");

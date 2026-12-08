@@ -155,7 +155,7 @@ Prepared implementation pieces:
   submitted Sales Invoice; activation ожидает подтверждения account mapping.
 - Website Command Center settings for enabling online payments and selecting the payment flow.
 
-Confirmed commerce rules:
+Historical commerce assumptions (reconfirm with Sales before implementing payments, particularly deposits, expiry and mixed orders, see [rollout](02-processes/storefront-rollout.md)):
 
 - In-stock quantities proceed to full payment after customer phone, email and delivery location are collected.
 - Low-stock quantities require sales confirmation before a payment link is issued.

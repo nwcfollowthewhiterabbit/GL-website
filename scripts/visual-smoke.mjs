@@ -1,3 +1,4 @@
+import { checkAccountExpiry } from "./account-expiry-smoke.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
@@ -498,6 +499,7 @@ async function main() {
                   customer: "Island Resort Supplies",
                   transactionDate: "2026-07-20",
                   deliveryDate: "2026-07-30",
+                  currency: "SGD",
                   grandTotal: 1240,
                   status: "To Deliver and Bill",
                   perDelivered: 0,
@@ -509,6 +511,7 @@ async function main() {
                   customer: "Island Resort Supplies",
                   transactionDate: "2026-07-18",
                   validTill: "2026-08-18",
+                  currency: "NZD",
                   grandTotal: 1240,
                   status: "Open",
                   creation: "2026-07-18",
@@ -519,7 +522,9 @@ async function main() {
                   customer: "Island Resort Supplies",
                   postingDate: "2026-07-21",
                   dueDate: "2026-08-21",
+                  currency: "AUD",
                   grandTotal: 1240,
+                  outstandingCurrency: "FJD",
                   outstandingAmount: 1240,
                   status: "Unpaid",
                   creation: "2026-07-21"
@@ -535,6 +540,7 @@ async function main() {
                 customer: "Island Resort Supplies",
                 transactionDate: "2026-07-20",
                 deliveryDate: "2026-07-30",
+                currency: "SGD",
                 grandTotal: 1240,
                 status: "To Deliver and Bill",
                 perDelivered: 0,
@@ -558,6 +564,7 @@ async function main() {
                 customer: "Island Resort Supplies",
                 transactionDate: "2026-07-18",
                 validTill: "2026-08-18",
+                currency: "NZD",
                 grandTotal: 1240,
                 status: "Open",
                 marker: "Website quotation",
@@ -580,7 +587,9 @@ async function main() {
                 customer: "Island Resort Supplies",
                 postingDate: "2026-07-21",
                 dueDate: "2026-08-21",
+                currency: "AUD",
                 grandTotal: 1240,
+                outstandingCurrency: "FJD",
                 outstandingAmount: 1240,
                 status: "Unpaid",
                 lines: [{
@@ -664,6 +673,7 @@ async function main() {
       expression: `({
         name: document.querySelector("#account-document-title")?.textContent?.trim() || "",
         label: document.querySelector(".account-detail-modal__header span")?.textContent?.trim() || "",
+        text: document.querySelector(".account-detail-modal")?.textContent,
         item: document.querySelector(".account-detail__lines article strong")?.textContent?.trim() || "",
         modal: document.querySelector(".account-detail-modal")?.getAttribute("aria-modal"),
         bodyOverflow: document.body.style.overflow,
@@ -673,6 +683,7 @@ async function main() {
     assert(orderModalState.result.result.value.name === "SO-TEST-0001", "Order details did not open in the popup");
     assert(orderModalState.result.result.value.label === "Sales order details", "Order popup has the wrong document type");
     assert(orderModalState.result.result.value.item === "Commercial dining chair", "Order popup item lines are missing");
+    assert(orderModalState.result.result.value.text.includes("310.00 SGD"), "Order lines need their document currency");
     assert(orderModalState.result.result.value.modal === "true", "Order popup is not marked as a modal dialog");
     assert(orderModalState.result.result.value.bodyOverflow === "hidden", "Page scroll was not locked behind the popup");
     assert(orderModalState.result.result.value.closeFocused, "Popup focus did not move to the close control");
@@ -698,6 +709,10 @@ async function main() {
       expression: `document.querySelector("#account-document-title")?.textContent?.trim() || ""`
     });
     assert(quoteModalName.result.result.value === "QTN-TEST-0001", "Quotation details did not open in the popup");
+    const quoteText = await page.send("Runtime.evaluate", {
+      returnByValue: true, expression: `document.querySelector(".account-detail-modal")?.textContent`
+    });
+    assert(quoteText.result.result.value.includes("1,240.00 NZD"), "Quotation total needs its document currency");
     await page.send("Runtime.evaluate", {
       expression: `document.querySelector('button[aria-label="Close document details"]')?.click()`
     });
@@ -716,11 +731,13 @@ async function main() {
       expression: `({
         name: document.querySelector("#account-document-title")?.textContent?.trim() || "",
         label: document.querySelector(".account-detail-modal__header span")?.textContent?.trim() || "",
+        text: document.querySelector(".account-detail-modal")?.textContent,
         outstanding: document.querySelector(".account-detail__progress span")?.textContent?.trim() || ""
       })`
     });
     assert(invoiceModalState.result.result.value.name === "ACC-SINV-TEST-0001", "Invoice details did not open in the popup");
     assert(invoiceModalState.result.result.value.label === "Invoice details", "Invoice popup has the wrong document type");
+    assert(invoiceModalState.result.result.value.text.includes("1,240.00 AUD") && invoiceModalState.result.result.value.text.includes("310.00 AUD"), "Invoice total and lines need the invoice currency");
     assert(invoiceModalState.result.result.value.outstanding.includes("1,240.00 FJD"), "Invoice outstanding amount is missing");
     const invoiceModalMobile = await captureViewport(page.send, "account-invoice-modal-mobile", {
       width: 390,
@@ -731,6 +748,8 @@ async function main() {
       expression: `document.querySelector('button[aria-label="Close document details"]')?.click()`
     });
     await waitForMissingSelector(page.send, ".account-detail-modal");
+
+    await checkAccountExpiry(page.send, waitForSelector);
 
     await page.send("Page.navigate", { url: `${baseUrl}/privacy?visual-smoke=1` });
     await waitForSelector(page.send, ".policy-page");
@@ -764,6 +783,9 @@ async function main() {
 
     const paymentText = await page.send("Runtime.evaluate", { returnByValue: true, expression: 'document.querySelector(".policy-page").innerText' });
     assert(paymentText.result.result.value.includes("No online payment is taken"), "The payment policy must explain the quotation-only flow");
+    for (const term of ["Fiji dollars (FJD)", "Windcave", "HTTPS", "3-D Secure", "not available yet"]) {
+      assert(paymentText.result.result.value.includes(term), "Missing planned-payment disclosure: " + term);
+    }
     assert(!/UAT credentials|70% deposit|Visa, Mastercard/i.test(paymentText.result.result.value), "The payment policy advertises inactive checkout");
 
     await page.send("Page.navigate", { url: `${baseUrl}/how-we-operate?visual-smoke=1` });

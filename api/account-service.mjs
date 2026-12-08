@@ -1,3 +1,4 @@
+import { amountOrNull, currencyCode, documentTotal, invoiceAmounts } from "./document-money.mjs";
 import { displayItemName, withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import crypto from "node:crypto";
 import { getErpPool } from "./erpnext-db.mjs";
@@ -138,7 +139,7 @@ function accountLine(row) {
     description: issued ? description : withoutEmbeddedPrices(description, row.item_code),
     qty: Number(row.qty || 0),
     uom: row.uom || row.stock_uom || "",
-    ...(issued ? { rate: Number(row.rate || 0), amount: Number(row.amount || 0) } : {}),
+    ...(issued ? { rate: amountOrNull(row.rate), amount: amountOrNull(row.amount) } : {}),
     image: row.image || null,
     deliveryDate: row.delivery_date,
     deliveredQty: row.delivered_qty === undefined ? undefined : Number(row.delivered_qty || 0),
@@ -517,7 +518,7 @@ export async function getCustomerQuotesForAccount(emailValue, limit = 20, offset
 
   const [rows] = await getErpPool().execute(
     `
-      SELECT q.name, q.owner, q.party_name, q.transaction_date, q.valid_till, CASE WHEN q.docstatus IN (1, 2) THEN q.grand_total END AS issued_total, q.status, q.order_type, q.creation, q.enq_det
+      SELECT q.name, q.owner, q.party_name, q.transaction_date, q.valid_till, q.currency, CASE WHEN q.docstatus IN (1, 2) THEN q.grand_total END AS issued_total, q.status, q.order_type, q.creation, q.enq_det
       FROM \`tabQuotation\` q
       WHERE BINARY LOWER(IFNULL(q.website_customer_email, '')) = BINARY :email
          ${customerClause}
@@ -533,7 +534,7 @@ export async function getCustomerQuotesForAccount(emailValue, limit = 20, offset
     customer: row.party_name,
     transactionDate: row.transaction_date,
     validTill: row.valid_till,
-    ...(row.issued_total == null ? {} : { grandTotal: Number(row.issued_total) }),
+    ...(row.issued_total == null ? {} : { currency: currencyCode(row.currency), grandTotal: amountOrNull(row.issued_total) }),
     status: row.status,
     orderType: row.order_type || "",
     creation: row.creation,
@@ -551,12 +552,12 @@ export async function getCustomerOrdersByEmail(emailValue, limit = 20, offset = 
 
   const [rows] = await getErpPool().execute(
     `
-      SELECT so.name, so.customer, so.customer_name, so.transaction_date, so.delivery_date, so.grand_total, so.status,
+      SELECT so.name, so.customer, so.customer_name, so.transaction_date, so.delivery_date, so.currency, so.grand_total, so.status,
              so.per_delivered, so.per_billed, so.creation
       FROM \`tabSales Order\` so
       JOIN \`tabCustomer\` c ON c.name = so.customer
-      WHERE BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email
-         ${customerClause}
+      WHERE so.docstatus IN (1, 2)
+        AND (BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email ${customerClause})
       ORDER BY so.creation DESC, so.name DESC
       LIMIT :limit OFFSET :offset
     `,
@@ -568,7 +569,7 @@ export async function getCustomerOrdersByEmail(emailValue, limit = 20, offset = 
     customer: row.customer_name || row.customer,
     transactionDate: row.transaction_date,
     deliveryDate: row.delivery_date,
-    grandTotal: Number(row.grand_total || 0),
+    ...documentTotal(row),
     status: row.status,
     perDelivered: Number(row.per_delivered || 0),
     perBilled: Number(row.per_billed || 0),
@@ -586,12 +587,12 @@ export async function getCustomerInvoicesByEmail(emailValue, limit = 20, offset 
 
   const [rows] = await getErpPool().execute(
     `
-      SELECT si.name, si.customer, si.customer_name, si.posting_date, si.due_date, si.grand_total, si.outstanding_amount,
+      SELECT si.name, si.customer, si.customer_name, si.posting_date, si.due_date, si.currency, si.party_account_currency, si.grand_total, si.outstanding_amount,
              si.status, si.creation
       FROM \`tabSales Invoice\` si
       JOIN \`tabCustomer\` c ON c.name = si.customer
-      WHERE BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email
-         ${customerClause}
+      WHERE si.docstatus IN (1, 2)
+        AND (BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email ${customerClause})
       ORDER BY si.creation DESC, si.name DESC
       LIMIT :limit OFFSET :offset
     `,
@@ -603,8 +604,7 @@ export async function getCustomerInvoicesByEmail(emailValue, limit = 20, offset 
     customer: row.customer_name || row.customer,
     postingDate: row.posting_date,
     dueDate: row.due_date,
-    grandTotal: Number(row.grand_total || 0),
-    outstandingAmount: Number(row.outstanding_amount || 0),
+    ...invoiceAmounts(row),
     status: row.status,
     creation: row.creation
   }));
@@ -622,7 +622,7 @@ export async function getAccountQuotationDetailByEmail(emailValue, quotationName
 
   const [rows] = await getErpPool().execute(
     `
-      SELECT q.name, q.owner, q.party_name, q.transaction_date, q.valid_till, CASE WHEN q.docstatus IN (1, 2) THEN q.grand_total END AS issued_total, q.status, q.order_type,
+      SELECT q.name, q.owner, q.party_name, q.transaction_date, q.valid_till, q.currency, CASE WHEN q.docstatus IN (1, 2) THEN q.grand_total END AS issued_total, q.status, q.order_type,
              q.creation, q.enq_det, q.contact_email, q.contact_mobile, q.terms, q.website_customer_email
       FROM \`tabQuotation\` q
       WHERE q.name = :name
@@ -663,7 +663,7 @@ export async function getAccountQuotationDetailByEmail(emailValue, quotationName
     customer: row.party_name,
     transactionDate: row.transaction_date,
     validTill: row.valid_till,
-    ...(row.issued_total == null ? {} : { grandTotal: Number(row.issued_total) }),
+    ...(row.issued_total == null ? {} : { currency: currencyCode(row.currency), grandTotal: amountOrNull(row.issued_total) }),
     status: row.status,
     orderType: row.order_type || "",
     creation: row.creation,
@@ -686,12 +686,12 @@ export async function getAccountOrderDetailByEmail(emailValue, orderName) {
 
   const [rows] = await getErpPool().execute(
     `
-      SELECT so.name, so.customer, so.customer_name, so.transaction_date, so.delivery_date, so.grand_total, so.status,
+      SELECT so.name, so.customer, so.customer_name, so.transaction_date, so.delivery_date, so.currency, so.grand_total, so.status,
              so.delivery_status, so.billing_status, so.per_delivered, so.per_billed, so.contact_email, so.contact_phone,
              so.po_no, so.po_date, so.terms, so.creation
       FROM \`tabSales Order\` so
       JOIN \`tabCustomer\` c ON c.name = so.customer
-      WHERE so.name = :name
+      WHERE so.name = :name AND so.docstatus IN (1, 2)
         AND (BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email ${customerClause})
       LIMIT 1
     `,
@@ -716,7 +716,7 @@ export async function getAccountOrderDetailByEmail(emailValue, orderName) {
     customer: row.customer_name || row.customer,
     transactionDate: row.transaction_date,
     deliveryDate: row.delivery_date,
-    grandTotal: Number(row.grand_total || 0),
+    ...documentTotal(row),
     status: row.status,
     deliveryStatus: row.delivery_status || "",
     billingStatus: row.billing_status || "",
@@ -742,11 +742,11 @@ export async function getAccountInvoiceDetailByEmail(emailValue, invoiceName) {
 
   const [rows] = await getErpPool().execute(
     `
-      SELECT si.name, si.customer, si.customer_name, si.posting_date, si.due_date, si.grand_total, si.outstanding_amount,
+      SELECT si.name, si.customer, si.customer_name, si.posting_date, si.due_date, si.currency, si.party_account_currency, si.grand_total, si.outstanding_amount,
              si.status, si.contact_email, si.contact_mobile, si.po_no, si.po_date, si.terms, si.creation
       FROM \`tabSales Invoice\` si
       JOIN \`tabCustomer\` c ON c.name = si.customer
-      WHERE si.name = :name
+      WHERE si.name = :name AND si.docstatus IN (1, 2)
         AND (BINARY LOWER(IFNULL(c.email_id, '')) = BINARY :email ${customerClause})
       LIMIT 1
     `,
@@ -771,8 +771,7 @@ export async function getAccountInvoiceDetailByEmail(emailValue, invoiceName) {
     customer: row.customer_name || row.customer,
     postingDate: row.posting_date,
     dueDate: row.due_date,
-    grandTotal: Number(row.grand_total || 0),
-    outstandingAmount: Number(row.outstanding_amount || 0),
+    ...invoiceAmounts(row),
     status: row.status,
     contactEmail: row.contact_email || access.email,
     contactMobile: row.contact_mobile || "",
@@ -863,8 +862,8 @@ export async function getWebsiteCustomerAccessList({ q = "", limit = 30 } = {}) 
         c.email_id,
         c.customer_group,
         c.territory,
-        (SELECT COUNT(*) FROM \`tabSales Order\` so WHERE so.customer = c.name) AS sales_orders,
-        (SELECT COUNT(*) FROM \`tabSales Invoice\` si WHERE si.customer = c.name) AS invoices
+        (SELECT COUNT(*) FROM \`tabSales Order\` so WHERE so.customer = c.name AND so.docstatus IN (1, 2)) AS sales_orders,
+        (SELECT COUNT(*) FROM \`tabSales Invoice\` si WHERE si.customer = c.name AND si.docstatus IN (1, 2)) AS invoices
       FROM \`tabCustomer\` c
       WHERE (:search = '%%'
          OR LOWER(c.name) LIKE :search
