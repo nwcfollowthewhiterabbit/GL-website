@@ -142,5 +142,9 @@ export function woodSelection(line, product) {
         selected.some(v => !group.values.some(choice => choice.value === v))) return null;
     if (selected.length) parts.push(group.label + " — " + selected.join(", "));
   }
+  if (product.uom === "Case") parts.push("Confirm pieces per case and price per case.");
+  for (const field of product.specifications) {
+    if (field.label === "Confirm before quoting") parts.push(field.label + " — " + field.value);
+  }
   return ["Wooden furniture " + product.id, ...parts, "Sales to confirm specification and price before issue."].join(" · ");
 }

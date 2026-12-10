@@ -6058,6 +6058,122 @@
       ],
       "swatches": [],
       "path": "/furniture--outdoor/wooden-furniture/reception-and-lobby-joinery/reception-storage-unit-custom-design"
+    },
+    {
+      "id": "66443",
+      "sku": "FOW-A5",
+      "legacySku": "FOW-A5",
+      "name": "Raintree accessory display box",
+      "category": "Accessories",
+      "uom": "Each",
+      "description": "A hinged wooden box with a clear oil finish. The photographed design has a mirrored interior.",
+      "photos": [
+        "/files/wood-b2fdeabbf186ca4687ad9dea.jpg",
+        "/files/wood-3b877cc70a187b251fdd96c4.jpg",
+        "/files/wood-3d61b5c48fe956d0fa6656f6.jpg"
+      ],
+      "swatches": [],
+      "path": "/furniture--outdoor/wooden-furniture/accessories-5/display-box-raintree--ply--mirror"
+    },
+    {
+      "id": "66444",
+      "sku": "FOW-A6",
+      "legacySku": "FOW-A6",
+      "name": "Fish-shaped raintree serving board",
+      "category": "Accessories",
+      "uom": "Each",
+      "description": "A wooden serving board with a tapered tail handle.",
+      "photos": [
+        "/files/wood-a9d38bdbb3ea90a3713dc5c5.jpg"
+      ],
+      "swatches": [],
+      "path": "/furniture--outdoor/wooden-furniture/accessories-5/fish-shape-serving-board-raintree"
+    },
+    {
+      "id": "66491",
+      "sku": "ART-FOW-CA9-OC66491",
+      "legacySku": "ART-FOW-CA9",
+      "name": "Tropical mahogany bar stool",
+      "category": "Chairs and armchairs",
+      "uom": "Each",
+      "description": "The Tropical design has a single curved back rail and a contrasting footrest.",
+      "photos": [
+        "/files/wood-b8edffc576a6cd324cfa2a29.jpg"
+      ],
+      "swatches": [],
+      "path": "/furniture--outdoor/wooden-furniture/chairs-and-armchairs/tropical-bar-stool-mahogany"
+    },
+    {
+      "id": "66706",
+      "sku": "ART-TCT95-OC66706",
+      "legacySku": "ART-TCT95",
+      "name": "5 Star raintree coffee table, 330 mm high",
+      "category": "Tables and coffee tables",
+      "uom": "Each",
+      "description": "The pictured design is quoted per table.",
+      "photos": [
+        "/files/wood-d26b7292b79c3568e1894507.jpg"
+      ],
+      "swatches": [],
+      "path": "/furniture--outdoor/wooden-furniture/tables-and-coffee-tables/5-star-coffee-table-raintree-1300x600x330"
+    },
+    {
+      "id": "95577",
+      "sku": "ART-DJH2",
+      "legacySku": "ART-DJH2",
+      "name": "Wooden display stand with three jars",
+      "category": "Buffet and other smallwares",
+      "uom": "Each",
+      "description": "The stand holds three jars in a single row. Please specify the finished height you need.",
+      "photos": [
+        "/files/wood-1bb6c36f3fd292cf2cfa2532.jpg",
+        "/files/wood-5033e5c5cf33c3317f5842f2.jpg",
+        "/files/wood-734743fca5f2f4bf6c208fca.jpg"
+      ],
+      "swatches": [],
+      "path": "/furniture--outdoor/wooden-furniture/buffet/jar-display-holder-14x6x4-with-3-jars-fijian-teak---tenerife-collection"
+    },
+    {
+      "id": "102768",
+      "sku": "ART-MLJ10",
+      "legacySku": "ART-MLJ10",
+      "name": "Slatted timber wall panels, per square metre",
+      "category": "Public area",
+      "uom": "SQM",
+      "description": "This listing is for a mahogany enquiry. The photograph illustrates the slat design and is also used for another timber.",
+      "photos": [
+        "/files/wood-0f37b3fae5802b53f1491dc5.jpg"
+      ],
+      "swatches": [],
+      "path": ""
+    },
+    {
+      "id": "102777",
+      "sku": "ART-NSSCE",
+      "legacySku": "ART-NSSCE",
+      "name": "Custom engraved No Smoking sign",
+      "category": "Buffet and other smallwares",
+      "uom": "Each",
+      "description": "A wooden sign with a No Smoking symbol, wording and a decorative engraved border.",
+      "photos": [
+        "/files/wood-9826b40b9f4b46f71d8fc35a.png"
+      ],
+      "swatches": [],
+      "path": "/furniture--outdoor/wooden-furniture/buffet/slippery when wet sign"
+    },
+    {
+      "id": "106101",
+      "sku": "OC-106101",
+      "legacySku": "",
+      "name": "Live-edge wooden table caddy",
+      "category": "Buffet and other smallwares",
+      "uom": "Each",
+      "description": "The photograph shows a wooden holder for napkins, condiments, toothpicks and a service button. Please specify which accessories you need.",
+      "photos": [
+        "/files/wood-5f67f059568a40d7935369bf.jpg"
+      ],
+      "swatches": [],
+      "path": ""
     }
   ]
 }

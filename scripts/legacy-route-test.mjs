@@ -63,6 +63,11 @@ try {
       assert.equal(response.headers.get("location"), destination);
     }
   }
+  const sign = await fetch(base + "/furniture--outdoor/wooden-furniture/buffet/slippery%20when%20wet%20sign", {redirect:"manual"});
+  assert.equal(sign.status, 200);
+  const signPage = await sign.text();
+  assert.match(signPage, /Slippery When Wet/);
+  assert.match(signPage, /href="[/]wooden-furniture[?]id=102777"/);
   const contact = await fetch(base + "/products/REW-3445745");
   const contactText = await contact.text();
   assert.equal(contact.status, 200);

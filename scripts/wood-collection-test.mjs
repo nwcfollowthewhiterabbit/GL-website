@@ -5,11 +5,11 @@ import {legacyDestination} from "../api/public-navigation.mjs";
 import {validQuoteLines, quoteRequestFingerprint} from "../api/quote-service.mjs";
 
 const data = JSON.parse(readFileSync(new URL("../api/wood-collection.json", import.meta.url)));
-assert.equal(data.products.length, 388);
-assert.equal(new Set(data.products.map(p => p.sku)).size, 388);
-assert.equal(new Set(data.products.map(p => p.id)).size, 388);
+assert.equal(data.products.length, 396);
+assert.equal(new Set(data.products.map(p => p.sku)).size, 396);
+assert.equal(new Set(data.products.map(p => p.id)).size, 396);
 assert.equal(new Set(data.products.map(p => p.category)).size, 13);
-for (const id of [66443,66444,66491,66706,95577,102768,102777,106101]) assert.equal(woodProductPath(id), null);
+for (const id of [66443,66444,66491,66706,95577,102768,102777,106101]) assert.equal(woodProductPath(id), "/wooden-furniture?id=" + id);
 for (const [id,c] of Object.entries(data.categories)) {
   const target = legacyDestination(c.path + "/", new URLSearchParams());
   assert.equal(target, c.name ? "/wooden-furniture?category=" + encodeURIComponent(c.name) : "/wooden-furniture");
@@ -40,6 +40,9 @@ const line = {sku:p.sku,uom:p.uom,qty:1,wood:{id:p.id,choices:{Timber:["Oak"]}}}
 const select = choices => ({...line,wood:{id:p.id,choices}});
 const second = select({Timber:["Pine"]});
 assert.match(woodSelection(line,detail),/Timber — Oak/);
+const check = {label:"Confirm before quoting", value:"Check the dimensions."};
+assert.match(woodSelection(line,{...detail,specifications:[check]}),/Check the dimensions/);
+assert.match(woodSelection({...line,uom:"Case"},{...detail,uom:"Case"}),/pieces per case/);
 assert.equal(validQuoteLines([line,second]),true);
 assert.equal(validQuoteLines([line,line]),false);
 assert.equal(normalizeWood({id:"0",choices:{}}),null);

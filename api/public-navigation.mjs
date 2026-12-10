@@ -235,6 +235,13 @@ export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPath
     let path;
     try { path = decodeURIComponent(url.pathname); } catch { return res.sendStatus(400); }
     const to = legacyDestination(path, url.searchParams);
+    // The old shop reused a wet-floor sign URL for an engraved No Smoking sign.
+    // A visitor following the text of the link may need the original design.
+    if (to === woodProductPath("102777") && /\/slippery when wet sign\/*$/i.test(path)) {
+      return informationPage(res, 200, "Which sign do you need?",
+        "This old link mentioned a Slippery When Wet sign. Contact sales for that wording or another custom design. The current listing is for a No Smoking sign.",
+        { choices: [{kind:"page", value:to, title:"View the engraved No Smoking sign"}] });
+    }
     if (to) return res.redirect(301, to);
     return informationPage(res, 404, "Page not found", "Use the current catalog or contact Green Leaf to find the page you need.");
   });

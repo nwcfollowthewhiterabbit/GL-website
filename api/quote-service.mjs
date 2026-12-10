@@ -2,6 +2,7 @@ import { documentIdentity, identitySql, quoteAccessSql } from "./document-access
 import { documentTotal } from "./document-money.mjs";
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import crypto from "node:crypto";
+import { woodDraftRates } from "./wood-draft-rates.mjs";
 import { normalizeWood, woodDetails, woodSelection } from "./wood-collection.mjs";
 import mysql from "mysql2/promise";
 import { getErpPool, getErpDbConfig } from "./erpnext-db.mjs";
@@ -322,11 +323,12 @@ async function prepareQuoteRequest(payload, account) {
     location: clean(customer.location || payload.deliveryLocation)
   };
   const lines = normalizeLines(payload.lines);
-  const skus = [...new Set(lines.map((line) => line.sku))];
-  const erpItems = await getErpItemsBySku(skus);
-  const { missing, validLines } = resolveSellingLines(lines.filter(line => !line.wood), erpItems);
+  const ordinary = lines.filter(line => !line.wood);
+  const erpItems = await getErpItemsBySku([...new Set(ordinary.map(line => line.sku))]);
+  const { missing, validLines } = resolveSellingLines(ordinary, erpItems);
   const custom = lines.filter(line => line.wood);
   const products = await woodDetails(custom.map(line => line.wood.id));
+  const rates = await woodDraftRates(products.values());
   for (const line of custom) {
     const product = products.get(line.wood.id);
     const specification = woodSelection(line, product);
@@ -334,9 +336,7 @@ async function prepareQuoteRequest(payload, account) {
       missing.push({sku:line.sku, uom:line.uom, reason:"invalid_wood_selection"});
       continue;
     }
-    // Only verified standard offers can seed a draft rate. Unpriced draft lines
-    // await a salesperson. No catalogue adjustment is applied to either kind.
-    const base = erpItems.get(line.sku)?.find(item => item.uom === product.uom);
+    const base = rates.get(line.sku);
     const packingUnit = Number(base?.packing_unit || 0);
     if (packingUnit > 0 && line.qty % packingUnit !== 0) {
       missing.push({sku:line.sku, uom:line.uom, reason:"invalid_pack_quantity", packingUnit});
@@ -372,7 +372,8 @@ async function prepareQuoteRequest(payload, account) {
     `Website quotation request: ${fulfillment.mode}`,
     "Sales review required. No online payment or confirmed Sales Order is created by this request.",
     "Sales will confirm availability, VAT, delivery and the final quotation with the customer.",
-    ...validLines.filter(line => line.specification).map(line => line.item_code + " × " + line.qty + " " + line.uom + " — " + line.specification),
+    ...validLines.filter(line => line.specification).map(line => line.item_code + " × " + line.qty + " " + line.uom + " — " + line.specification +
+      (line.rate > 0 ? " Check the ERP base rate and any extras." : " Set a selling price before issue. Zero is a placeholder.")),
     clean(payload.notes) ? `Notes: ${clean(payload.notes)}` : "",
     missing.length ? `Missing SKU lines: ${missing.map((line) => line.sku).join(", ")}` : ""
   ].filter(Boolean);
