@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { WoodenFurniturePage } from "./components/WoodenFurniturePage";
 import { AboutPage } from "./components/AboutPage";
+import { PaymentReturn } from "./components/InvoicePayment";
 import { AccountPage } from "./components/AccountPage";
 import { CatalogServiceBand } from "./components/CatalogServiceBand";
 import { CatalogSection } from "./components/CatalogSection";
@@ -163,6 +164,7 @@ export function App({ initialRoute }: AppProps = {}) {
 
   useEffect(() => {
     const pageTitle =
+      route.view === "payment-return" ? "Payment status | Green Leaf Pacific" :
       route.view === "wood" ? "Wooden Furniture | Green Leaf Pacific" :
       route.view === "policy"
         ? `${policyContent[route.policy].title} | Green Leaf Pacific`
@@ -181,7 +183,7 @@ export function App({ initialRoute }: AppProps = {}) {
     const origin = document.querySelector<HTMLMetaElement>('meta[name="storefront-origin"]')?.content;
     if (origin) {
       let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-      if (route.view === "not-found" || route.view === "account") {
+      if (route.view === "not-found" || route.view === "account" || route.view === "payment-return") {
         canonical?.remove();
       } else {
         if (!canonical) {
@@ -628,6 +630,14 @@ export function App({ initialRoute }: AppProps = {}) {
         <AboutPage />
       ) : route.view === "not-found" ? (
         <NotFoundPage />
+      ) : route.view === "payment-return" ? (
+        <PaymentReturn
+          key={account.session?.scope || "guest"}
+          scope={account.session?.scope || ""}
+          sessionReady={account.sessionReady}
+          expireSession={account.expireSession}
+          salesEmail={storefront.customerCorner.salesEmail}
+        />
       ) : route.view === "account" ? (
         <AccountPage
           auth={account}
@@ -704,7 +714,7 @@ export function App({ initialRoute }: AppProps = {}) {
         <RecommendedProductsSection products={storefront.recommendedProducts} onSelectProduct={openProductPreview} />
       ) : null}
       {route.view === "catalog" ? <LegacyContentSection manufacturers={storefront.manufacturers} /> : null}
-      {route.view === "how-we-operate" || route.view === "about" || route.view === "account" ? null : (
+      {route.view === "how-we-operate" || route.view === "about" || route.view === "account" || route.view === "payment-return" ? null : (
         <ServiceContactSection onOpenQuote={() => setQuoteOpen(true)} />
       )}
       <SiteFooter departments={websiteNavigationCategories} />

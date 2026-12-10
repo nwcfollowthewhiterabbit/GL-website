@@ -132,7 +132,7 @@ Status: Westpac confirmed Windcave Hosted Payment Page. The implementation uses
 submitted Sales Invoice outstanding balance and remains off until Windcave UAT
 credentials and ERP Payment Entry account mappings are confirmed.
 
-Current gaps, evidence and approval steps are tracked in the [Westpac review](07-quality/westpac-windcave-readiness.md). The server adapter exists. Customer payment initiation and return screens still need implementation.
+Current gaps, evidence and approval steps are tracked in the [Westpac review](07-quality/westpac-windcave-readiness.md). [The invoice flow](05-decisions/ADR-0004-windcave-invoice.md) includes conditional customer initiation, return screens, provider verification and ERP reconciliation. Provider UAT is outstanding.
 
 Target integration path:
 
@@ -150,9 +150,8 @@ Prepared implementation pieces:
 - Server-side Windcave HPP session creation and session-result verification adapter.
 - Public `GET /api/payments/config` readiness endpoint with no secrets.
 - Browser return URLs generated at `/payment/approved`, `/payment/declined` and `/payment/cancelled`.
-- `POST /api/payments/notification` validates the session id and obtains the
-  authoritative result from Windcave server-to-server. ERP write remains
-  disabled until the payable document mapping is confirmed.
+- `GET /api/payments/notification?sessionId=…` handles Windcave FPRN. The existing POST is also supported. The server queries the provider before settlement.
+- Authenticated `GET /api/payments/status` reads an owned attempt. Explicit `POST /api/payments/reconcile` can complete a verified payment. Both live switches stay off pending approval.
 - Реализованный ERPNext payment effect: idempotent `Payment Entry`, allocated к
   submitted Sales Invoice; activation ожидает подтверждения account mapping.
 - Website Command Center settings for enabling online payments and selecting the payment flow.

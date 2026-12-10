@@ -28,6 +28,7 @@ function headers() {
 async function request(path, options = {}) {
   const response = await fetch(`${baseUrl()}${path}`, {
     ...options,
+    ...(path.startsWith("/api/resource/Payment%20Entry") ? { redirect: "error", signal: AbortSignal.timeout(15000) } : {}),
     headers: {
       ...headers(),
       ...(options.headers || {})
@@ -60,6 +61,11 @@ export async function listDoc(doctype, { filters = [], fields = ["name"], limit 
   });
   const payload = await request(`/api/resource/${encodeURIComponent(doctype)}?${params.toString()}`);
   return payload.data || [];
+}
+
+export async function readDoc(doctype, name) {
+  const payload = await request(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`);
+  return payload.data;
 }
 
 export async function createDoc(doctype, doc) {

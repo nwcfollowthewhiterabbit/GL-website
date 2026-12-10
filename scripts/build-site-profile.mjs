@@ -7,8 +7,13 @@ const [shell, nginx] = await Promise.all([
 ]);
 const indexedShell = shell.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/gi, "")
   .replace("</head>", `<meta name="robots" content="${profile.robots}"><meta name="storefront-origin" content="${profile.publicSiteUrl}"></head>`);
+const returnShell = indexedShell.replace(`<meta name="robots" content="${profile.robots}">`,
+  '<meta name="robots" content="noindex, nofollow, noarchive">')
+  .replace("<head>", '<head><meta name="referrer" content="no-referrer">');
+await mkdir("dist/payment", { recursive: true });
 await mkdir("dist/catalog", { recursive: true });
 await Promise.all([
+  writeFile("dist/payment/index.html", returnShell),
   writeFile("dist/catalog/index.html", indexedShell.replace("</head>", `<link rel="canonical" href="${profile.publicSiteUrl}/catalog"></head>`)),
   writeFile("dist/index.html", indexedShell),
   writeFile("dist/robots.txt", robotsText(profile)),

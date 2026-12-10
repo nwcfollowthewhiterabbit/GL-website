@@ -11,6 +11,7 @@ from http.client import HTTPException, HTTPSConnection
 HOST = "testing.greenleafpacific.com"
 ORIGIN = "https://" + HOST
 CONFIG = "/api/payments/config"
+RETURNS = ("/payment/approved", "/payment/declined", "/payment/cancelled")
 LIMIT = 1024 * 1024
 
 # Wording checks detect regressions in the initial HTML. Review changes with Sales.
@@ -128,7 +129,12 @@ def get(path, facts):
             facts["noindex"] = any(
                 ":" not in d and "noindex" in re.split(r"[,\s]+", d.lower()) for d in directives
             )
-            if path == "/":
+            if path in RETURNS:
+                facts["no_store"] = any(
+                    token.strip().lower() == "no-store" for line in response.headers.get_all("Cache-Control", []) for token in line.split(",")
+                )
+                facts["private_referrer"] = response.headers.get("Referrer-Policy", "").lower() == "no-referrer"
+            if path == "/" or path in RETURNS:
                 facts["app_shell"] = page.root and page.module
             else:
                 facts["canonical"] = page.canonical == [ORIGIN + path]
@@ -145,7 +151,7 @@ def contains_value(text, expected):
 
 def check(*, merchant_name=None, company_number=None):
     availability, pages, config = {}, {}, {}
-    for path in ("/", *POLICIES, CONFIG):
+    for path in ("/", *POLICIES, *RETURNS, CONFIG):
         facts = availability[path] = {}
         try:
             value = get(path, facts)
@@ -184,8 +190,15 @@ def check(*, merchant_name=None, company_number=None):
         value = obj.get(key) if isinstance(obj, dict) else None
         return value if isinstance(value, bool) else None
 
+    identity = {
+        "offer_name_present": contains_value(terms, merchant_name),
+        "company_number_present": contains_value(terms, company_number),
+        "tin_label_present": bool(re.search(r"\btin\b", terms)),
+    }
     passed = (
-        all(row["response_valid"] for row in availability.values())
+        all(value is True for value in identity.values())
+        and all(all(availability[path].get(key) for key in ("app_shell", "no_store", "private_referrer")) for path in RETURNS)
+        and all(row["response_valid"] for row in availability.values())
         and availability["/"]["app_shell"]
         and all(availability[p]["noindex"] for p in pages)
         and all(availability[p]["canonical"] and availability[p]["policy_links"] for p in POLICIES)
@@ -206,18 +219,14 @@ def check(*, merchant_name=None, company_number=None):
             "erp_configured": flag(config, "erpConfigured"),
             "erp_accounts_mapped": flag(erp, "accountMappingConfigured"),
         },
-        "terms_text_observations": {
-            "offer_name_present": contains_value(terms, merchant_name),
-            "company_number_present": contains_value(terms, company_number),
-            "tin_label_present": bool(re.search(r"\btin\b", terms)),
-        } if "/terms" in pages else None,
+        "terms_text_observations": identity if "/terms" in pages else None,
         "manual_review_required": MANUAL,
         "bank_approval": "not_assessed",
     }
 
 
 if __name__ == "__main__":
-    report = check(merchant_name=os.getenv("GL_REVIEW_MERCHANT_NAME"),
-                   company_number=os.getenv("GL_REVIEW_COMPANY_NUMBER"))
+    report = check(merchant_name=os.getenv("GL_REVIEW_MERCHANT_NAME", "Green Leaf Pte Limited"),
+                   company_number=os.getenv("GL_REVIEW_COMPANY_NUMBER", "RCBS2014L3416"))
     print(json.dumps(report, indent=2, sort_keys=True))
     raise SystemExit(0 if report["automated_checks_passed"] else 1)

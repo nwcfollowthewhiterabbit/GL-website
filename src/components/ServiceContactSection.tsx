@@ -41,7 +41,7 @@ export function ServiceContactSection({ onOpenQuote }: ServiceContactSectionProp
               <MapPin size={20} />
             </span>
             <h3>Showroom and contact</h3>
-            <p>Green Leaf Ltd, {legacyBrand.address}</p>
+            <p>{legacyBrand.legalName}, {legacyBrand.address}</p>
             <div className="contact-strip">
               <Phone size={18} /> {legacyBrand.phone}
               <Mail size={18} /> {legacyBrand.email}

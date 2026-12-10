@@ -30,9 +30,10 @@ import {
 } from "./observability.mjs";
 import { createQuoteRequest, getRecentWebsiteQuotes } from "./quote-service.mjs";
 import { accountHistoryPage, accountHistoryResult } from "./account-history.mjs";
+import { installPaymentRoutes } from "./payment-routes.mjs";
 import { getPaymentConfig } from "./payment-service.mjs";
 import {
-  createPaymentSessionForAccount,
+  createPaymentSessionForAccount, paymentStatusForAccount, reconcilePaymentForAccount,
   processWindcaveNotification
 } from "./payment-orchestration-service.mjs";
 import {
@@ -112,9 +113,15 @@ function qualityReportCsv(report) {
 app.disable("x-powered-by");
 app.set("trust proxy", 2);
 app.use(cors(corsOptions));
-app.use(express.json(JSON_BODY_OPTIONS));
 app.use(requestMetrics);
-app.use(["/api/account", "/api/quote-requests", "/api/payments/session"], (_req, res, next) => {
+installPaymentRoutes(app, {
+  getPaymentConfig, getVerifiedAccountSession, tagAccountResponse, createPaymentSessionForAccount,
+  processWindcaveNotification, paymentStatusForAccount, reconcilePaymentForAccount,
+  recordPaymentOutcome, logEvent, paymentNotificationLimiter, paymentSessionLimiter
+});
+
+app.use(express.json(JSON_BODY_OPTIONS));
+app.use(["/api/account", "/api/quote-requests"], (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
   next();
@@ -126,8 +133,6 @@ app.use("/api/catalog", catalogLimiter);
 app.use("/api/storefront", catalogLimiter);
 app.use("/api/files", fileProxyLimiter);
 app.use("/api/quote-requests", quoteRequestLimiter);
-app.use("/api/payments/notification", paymentNotificationLimiter);
-app.use("/api/payments/session", paymentSessionLimiter);
 app.use("/api/admin", adminLimiter, requireAdminToken);
 app.use("/api/sync", adminLimiter, requireAdminToken);
 
@@ -153,40 +158,6 @@ app.get("/health", (_req, res) => {
     service: "green-leaf-integration-api",
     migrations: websiteMigrationIds()
   });
-});
-
-app.get("/api/payments/config", (_req, res) => {
-  res.json(getPaymentConfig());
-});
-
-app.post("/api/payments/notification", async (req, res) => {
-  try {
-    const result = await processWindcaveNotification(req.body || {});
-    recordPaymentOutcome(result.outcome, result.effect);
-    res.status(202).json({ accepted: result.accepted, outcome: result.outcome });
-  } catch (error) {
-    recordPaymentOutcome("error", error?.code || "unknown");
-    logEvent("error", "payment_notification_failed", { code: error?.code || "unknown" });
-    const status = error?.code === "invalid_windcave_notification" || error?.code === "invalid_windcave_session_id" ? 400 : 503;
-    res.status(status).json({
-      accepted: false,
-      error: error?.code || "windcave_notification_failed"
-    });
-  }
-});
-
-app.post("/api/payments/session", async (req, res) => {
-  const session = await getVerifiedAccountSession(req);
-  if (!session) {
-    res.status(401).json({ error: "not_authenticated" });
-    return;
-  }
-  try {
-    const result = await createPaymentSessionForAccount(session, req.body || {});
-    res.status(result.ok ? 200 : 422).json(result);
-  } catch (error) {
-    res.status(503).json({ ok: false, error: error?.code || "payment_session_failed" });
-  }
 });
 
 app.get("/api/admin/health", async (_req, res) => {

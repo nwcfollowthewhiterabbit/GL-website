@@ -133,7 +133,7 @@ const approvedNotification = await verifyWindcaveNotification(
         merchantReference: "QTN-2026-00001",
         amount: "125.50",
         currency: "FJD",
-        transactions: [{ id: "txn-1", authorised: true, reCo: "00", responseText: "APPROVED" }]
+        transactions: [{ id: "txn-1", sessionId: "00001200030240010c9e7ceadd26a6d8", type: "purchase", method: "card", currency: "FJD", amount: "125.50", authorised: true, reCo: "00", responseText: "APPROVED" }]
       }),
       { status: 200 }
     )

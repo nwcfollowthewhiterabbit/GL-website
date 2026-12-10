@@ -5,6 +5,8 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import mysql from "mysql2/promise";
+import { exercisePayments } from "./payment-integrity-test.mjs";
+import { migration as paymentTable } from "../api/migrations/002-website-payment-event.mjs";
 import { seedOwnership, checkOwnership } from "./account-ownership-test.mjs";
 
 const image = "mariadb@sha256:6422478cb8e159f080fb1d8ccf65101e26fe51385787fde7d16c3b165a331f15";
@@ -21,12 +23,13 @@ let db;
 try {
   const address = docker("port", id, "3306/tcp");
   assert.match(address, /^127\.0\.0\.1:\d+$/);
+  const config = {
+    host: "127.0.0.1", port: Number(address.split(":")[1]), user: "root", password,
+    database: "ownership_test", namedPlaceholders: true, connectTimeout: 2000
+  };
   for (let attempt = 0; attempt < 60 && !db; attempt++) {
     try {
-      db = await mysql.createConnection({
-        host: "127.0.0.1", port: Number(address.split(":")[1]), user: "root", password,
-        database: "ownership_test", namedPlaceholders: true, connectTimeout: 2000
-      });
+      db = await mysql.createConnection(config);
     } catch {
       await delay(1000);
     }
@@ -37,6 +40,13 @@ try {
   assert.equal(server.db, "ownership_test");
   const execute = db.execute.bind(db);
   await seedOwnership(execute);
+  for (const sql of paymentTable.statements) await execute(sql);
+  const locks = mysql.createPool({ ...config, connectionLimit: 3 });
+  try {
+    await exercisePayments({ execute, getConnection: () => locks.getConnection() });
+  } finally {
+    await locks.end();
+  }
   await checkOwnership(execute);
   console.log("Personal document isolation passed on", server.version);
 } finally {

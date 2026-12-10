@@ -1,3 +1,4 @@
+import { merchant } from "../data/merchant.mjs";
 import { legacyBrand } from "../data/legacyContent";
 import type { WebsiteCategory } from "../types";
 import { PaymentTrustMarks } from "./PaymentTrustMarks";
@@ -13,7 +14,7 @@ export function SiteFooter({ departments }: SiteFooterProps) {
         <div>
           <strong>Green Leaf Pacific</strong>
           <p>Hospitality supplies, furniture, equipment and service support for Fiji operations.</p>
-          <p>{legacyBrand.legalName} · TIN {legacyBrand.tin}</p>
+          <p>{merchant.shortName}</p>
         </div>
         <div>
           <span>Departments</span>
@@ -45,7 +46,7 @@ export function SiteFooter({ departments }: SiteFooterProps) {
         </div>
       </div>
       <div className="shell footer-bottom">
-        <span>{legacyBrand.legalName} trading as Green Leaf Pacific</span>
+        <span>Registered seller: {merchant.registeredName} · Company No. {merchant.companyNumber} · TIN {merchant.tin}</span>
       </div>
       <div className="shell footer-payment">
         <PaymentTrustMarks compact />

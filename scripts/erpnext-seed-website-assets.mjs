@@ -385,7 +385,7 @@ async function seedCustomerCornerSettings() {
          'Customer account for trade buyers.',
          'Sign in with your Green Leaf customer credentials to view quotations, orders, invoices and current statuses.',
          1, 1, 1, 1, 'buy@greenleafpacific.com', '+679 670 2222',
-         'In-stock items use full payment; special-order items require a 70% deposit.', 0)
+         'Request a quote online. Payment arrangements are agreed directly with Green Leaf sales.', 0)
       ON DUPLICATE KEY UPDATE
         modified = VALUES(modified),
         settings_id = VALUES(settings_id),

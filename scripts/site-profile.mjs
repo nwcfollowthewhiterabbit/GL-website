@@ -26,7 +26,7 @@ export function siteProfile(environment = process.env) {
 
 export function robotsText(profile) {
   return profile.indexingEnabled
-    ? `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account\nSitemap: ${profile.publicSiteUrl}/sitemap.xml\n`
+    ? `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account\nDisallow: /payment/\nSitemap: ${profile.publicSiteUrl}/sitemap.xml\n`
     : "User-agent: *\nDisallow: /\n";
 }
 
@@ -38,9 +38,9 @@ export function sitemapXml(profile, productPaths = []) {
 }
 
 export function nginxForProfile(template, profile) {
-  const pattern = /^  add_header X-Robots-Tag .*$/gm;
+  const pattern = /(map \$request_uri \$storefront_robots \{\s*default )"[^"]+";/g;
   if ((template.match(pattern) || []).length !== 1) {
     throw new Error("Expected exactly one nginx indexing header");
   }
-  return template.replaceAll("https://storefront-origin.invalid", profile.publicSiteUrl).replace(pattern, `  add_header X-Robots-Tag "${profile.robots}" always;`);
+  return template.replaceAll("https://storefront-origin.invalid", profile.publicSiteUrl).replace(pattern, `$1"${profile.robots}";`);
 }

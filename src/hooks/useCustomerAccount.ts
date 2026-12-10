@@ -55,7 +55,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
   const [company, setCompany] = useState("");
   const [contact, setContact] = useState("");
   const [phone, setPhone] = useState("");
-  const [session, setSession] = useState<AccountSession | null>(null);
+  const [session, setSession] = useState<(AccountSession & { scope: string }) | null>(null);
   const [config, setConfig] = useState<AccountConfig | null>(null);
   const [status, setStatus] = useState("");
   const [isLoading, setIsLoading] = useState(true);

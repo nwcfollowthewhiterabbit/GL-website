@@ -11,6 +11,7 @@
 | Account-bound quote/no payments | quote identity binding, complete cart validation, quote basket | `test:customer-quotes` + runtime quote replay |
 | Full customer history | paged scoped quotes/orders/invoices | history contract + runtime owner/foreign checks |
 | Customer isolation | scoped queries plus result boundary check | `test:integration` + protected route |
+| Страницы возврата, личный статус, сверка и уведомления | [ADR-0004](../05-decisions/ADR-0004-windcave-invoice.md), payment-routes, InvoicePayment | test:payments, smoke, scripts/payment-ui-smoke.mjs и [испытания](windcave-uat.md) |
 | Windcave HPP only | server-side session/notification verification | `test:payments` + `test:integration` + UAT |
 | Idempotent ERP payment effect | website payment event + transaction reference lookup | `test:integration` + Windcave UAT |
 | Controlled static fallback | source metadata and runtime policy | `test:integration` + storefront diagnostics |

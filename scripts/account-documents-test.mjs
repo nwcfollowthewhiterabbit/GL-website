@@ -7,7 +7,7 @@ import {
 } from "../api/account-service.mjs";
 import { getErpPool } from "../api/erpnext-db.mjs";
 import { websiteMigrationIds } from "../api/migrations/runner.mjs";
-import { createPaymentSessionForAccount, processWindcaveNotification } from "../api/payment-orchestration-service.mjs";
+import { createPaymentSessionForAccount } from "../api/payment-orchestration-service.mjs";
 import { invoiceBalance, invoiceStatus, money } from "../src/lib/documentMoney.js";
 
 assert.equal(money(1240, "AUD"), "1,240.00 AUD");
@@ -34,12 +34,7 @@ const event = { name: "EVENT1", request_id: "REQUEST-123", provider_session_id: 
 let previousEvent = null;
 const pool = getErpPool();
 const originalFetch = globalThis.fetch;
-let existingEntries = [];
-globalThis.fetch = async (url, init) => {
-  assert.match(url, /\/api\/resource\/Payment%20Entry\?/);
-  assert.equal(init.method, undefined, "No ERP write may reach REST");
-  return Response.json({ data: existingEntries });
-};
+globalThis.fetch = () => assert.fail("No ERP write may reach REST");
 pool.execute = async (sql, params) => {
   if (sql.includes("tabGL Website Schema Migration")) return [migrations];
   if (sql.includes(" AS sales_orders")) {
@@ -97,17 +92,9 @@ try {
     }
   }
   invoice.docstatus = 1;
-  assert.equal((await createPaymentSessionForAccount(account, request, noGateway)).reused, true);
-  invoice.party_account_currency = "AUD";
-  const approved = async () => Response.json({
-    id: event.provider_session_id, merchantReference: event.request_id, currency: "FJD", amount: event.amount,
-    state: "complete", transactions: [{ id: "TX1", authorised: true }]
-  });
-  for (existingEntries of [[], [{ name: "PE1", docstatus: 0 }]]) {
-    await assert.rejects(processWindcaveNotification({ id: event.provider_session_id }, approved), { code: "payable_document_changed" });
-  }
-  existingEntries = [{ name: "PE1", docstatus: 1 }];
-  assert.equal((await processWindcaveNotification({ id: event.provider_session_id }, approved)).effect, "reused");
+  // Successful replay, currency drift during posting and full Payment Entry
+  // validation run against the event table in payment-integrity-test.mjs.
+  assert.equal((await createPaymentSessionForAccount(account, request, noGateway)).error, "payment_amount_changed");
 } finally {
   globalThis.fetch = originalFetch;
   await pool.end();

@@ -10,7 +10,7 @@ from scripts import check_westpac_preview as preview
 CONFIG = "/api/payments/config"
 POLICIES = {
     "/terms": ("Fiji dollars (FJD). Price per selling unit, discounts, delivery, VAT. "
-               "Sending a quotation does not reserve stock or place an order. TIN"),
+               "Sending a quotation does not reserve stock or place an order. Example Ltd, ABC123, TIN"),
     "/shipping": "Delivery charge, lead time, within two days, refund, export and import restrictions.",
     "/returns": "Cancellation is possible. Confirmation, restocking fee, faulty goods, refund method, partial refunds.",
     "/privacy": "Information we collect. How information is used. Store account, session cookie. Records are kept.",
@@ -31,6 +31,8 @@ class Response(io.BytesIO):
         self.headers = Message()
         self.headers["Content-Type"] = mime + "; charset=utf-8"
         self.headers["X-Robots-Tag"] = "noindex, nofollow"
+        self.headers["Cache-Control"] = "private, no-store"
+        self.headers["Referrer-Policy"] = "no-referrer"
         self.headers["Set-Cookie"] = "private-marker"
 
 
@@ -52,6 +54,7 @@ class PreviewTests(unittest.TestCase):
         responses = {
             "/": Response('<div id="root"></div><script type="module" src="/app.js"></script>'),
             **{p: Response(policy(p, body)) for p, body in POLICIES.items()},
+            **{p: Response('<div id="root"></div><script type="module" src="/app.js"></script>') for p in preview.RETURNS},
             CONFIG: Response(json.dumps(CONFIG_BODY), "application/json"),
             **(replacements or {}),
         }
@@ -78,7 +81,7 @@ class PreviewTests(unittest.TestCase):
             report = preview.check(merchant_name="Example Ltd", company_number="ABC123")
         self.assertCountEqual(calls, [
             ("testing.greenleafpacific.com", "GET", p, {"User-Agent"})
-            for p in ["/", *POLICIES, CONFIG]
+            for p in ["/", *POLICIES, "/payment/approved", "/payment/declined", "/payment/cancelled", CONFIG]
         ])
         self.assertNotIn("private-marker", json.dumps(report))
         self.assertEqual(report["bank_approval"], "not_assessed")
@@ -90,8 +93,17 @@ class PreviewTests(unittest.TestCase):
         self.assertTrue(report["automated_checks_passed"])
         self.assertIs(report["configuration_observations"]["gateway_configured"], True)
         self.assertIsNone(report["configuration_observations"]["erp_configured"])
-        self.assertFalse(report["terms_text_observations"]["offer_name_present"])
+        self.assertTrue(report["terms_text_observations"]["offer_name_present"])
         self.assertTrue(report["terms_text_observations"]["tin_label_present"])
+
+    def test_requires_seller_details_and_private_return_pages(self):
+        missing = policy("/terms", POLICIES["/terms"].replace("ABC123", "ABC1234"))
+        self.assertFalse(self.run_check({"/terms": Response(missing)})["automated_checks_passed"])
+        for header in ("Cache-Control", "Referrer-Policy"):
+            page = Response('<div id="root"></div><script type="module" src="/app.js"></script>')
+            del page.headers[header]
+            self.assertFalse(self.run_check({"/payment/approved": page})["automated_checks_passed"])
+        self.assertFalse(self.run_check({"/payment/cancelled": Response("missing", status=404)})["automated_checks_passed"])
 
     def test_redirect_error_and_invalid_responses_fail_without_following_or_echoing(self):
         redirect = Response("private-marker", status=302)

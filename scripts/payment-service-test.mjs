@@ -64,7 +64,7 @@ assert.equal(createRequest.body.type, "purchase");
 assert.equal(createRequest.body.amount, "125.50");
 assert.equal(createRequest.body.currency, "FJD");
 assert.equal(createRequest.body.customer.email, "buyer@example.com");
-assert.equal(createRequest.body.callbackUrls.approved, "https://testing.greenleafpacific.com/payment/approved");
+assert.equal(createRequest.body.callbackUrls.approved, "https://testing.greenleafpacific.com/payment/approved?requestId=QTN-2026-00001");
 assert.equal(created.hppUrl, "https://uat.windcave.com/pxmi3/example");
 
 const queried = await queryWindcaveHostedSession(created.id, async () =>
@@ -75,7 +75,7 @@ const queried = await queryWindcaveHostedSession(created.id, async () =>
       amount: "125.50",
       currency: "FJD",
       merchantReference: "QTN-2026-00001",
-      transactions: [{ id: "txn-1", authorised: true, reCo: "00", responseText: "APPROVED" }]
+      transactions: [{ id: "txn-1", sessionId: "00001200030240010c9e7ceadd26a6d8", type: "purchase", method: "card", currency: "FJD", amount: "125.50", authorised: true, reCo: "00", responseText: "APPROVED" }]
     }),
     { status: 200 }
   )

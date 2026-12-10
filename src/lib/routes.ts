@@ -3,6 +3,7 @@ export type StorefrontRoute =
   | { view: "product"; sku: string; uom?: string }
   | { view: "wood"; id: string; category: string; search: string }
   | { view: "account" }
+  | { view: "payment-return" }
   | { view: "about" }
   | { view: "how-we-operate" }
   | { view: "policy"; policy: PolicySlug }
@@ -80,6 +81,10 @@ export function parseStorefrontRoute(pathname = window.location.pathname, search
       itemGroupSlug,
       search: searchTerm
     };
+  }
+
+  if (["/payment/approved", "/payment/declined", "/payment/cancelled"].includes(path)) {
+    return { view: "payment-return" };
   }
 
   if (path === "/account") {

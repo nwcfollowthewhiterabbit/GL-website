@@ -1,4 +1,5 @@
 import { ArrowRight, FileText, LockKeyhole, Mail, PackageCheck, RotateCcw, ShieldCheck } from "lucide-react";
+import { merchant } from "../data/merchant.mjs";
 import type { PolicySlug } from "../lib/routes";
 import { PaymentTrustMarks } from "./PaymentTrustMarks";
 
@@ -20,7 +21,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
   privacy: {
     eyebrow: "Customer information",
     title: "Privacy policy",
-    intro: "How Green Leaf Ltd, trading as Green Leaf Pacific, handles information used for catalog enquiries, quotations and customer accounts.",
+    intro: `How ${merchant.registeredName} handles information used for enquiries, quotations and accounts on the ${merchant.brand} website.`,
     icon: ShieldCheck,
     sections: [
       {
@@ -44,7 +45,8 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
         paragraphs: [
           "We store account and contact details, quotations and order records electronically in our website and business systems. We store website passwords as hashes. Our hosting and email providers help us run these services and send account messages.",
           "Your browser saves your basket on this device and uses a session cookie when you sign in. Sign out after using a shared device. Never include card details in a request. The website has no card entry form.",
-          "When arranging delivery, Green Leaf may share the contact and delivery information needed to fulfil your order."
+          "When arranging delivery, Green Leaf may share the contact and delivery information needed to fulfil your order.",
+          "Online payments are currently unavailable. When this service opens, starting a payment will send the amount, currency, payment reference and your contact email to Windcave. You will enter card details on Windcave’s own page. We will keep the payment reference, amount and result with our records to reconcile your invoice."
         ]
       },
       {
@@ -58,7 +60,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
   terms: {
     eyebrow: "Trading information",
     title: "Website terms and conditions",
-    intro: "These terms apply to quotation requests and purchases from Green Leaf Ltd, trading as Green Leaf Pacific, TIN 50-51812-0-2, in Fiji.",
+    intro: `These terms apply to quotation requests and purchases through ${merchant.brand} in Fiji. The registered seller is ${merchant.registeredName} (${merchant.shortName}), company number ${merchant.companyNumber}, TIN ${merchant.tin}.`,
     icon: FileText,
     sections: [
       {
@@ -193,8 +195,8 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
         title: "Planned card payments are not available yet",
         paragraphs: [
           "Green Leaf plans to offer online card payments in Fiji dollars (FJD) through Windcave. You cannot pay by card on this site today.",
-          "Once available, the payment link will take you to a separate Windcave page over an encrypted HTTPS connection. You will enter your card number, expiry date and security code there. Your bank may ask you to verify the payment using 3-D Secure.",
-          "Windcave will handle the card details. Green Leaf will use the payment reference, amount and result to match the payment to your account without collecting your full card number or security code."
+          "Once available, you will be able to review the amount due on an eligible invoice in your account before continuing to a separate Windcave page over an encrypted HTTPS connection. You will enter your card number, expiry date and security code there. Your bank may ask you to verify the payment using 3-D Secure.",
+          "Windcave will handle the card details. Green Leaf will use the payment reference, amount and result to match the payment to your account without collecting your full card number or security code. If the result is unclear, check your account or contact sales before trying again."
         ]
       },
       {
@@ -248,9 +250,11 @@ export function PolicyPage({ policy }: { policy: PolicySlug }) {
         <footer className="policy-page__contact">
           <div>
             <strong>Need clarification before ordering?</strong>
-            <span>Green Leaf sales can confirm product, delivery and commercial terms.</span>
+            <span>{merchant.registeredName} · Company No. {merchant.companyNumber} · TIN {merchant.tin}</span>
+            <span>{merchant.address}</span>
+            <span><a href={`tel:${merchant.phone.replace(/ /g, "")}`}>{merchant.phone}</a> · <a href={`mailto:${merchant.email}`}>{merchant.email}</a></span>
           </div>
-          <a className="primary-button" href="mailto:buy@greenleafpacific.com">
+          <a className="primary-button" href={`mailto:${merchant.email}`}>
             <Mail size={18} /> Contact sales <ArrowRight size={18} />
           </a>
         </footer>

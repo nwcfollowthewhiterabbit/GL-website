@@ -5,6 +5,21 @@ Verified environment: `https://testing.greenleafpacific.com`
 This website is not indexed, but requests are saved in Green Leaf's production
 ERP. It currently supports quotations without online payment.
 
+## If you open a payment return link
+
+Online card payments are disabled on the quotation site. A link ending in
+`approved`, `declined` or `cancelled` cannot establish a payment result.
+If the page cannot confirm a payment, sign in to the account that owns the
+invoice and contact sales with the invoice number before trying again.
+Never send card details, passwords or the full payment link to sales.
+
+In an authorised payment test, open an eligible invoice in your own account,
+check its full outstanding balance in FJD and select **Continue to Windcave**.
+Enter only the approved test details on Windcave. On return, wait for the
+verified result. If a status check is available, use it to reconcile the
+original attempt. If the result still needs review, stop and contact sales.
+A quotation request never starts this process.
+
 ## Find a product from the previous catalog
 
 Search the catalog by its full item code. Some products open a sales enquiry page where you can ask for availability and packaging. For a previous listing without an item code, include the catalog reference from the page in your message to sales.

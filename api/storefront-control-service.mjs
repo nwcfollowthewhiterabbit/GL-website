@@ -210,7 +210,7 @@ export async function getWebsiteCustomerCornerSettings() {
       introCopy: "Sign in with your Green Leaf customer credentials to view quotations, orders, invoices and current statuses.",
       salesEmail: "buy@greenleafpacific.com",
       salesPhone: "+679 670 2222",
-      paymentNote: "In-stock items use full payment; special-order items require a 70% deposit."
+      paymentNote: "Request a quote online. Payment arrangements are agreed directly with Green Leaf sales."
     }
   };
 
@@ -229,7 +229,7 @@ export async function getWebsiteCustomerCornerSettings() {
         IFNULL(NULLIF(intro_copy, ''), 'Sign in with your Green Leaf customer credentials to view quotations, orders, invoices and current statuses.') AS intro_copy,
         IFNULL(NULLIF(sales_email, ''), 'buy@greenleafpacific.com') AS sales_email,
         IFNULL(NULLIF(sales_phone, ''), '+679 670 2222') AS sales_phone,
-        IFNULL(NULLIF(payment_note, ''), 'In-stock items use full payment; special-order items require a 70% deposit.') AS payment_note
+        payment_note
       FROM \`${settingsTable}\`
       ORDER BY modified DESC, creation DESC
       LIMIT 1
@@ -249,7 +249,9 @@ export async function getWebsiteCustomerCornerSettings() {
       introCopy: rows[0].intro_copy,
       salesEmail: rows[0].sales_email,
       salesPhone: rows[0].sales_phone,
-      paymentNote: rows[0].payment_note
+      // Ignore the superseded default in older ERP installations. Preserve custom copy.
+      paymentNote: !rows[0].payment_note?.trim() || rows[0].payment_note.trim() === "In-stock items use full payment; special-order items require a 70% deposit."
+        ? fallback.settings.paymentNote : rows[0].payment_note
     }
   };
 }

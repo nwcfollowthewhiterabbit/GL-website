@@ -7,7 +7,7 @@ import {
   getCustomerProfileForAccount, getCustomerQuotesForAccount, getCustomerOrdersForAccount,
   getCustomerInvoicesForAccount, getAccountQuotationDetail, getAccountOrderDetail, getAccountInvoiceDetail
 } from "../api/account-service.mjs";
-import { createPaymentSessionForAccount } from "../api/payment-orchestration-service.mjs";
+import { createPaymentSessionForAccount, paymentStatusForAccount } from "../api/payment-orchestration-service.mjs";
 
 const docs = "name company docstatus status creation currency grand_total contact_person contact_email";
 const lines = "name parent parenttype parentfield idx item_code item_name description qty uom stock_uom rate amount";
@@ -57,7 +57,7 @@ export async function seedOwnership(execute) {
     await add(table, {
       name, creation: "2026-01-01 00:00:00.000000", company: "GL", docstatus: 1, currency: "FJD", grand_total: 40,
       ...(kind ? { customer: "ACME" } : { party_name: "ACME", quotation_to: "Customer" }),
-      ...(kind === 2 ? { outstanding_amount: 40, party_account_currency: "FJD" } : {}), ...values
+      ...(kind === 2 ? { status: "Unpaid", outstanding_amount: 40, party_account_currency: "FJD" } : {}), ...values
     });
     for (const [idx, source] of sources.entries()) {
       const [parent, child] = kind === 1 ? ["prevdoc_docname", "quotation_item"] : ["sales_order", "so_detail"];
@@ -117,7 +117,7 @@ export async function seedOwnership(execute) {
 export async function checkOwnership(execute) {
   const pool = getErpPool();
   const original = pool.execute;
-  const event = { customer_email: alice.email, customer: "ACME", company: "GL", currency: "FJD", amount: 40,
+  const event = { provider: "windcave", request_id: "request-123", customer_email: alice.email, customer: "ACME", company: "GL", currency: "FJD", amount: 40,
     payable_doctype: "Sales Invoice", payable_name: "invoice", provider_session_id: "private-session" };
   pool.execute = (sql, params) => sql.includes("FROM `tabWebsite Payment Event`") ? [[event]] : execute(sql, params);
   try {
@@ -154,7 +154,9 @@ export async function checkOwnership(execute) {
     const pay = (user, payload = request) => createPaymentSessionForAccount(user, payload, () => assert.fail("No gateway calls"));
     assert.equal((await pay(bob)).error, "payable_document_not_found");
     assert.equal((await pay(alice, { ...request, name: "mixed" })).error, "payable_document_not_found");
-    assert.equal((await pay(alice)).sessionId, event.provider_session_id);
+    assert.equal((await pay(alice)).error, "payment_amount_changed");
+    assert.equal((await paymentStatusForAccount(alice, request.requestId)).payable, "invoice");
+    assert.equal((await paymentStatusForAccount(bob, request.requestId)).error, "payment_not_found");
 
     await execute("INSERT INTO `tabContact Email` (parent,parenttype,email_id) VALUES ('Bob','Contact',:email)", { email: alice.email });
     assert.deepEqual(await getCustomerQuotesForAccount(alice), []);

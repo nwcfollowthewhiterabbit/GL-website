@@ -5,6 +5,7 @@ import { renderToString } from "react-dom/server";
 import react from "@vitejs/plugin-react";
 import { createServer } from "vite";
 import { siteProfile } from "./site-profile.mjs";
+import { merchant } from "../src/data/merchant.mjs";
 import { howWeOperateContent } from "../src/data/editorialContent.mjs";
 
 const profile = siteProfile();
@@ -29,8 +30,13 @@ function structuredData(route) {
     inLanguage: "en",
     publisher: {
       "@type": "Organization",
-      name: "Green Leaf Ltd",
-      alternateName: "Green Leaf Pacific",
+      name: merchant.brand,
+      legalName: merchant.registeredName,
+      identifier: merchant.companyNumber,
+      taxID: merchant.tin,
+      telephone: merchant.phone,
+      email: merchant.email,
+      address: merchant.address,
       url: publicSiteUrl,
       logo: {
         "@type": "ImageObject",

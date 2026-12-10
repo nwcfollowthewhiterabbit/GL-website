@@ -15,7 +15,7 @@
     "test:account": "node scripts/account-auth-test.mjs",
     "test:integration": "node scripts/integration-contract-test.mjs",
     "test:observability": "node scripts/observability-test.mjs",
-    "test:payments": "node scripts/payment-service-test.mjs",
+    "test:payments": "node scripts/payment-service-test.mjs && node scripts/payment-routes-test.mjs && node scripts/payment-integrity-test.mjs",
     "test:erpnext-layer": "node scripts/erpnext-website-layer-test.mjs",
     "test:erpnext-runtime": "node scripts/erpnext-runtime-contract.mjs",
     "test:account-runtime": "node scripts/account-runtime-contract.mjs",

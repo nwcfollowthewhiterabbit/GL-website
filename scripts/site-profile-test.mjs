@@ -19,8 +19,8 @@ assert.match(robotsText(production), /Sitemap: https:\/\/greenleafpacific\.com\/
 assert.doesNotMatch(robotsText(production), /Disallow: \/\n/);
 assert.doesNotMatch(sitemapXml(production), /testing\./);
 const nginx = await readFile(new URL("../nginx.conf", import.meta.url), "utf8");
-assert.match(nginxForProfile(nginx, production), /X-Robots-Tag "index, follow"/);
-assert.match(nginxForProfile(nginx, testing), /X-Robots-Tag "noindex, nofollow, noarchive"/);
+assert.match(nginxForProfile(nginx, production), /default "index, follow"/);
+assert.match(nginxForProfile(nginx, testing), /default "noindex, nofollow, noarchive"/);
 for (const origin of ["javascript:alert(1)", "https://greenleafpacific.com/path", "https://greenleafpacific.com/?x=1"]) {
   assert.throws(() => siteProfile({ PUBLIC_SITE_URL: origin }));
 }
@@ -37,3 +37,8 @@ assert.equal(quoteTransactionDate(new Date("2028-02-28T12:00:00Z"), "Pacific/Fij
 assert.equal(quoteTransactionDate(new Date("2026-11-17T12:00:00Z"), "UTC"), "2026-11-17");
 assert.throws(() => quoteTransactionDate(new Date(), "Invalid/TimeZone"));
 console.log("Production/testing site profiles and ERP local-date boundaries passed.");
+
+assert.ok(nginxForProfile(nginx, production).includes('~^/(payment/|api/payments/) "noindex, nofollow, noarchive"'));
+assert.ok(nginx.includes("add_header X-Robots-Tag $storefront_robots always"));
+assert.ok(robotsText(production).includes("Disallow: /payment/"));
+assert.ok(!sitemapXml(production).includes("/payment/"));

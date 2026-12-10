@@ -1,4 +1,5 @@
 import { invoiceBalance, invoiceStatus, money } from "../lib/documentMoney.js";
+import { InvoicePayment } from "./InvoicePayment";
 import { useState } from "react";
 import { useModalFocus } from "../hooks/useModalFocus";
 import {
@@ -111,10 +112,12 @@ function customerStatus(
 type AccountDocumentModalProps = {
   detail: AccountDocumentDetail;
   salesEmail: string;
+  scope: string;
+  expireSession: () => void;
   onClose: () => void;
 };
 
-function AccountDocumentModal({ detail, salesEmail, onClose }: AccountDocumentModalProps) {
+function AccountDocumentModal({ detail, salesEmail, scope, expireSession, onClose }: AccountDocumentModalProps) {
   const { dialogRef, closeButtonRef } = useModalFocus(true, onClose);
 
   const title = detail.type === "quote"
@@ -185,6 +188,9 @@ function AccountDocumentModal({ detail, salesEmail, onClose }: AccountDocumentMo
               </article>
             )}
           </div>
+          {detail.type === "invoice" && (
+            <InvoicePayment key={detail.name} invoice={detail} scope={scope} expireSession={expireSession} />
+          )}
           <div className="account-detail__actions">
             <a className="secondary-button" href={`mailto:${salesEmail}?subject=${encodeURIComponent(`Update request for ${detail.name}`)}`}>
               <Mail size={16} /> Request update
@@ -255,7 +261,9 @@ export function AccountPage({
   const profile = account?.profile;
   const quotesVisible = settings.showQuoteHistory;
   const ordersVisible = settings.showPurchaseHistory;
-  const [activeTab, setActiveTab] = useState<AccountTab>("quotes");
+  const [activeTab, setActiveTab] = useState<AccountTab>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "invoices" ? "invoices" : "quotes"
+  );
   const [showPassword, setShowPassword] = useState(false);
   const completing = auth.authMode.endsWith("complete");
   const showAccount = isAuthenticated && !completing;
@@ -303,7 +311,7 @@ export function AccountPage({
               <ShieldCheck size={16} /> Customer account
             </span>
             <h1>{settings.title}</h1>
-            <p>Create an account to request quotes, follow their progress and view your order history. Online payment is not available in this version.</p>
+            <p>Create an account to request quotes, follow their progress and view your order history. Sending a quote request does not take payment.</p>
             <div className="account-login__support">
               <Mail size={18} />
               <div>
@@ -547,7 +555,8 @@ export function AccountPage({
         {auth.historyMore[activeTab] ? <button className="secondary-button account-load-more" type="button" onClick={() => void auth.loadMore(activeTab)} disabled={Boolean(auth.historyLoading)}>{auth.historyLoading === activeTab ? "Loading older records..." : "Load older records"}</button> : null}
       </div> : null}
       {showAccount && detail ? (
-        <AccountDocumentModal detail={detail} salesEmail={settings.salesEmail} onClose={onCloseDetail} />
+        <AccountDocumentModal detail={detail} salesEmail={settings.salesEmail} scope={auth.session?.scope || ""}
+          expireSession={auth.expireSession} onClose={onCloseDetail} />
       ) : null}
     </section>
   );

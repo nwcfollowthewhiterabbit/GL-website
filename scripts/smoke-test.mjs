@@ -1,3 +1,4 @@
+import { merchant } from "../src/data/merchant.mjs";
 import { siteProfile } from "./site-profile.mjs";
 
 const baseUrl = (process.env.SMOKE_BASE_URL || "http://localhost:8080").replace(/\/+$/, "");
@@ -152,9 +153,22 @@ async function main() {
   assert(Array.isArray(diagnostics.storefrontRules?.excludedGroups), "Public catalog diagnostics are invalid");
   checkPublicCatalog(diagnostics);
 
+  for (const outcome of ["approved", "declined", "cancelled"]) {
+    const response = await expectStatus("/payment/" + outcome, 200, { redirect: "manual" });
+    assert(/no-store/i.test(response.headers.get("cache-control")), "Return page must not be cached");
+    assert(/noindex/i.test(response.headers.get("x-robots-tag")), "Return page must not be indexed");
+    assert(response.headers.get("referrer-policy") === "no-referrer", "Return URL could leak in a referrer");
+    const shell = await response.text();
+    assert(shell.includes('id="root"') && shell.includes('name="referrer" content="no-referrer"'), "Missing private return shell");
+  }
+  const status = await expectStatus("/api/payments/status", 401);
+  assert(/no-store/i.test(status.headers.get("cache-control")), "Account status must be private");
+  await expectStatus("/api/payments/notification", 405, { method: "HEAD" });
+  const corner = await readJson("/api/storefront/customer-corner");
+  assert(!/70% deposit/i.test(JSON.stringify(corner)), "Obsolete deposit promise in customer settings");
   const disclosures = {
     "/privacy": ["session cookie", "store account", "hashes"],
-    "/terms": ["Fiji dollars (FJD)", "selling unit", "VAT", "handling"],
+    "/terms": [merchant.registeredName, merchant.companyNumber, merchant.tin, merchant.address, merchant.phone, merchant.email, "Fiji dollars (FJD)", "selling unit", "VAT", "handling"],
     "/shipping": ["within two days", "outside Fiji"],
     "/returns": ["cancelling an order", "refund arrangements"],
     "/payment-security": ["No online payment is taken", "Windcave", "3-D Secure", "HTTPS", "Fiji dollars (FJD)"]
