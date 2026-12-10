@@ -111,7 +111,7 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
             <label className="field"><UserRound size={18} /><input placeholder="Contact person" aria-label="Contact person" autoComplete="name" required maxLength={140} value={buyerContact} onChange={(event) => onContactChange(event.target.value)} /></label>
             <label className="field"><Phone size={18} /><input placeholder="Phone" aria-label="Phone" type="tel" autoComplete="tel" required maxLength={40} value={buyerPhone} onChange={(event) => onPhoneChange(event.target.value)} /></label>
             <label className="field"><MapPin size={18} /><input placeholder="Fiji delivery location or collection" aria-label="Delivery location" aria-describedby="delivery-scope" autoComplete="street-address" required maxLength={200} value={deliveryLocation} onChange={(event) => onDeliveryLocationChange(event.target.value)} /></label>
-            <span id="delivery-scope" className="delivery-scope">Enter a delivery location in Fiji, including the outer islands, or type “collection” to arrange pickup in Fiji. <a href="/shipping" target="_blank" rel="noopener">Delivery terms</a></span>
+            <span id="delivery-scope" className="delivery-scope">Enter a delivery location in Fiji, including the outer islands, or type “collection” to arrange pickup in Fiji. If a place shares a country name, add “, Fiji” at the end. <a href="/shipping" target="_blank" rel="noopener">Delivery terms</a></span>
             <label className="delivery-confirmation">
               <input type="checkbox" required checked={fijiConfirmed} onChange={event => onFijiChange(event.target.checked)} />
               <span>I confirm delivery or collection will be in Fiji.</span>

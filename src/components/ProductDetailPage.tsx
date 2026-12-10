@@ -98,7 +98,7 @@ export function ProductDetailPage({
                   <CheckCircle2 size={16} /> Product reference ready for your quotation
                 </span>
                 <span>
-                  <Clock3 size={16} /> In-stock delivery normally within 72 hours
+                  <Clock3 size={16} /> In Fiji, in-stock delivery is usually within 72 hours of order acceptance. Sales confirms the date.
                 </span>
                 <span>
                   <PackageCheck size={16} /> Commercial order handling

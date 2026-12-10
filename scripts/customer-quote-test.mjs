@@ -5,10 +5,10 @@ import { accountHistoryPage, accountHistoryResult } from "../api/account-history
 import { deliveryError } from "../api/fiji-delivery.mjs";
 
 const destination = location => ({ deliveryCountry: "FJ", customer: { location, country: "AU", phone: "+64 1234567" } });
-for (const place of ["Nadi", "Taveuni", "Collection", "India Road, Suva", "Georgia", "Georgia, Fiji", "Island, Australia, Fiji", "Savusavu, Country: Fiji"]) {
+for (const place of ["Nadi", "Taveuni", "Collection", "India Road, Suva", "Georgia, Fiji", "Australia, Fiji", "Island, Australia, Fiji", "Savusavu, Country: Fiji"]) {
   assert.equal(deliveryError(destination(place)), null, place);
 }
-for (const place of ["Sydney, Australia", "Auckland, New Zealand.", "London, United Kingdom", "Apia, Samoa", "New York, USA", "Country: Japan", "Suva, Country: AU"]) {
+for (const place of ["Australia", "Georgia", "New Zealand", "Sydney, Australia", "Auckland, New Zealand.", "London, United Kingdom", "Apia, Samoa", "New York, USA", "Country: Japan", "Suva, Country: AU"]) {
   assert.equal(deliveryError(destination(place)), "fiji_delivery_required", place);
 }
 assert.equal(deliveryError({ customer: { location: "Nadi" } }), "confirm_fiji_delivery");

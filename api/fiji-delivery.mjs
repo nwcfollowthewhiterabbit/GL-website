@@ -22,7 +22,7 @@ function explicitlyAbroad(location) {
   if (label) return !fiji.has(normal(label[1]));
   // A single place name may also be a local business or island. Ask the buyer
   // to specify the country when two places share a name.
-  return parts.length > 1 && foreignNames.has(last);
+  return foreignNames.has(last);
 }
 
 export function deliveryError(payload) {
