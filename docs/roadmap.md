@@ -1,12 +1,14 @@
 # Roadmap
 
+[Текущая готовность к проверке Westpac](07-quality/westpac-windcave-readiness.md). Сначала запросить замечания по страницам. Для итоговой проверки завершить клиентский путь и испытания Windcave.
+
 Приоритет 8 декабря — [предварительная проверка сайта и запуск заявок](02-processes/storefront-rollout.md). Подготовку Windcave вести параллельно. Запуск заявок не зависит от подключения карт.
 
 ## Текущий этап: customer release без онлайн-оплаты
 
 - Поддерживать approved visual baseline.
 - Регистрация с подтверждением email, восстановление пароля, корзина → draft Quotation, статусы и постраничная история своих документов.
-- Пройти isolated/native/browser acceptance и выпустить на testing hostname с production ERP.
+- На testing подключена рабочая ERP. Перед переносом проверить передачу заявки продажам и повторить приёмку затронутых сценариев на копии.
 - Устранить catalog/content quality gaps через ERP controls.
 - Сохранить noindex и безопасные testing defaults.
 

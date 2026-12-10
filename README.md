@@ -1,5 +1,7 @@
 # Green Leaf Pacific Ecommerce
 
+[Westpac review and Windcave readiness](docs/07-quality/westpac-windcave-readiness.md) covers the bank checklist, public checks, outstanding decisions and payment acceptance tests. The current rollout accepts quotation requests only.
+
 Modern B2B storefront and integration foundation for Green Leaf Pacific.
 
 ## Development Workflow
@@ -140,7 +142,8 @@ ACCOUNT_TEST_PASSWORD='<temporary-password>' npm run erpnext:seed-test-account
 
 ## Next Milestones
 
-1. Confirm Sales Invoice/outstanding-total and Payment Entry account mappings.
-2. Activate and UAT-test Windcave HPP/3DS, including duplicate notifications.
-3. Configure the external alert webhook and on-call recipient.
-4. Run and record a controlled restore drill.
+1. Request a preliminary website review after owner approval and verify the quotation handoff before cutover.
+2. Confirm Sales Invoice/outstanding-total and Payment Entry account mappings.
+3. Complete customer payment and return screens, then test Windcave HPP and 3DS in UAT, including duplicate notifications. Keep live charges disabled pending sign-off.
+4. Configure the external alert webhook and on-call recipient.
+5. Run and record a controlled restore drill.

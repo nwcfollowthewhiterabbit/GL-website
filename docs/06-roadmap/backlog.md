@@ -2,6 +2,9 @@
 
 ## Future payment phase (not a blocker for quote-only release)
 
+- [Сверка Westpac](../07-quality/westpac-windcave-readiness.md) и [испытания](../07-quality/windcave-uat.md). Согласовать реквизиты, графику, документы PCI и конечный адрес.
+- Добавить оплату своего счёта и три страницы возврата. Проверить параллельные сессии, истёкшие ссылки и назначение повторно найденной проводки.
+- Убрать неподтверждённое обещание аванса 70% из резервных ответов customer corner и проверить сохранённые настройки перед показом покупателю.
 - Windcave UAT credentials.
 - Подтверждение Sales Invoice/outstanding-total как payable rule.
 - ERP Payment Entry account mapping и UAT approval.

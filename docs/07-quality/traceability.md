@@ -1,5 +1,7 @@
 # Трассировка требований
 
+[Постраничная сверка IPG](westpac-windcave-readiness.md) связывает требования с адресами, результатами и ответственными. Сценарии платёжной приёмки перечислены в [протоколе](windcave-uat.md).
+
 | Требование | Реализация | Проверка |
 |---|---|---|
 | ERP-backed catalog | `api/catalog-service.mjs`, storefront components | smoke + ERP validation |

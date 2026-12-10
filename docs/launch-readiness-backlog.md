@@ -1,5 +1,7 @@
 # Launch Readiness Backlog
 
+Historical planning notes. Use the [current rollout](02-processes/storefront-rollout.md), [confirmed requirements](01-discovery/confirmed-requirements.md) and [Westpac review](07-quality/westpac-windcave-readiness.md) for release decisions.
+
 The current visual design of `https://testing.greenleafpacific.com` is approved and is the baseline for all further work. Future changes must preserve the approved look unless a specific design change is requested.
 
 ## Operating Rules
@@ -240,9 +242,14 @@ Acceptance criteria:
 
 - Hero banner is a final ready-made image. Any visible banner text is part of the artwork.
 - Featured and monthly product sections need both auto-scroll and manual scrolling.
+- Product photos are uploaded by the new Website Content Manager role.
+
+## Earlier assumptions to reconfirm
+
+The current catalog accepts quotation requests. Sales confirms totals. [Wooden furniture](05-decisions/ADR-0003-wood-quotation.md) can require manual pricing. The following earlier pricing, deposit, expiry and delivery assumptions do not authorise checkout.
+
 - Anonymous users use Standard Selling pricing. Authenticated customers use the price list matching their customer group when available, otherwise Standard Selling.
 - Product-of-the-month pricing follows the same customer-specific price-list logic as the main catalog.
-- Product photos are uploaded by the new Website Content Manager role.
 - Products without photos remain hidden regardless of category settings; item-level publish blocking still applies.
 - Public products must have an image, positive Standard Selling price and substantive description.
 - In-stock quantities use full payment; low-stock quantities require confirmation; special-order items use a 70% deposit after ETA acceptance.

@@ -132,10 +132,12 @@ Status: Westpac confirmed Windcave Hosted Payment Page. The implementation uses
 submitted Sales Invoice outstanding balance and remains off until Windcave UAT
 credentials and ERP Payment Entry account mappings are confirmed.
 
-Recommended integration path:
+Current gaps, evidence and approval steps are tracked in the [Westpac review](07-quality/westpac-windcave-readiness.md). The server adapter exists. Customer payment initiation and return screens still need implementation.
+
+Target integration path:
 
 - Use Windcave Hosted Payment Page with a full-page redirect, not direct card capture or an embedded merchant card form.
-- Storefront API creates a provider payment session for an eligible order.
+- Storefront API creates a provider payment session for the full FJD balance on the customer's eligible submitted Sales Invoice.
 - Customer is redirected to the provider for card entry.
 - The provider returns the customer to the storefront and sends a server callback/webhook.
 - Storefront API verifies the transaction with the provider before updating ERPNext.
@@ -147,7 +149,7 @@ Prepared implementation pieces:
 - Environment variables for Windcave UAT/live credentials.
 - Server-side Windcave HPP session creation and session-result verification adapter.
 - Public `GET /api/payments/config` readiness endpoint with no secrets.
-- Callback paths reserved at `/payment/approved`, `/payment/declined` and `/payment/cancelled`.
+- Browser return URLs generated at `/payment/approved`, `/payment/declined` and `/payment/cancelled`.
 - `POST /api/payments/notification` validates the session id and obtains the
   authoritative result from Windcave server-to-server. ERP write remains
   disabled until the payable document mapping is confirmed.

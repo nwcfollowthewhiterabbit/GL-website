@@ -1,5 +1,7 @@
 # Документация проекта
 
+[Проверка Westpac и подключение Windcave](07-quality/westpac-windcave-readiness.md) · [Протокол испытаний](07-quality/windcave-uat.md) · [Запуск с заявками](02-processes/storefront-rollout.md)
+
 Документы организованы по назначению:
 
 - [Контекст проекта](00-project/context.md)

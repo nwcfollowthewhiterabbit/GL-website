@@ -1,5 +1,7 @@
 # PCI DSS v4.0.1 SAQ A-EP working paper
 
+[Текущее состояние и открытые вопросы Westpac](westpac-windcave-readiness.md). Перед подписанием заново сверить область оценки, поставщиков и доказательства для фактического окружения.
+
 Status: pre-assessment draft, not for submission or signature.
 
 Source: `PCI-DSS-v4-0-1-SAQ-A-EP (E-Commerce).pdf`, supplied by Westpac.
