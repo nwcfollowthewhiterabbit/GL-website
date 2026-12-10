@@ -1,6 +1,6 @@
 # Golden paths
 
-For the next release, test a stocked SKU in the isolated ERP. Reserve part of its stock on another order, refresh after the catalogue cache expires and request more than remains. The quote must flag limited availability without promising a hold. Release the test hold and verify that the quantity recovers. Keep special orders available for enquiry.
+При изменении учёта остатков повторить [проверку резерва](../08-operations/releases/2026-12-10-stock-reservation.md) на изолированной ERP. Зарезервировать часть запаса, обновить каталог после истечения кеша и запросить больше остатка. Проверить признак нехватки в заявке. Продать свободную часть и убедиться, что покупатель по-прежнему может оставить запрос. Снять тестовый резерв и проверить восстановление количества.
 
 ## Catalog to quotation
 
