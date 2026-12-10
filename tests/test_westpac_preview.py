@@ -10,8 +10,9 @@ from scripts import check_westpac_preview as preview
 CONFIG = "/api/payments/config"
 POLICIES = {
     "/terms": ("Fiji dollars (FJD). Price per selling unit, discounts, delivery, VAT. "
-               "Sending a quotation does not reserve stock or place an order. Example Ltd, ABC123, TIN"),
-    "/shipping": "Delivery charge, lead time, within two days, refund, export and import restrictions.",
+               "Sending a quotation does not reserve stock or place an order. Example Ltd, ABC123, TIN. Accept the quotation by phone. "
+               "Assigned sales manager confirms the delivery date. Order team authorises dispatch."),
+    "/shipping": "Delivery charge, lead time, within two days, refund. Within Fiji only. We do not accept requests for delivery outside Fiji. Collect in Fiji.",
     "/returns": ("Cancellation is possible. Confirmation, restocking fee, faulty goods, refund method, partial refunds. "
                  "Original payment method, seven calendar days. 14 calendar days of delivery or collection. "
                  "Only to a voluntary return, before you ordered. Sale and clearance items. "
@@ -19,7 +20,7 @@ POLICIES = {
     "/privacy": "Information we collect. How information is used. Store account, session cookie. Records are kept.",
     "/payment-security": ("Request a <b>quote</b> online. No online payment is taken. Separate Windcave page, "
                           "HTTPS and 3-D Secure. Windcave will handle the card details. Payment reference. "
-                          "Confirmed quotation or invoice. Applicable VAT, any deposit, due dates. By phone, email, chat."),
+                          "Confirmed quotation or invoice. Applicable VAT. Cash customers pay immediately. Approved trade account terms. By phone, email, chat."),
 }
 CONFIG_BODY = {
     "enabled": False, "status": "awaiting_uat_credentials", "erp": {"writeEnabled": False},
@@ -150,7 +151,9 @@ class PreviewTests(unittest.TestCase):
             ("/returns", "Only to a voluntary return", "voluntary_only"),
             ("/returns", "Sale and clearance items", "legal_rights"),
             ("/returns", "Original payment method", "refunds"),
-            ("/payment-security", "due dates", "payment_terms"),
+            ("/payment-security", "Cash customers pay immediately", "payment_terms"),
+            ("/shipping", "Within Fiji only", "destination"),
+            ("/terms", "Accept the quotation by phone", "order_confirmation"),
         ]:
             with self.subTest(phrase=phrase):
                 body = POLICIES[path].replace(phrase, "")

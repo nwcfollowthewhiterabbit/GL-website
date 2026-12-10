@@ -3568,6 +3568,28 @@ textarea:focus-visible {
   box-shadow: 0 12px 30px rgba(23, 35, 27, 0.08);
 }
 
+.delivery-scope {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.delivery-scope a { text-decoration: underline; }
+
+.delivery-confirmation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.delivery-confirmation input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
 .quote-result {
   display: grid;
   gap: 12px;

@@ -39,6 +39,7 @@ assert.ok(cookie?.startsWith("gl_account_session="), "Isolated customer fixture 
 
 const payload = {
   id: requestId,
+  deliveryCountry: "FJ",
   customer: {
     company: "GL-WEB-E2E-CUSTOMER",
     contact: "Compatibility Buyer",

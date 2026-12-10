@@ -10,6 +10,7 @@ import { createDoc, hasErpnextRestCredentials } from "./erpnext-rest.mjs";
 import { EXCLUDED_STOREFRONT_GROUPS } from "./catalog-service.mjs";
 import { getCatalogPublicationSql } from "./catalog-publication-rules.mjs";
 import { erpLocalDate as quoteTransactionDate, publicSellingUnitsSql, sellingName, skuPlaceholders, storePriceParams } from "./selling-units.mjs";
+import { deliveryError } from "./fiji-delivery.mjs";
 import { legacySyncRules } from "./legacy-sync-rules.mjs";
 import { availableCustomFields } from "./storefront-rules.mjs";
 
@@ -249,7 +250,9 @@ export async function withQuoteRequestLock(id, operation, openConnection = null)
 }
 
 export function coalesceQuoteRequest(payload, operation, websiteAccount) {
-  const fingerprint = JSON.stringify([websiteAccount, quoteRequestFingerprint(payload)]);
+  // Never let an unconfirmed request share an in-flight creation. Historical
+  // receipts still match the original address fingerprint across the upgrade.
+  const fingerprint = JSON.stringify([websiteAccount, quoteRequestFingerprint(payload), deliveryError(payload)]);
   const requestKey = payload.id.toLowerCase();
   const existing = inFlightQuoteRequests.get(requestKey);
   if (existing) {
@@ -369,6 +372,7 @@ async function prepareQuoteRequest(payload, account) {
     normalizedCustomer.email ? `Email: ${normalizedCustomer.email}` : "",
     normalizedCustomer.phone ? `Phone: ${normalizedCustomer.phone}` : "",
     normalizedCustomer.location ? `Delivery location: ${normalizedCustomer.location}` : "",
+    "Customer confirmed delivery or collection in Fiji. Sales must verify the location and contact details.",
     `Website quotation request: ${fulfillment.mode}`,
     "Sales review required. No online payment or confirmed Sales Order is created by this request.",
     "Sales will confirm availability, VAT, delivery and the final quotation with the customer.",
@@ -417,6 +421,7 @@ async function prepareQuoteRequest(payload, account) {
     id,
     marker,
     websiteAccount: account.websiteAccount,
+    deliveryCountry: "FJ",
     customer: normalizedCustomer,
     lines,
     fulfillment,
@@ -482,6 +487,10 @@ async function createQuoteRequestOnce(payload = {}, account = null) {
     return { ...receipt, mode: "idempotent", quotation: prepared.duplicateQuotation };
   }
 
+  // Return an existing, owned receipt above even if the old form lacked a
+  // destination declaration. No new request may pass without a Fiji destination.
+  const destinationError = deliveryError(payload);
+  if (destinationError) return { mode: "validation_failed", error: destinationError };
   if (!prepared.validLines.length || prepared.missing.length) {
     return {
       mode: "validation_failed",

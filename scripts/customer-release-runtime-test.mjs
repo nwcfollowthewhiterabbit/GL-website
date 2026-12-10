@@ -93,14 +93,23 @@ try {
   const second = await register("b");
   const payload = (account, suffix) => ({
     id: `${runId}-${suffix}`,
+    deliveryCountry: "FJ",
     customer: { company: account.company, contact: "Synthetic E2E Buyer", email: account.email, phone: "+6790000000", location: "Isolated E2E test only" },
     lines: [{ sku, uom, qty }],
     notes: `${runId}: synthetic quotation, do not fulfill or send`
   });
+  const invalidDestination = { ...payload(first, "foreign"), deliveryCountry: "AU" };
+  const denied = await call("/api/quote-requests", { cookie: first.cookie, body: invalidDestination, expected: 422 });
+  assert.equal(denied.data.error, "fiji_delivery_required");
+  const missingDestination = { ...payload(first, "missing"), deliveryCountry: undefined };
+  const unconfirmed = await call("/api/quote-requests", { cookie: first.cookie, body: missingDestination, expected: 422 });
+  assert.equal(unconfirmed.data.error, "confirm_fiji_delivery");
   const created = await call("/api/quote-requests", { cookie: first.cookie, body: payload(first, "q1"), expected: 201 });
   const name = quoteName(created.data);
   check("Draft quotation created", Boolean(name) && created.data.mode === "created");
   receipt.owned.quotations.push(name);
+  const oldReplay = await call("/api/quote-requests", { cookie: first.cookie, body: { ...payload(first, "q1"), deliveryCountry: undefined } });
+  check("Previous form can recover a matching receipt", quoteName(oldReplay.data) === name && oldReplay.data.mode === "idempotent");
   const replay = await call("/api/quote-requests", { cookie: first.cookie, body: payload(first, "q1") });
   check("Quote retry returns existing reference", quoteName(replay.data) === name && replay.data.mode === "idempotent");
   await call("/api/quote-requests", { cookie: first.cookie, body: { ...payload(first, "q2"), customer: payload(second, "q2").customer }, expected: 422 });

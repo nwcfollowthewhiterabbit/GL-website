@@ -27,7 +27,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "Information we collect",
         items: [
-          "Business and contact details, including name, company, email, telephone number and delivery location.",
+          "Business and contact details, including name, company, email, telephone number and delivery location. We keep a note of your decision and link the sales call to your quotation.",
           "Products, quantities, delivery instructions and correspondence connected with a quotation, order, payment or refund.",
           "Technical information needed to operate and protect the website, including request logs and security events."
         ]
@@ -75,14 +75,16 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
         title: "Requesting a quotation",
         items: [
           "Sign in to submit your basket to Green Leaf sales. You can follow the request in your customer account.",
-          "Sales checks the quantities and availability of every item before confirming your quotation.",
+          "A sales manager will call you to check quantities, availability and delivery or collection in Fiji. You can accept the quotation by phone. Your verbal agreement is enough. We record your decision against the quotation.",
           "For special-order items, sales will also confirm lead times and any applicable deposit with you."
         ]
       },
       {
         title: "Orders and fulfilment",
         paragraphs: [
-          "Sending a quotation request does not reserve stock or place an order. Before you commit, sales confirms the total in FJD, delivery arrangements, how to pay, any deposit and when each amount is due. Follow the confirmed quotation or invoice. If we cannot supply an item you have paid for, we will refund the amount due unless you choose an alternative."
+          "Sending a quotation request does not reserve stock or place an order. Before you commit, sales confirms the total in FJD and how to pay. Once you accept, our order team confirms the order with you. Your assigned sales manager confirms the delivery date. Our team authorises dispatch separately.",
+          "For cash customers, payment is due immediately. We hold available stock after we receive payment. For customers with approved trade account terms, we hold available stock when we confirm the order. A website login alone does not give you trade account terms.",
+          "If we cannot supply an item you have paid for, we will refund the amount due unless you choose an alternative."
         ]
       },
       {
@@ -96,7 +98,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
   shipping: {
     eyebrow: "Order fulfilment",
     title: "Shipping and delivery policy",
-    intro: "Delivery terms depend on order value, destination, stock status and product category.",
+    intro: "We deliver within Fiji only. We do not accept requests for delivery outside Fiji. Your assigned sales manager will confirm the delivery date with you.",
     icon: PackageCheck,
     sections: [
       {
@@ -110,7 +112,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "Timing and availability",
         items: [
-          "In-stock products are normally delivered within 72 hours after order acceptance.",
+          "For in-stock products, our usual delivery estimate is within 72 hours after order acceptance. Your sales manager confirms the date for your order.",
           "Special-order, imported, large equipment and furniture items normally require approximately two months and may take up to six months.",
           "A more specific lead time may be displayed or confirmed for the relevant product category."
         ]
@@ -120,7 +122,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
         items: [
           "Customers must provide an accessible delivery location, telephone number and authorised contact.",
           "If an item becomes unavailable, Green Leaf sales will contact the customer within two days.",
-          "For outer islands, Green Leaf delivers to the agreed shipper's yard; onward arrangements are confirmed before payment."
+          "For outer islands in Fiji, Green Leaf delivers to the agreed shipper’s yard. We confirm onward arrangements and any costs before payment."
         ]
       },
       {
@@ -130,9 +132,9 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
         ]
       },
       {
-        title: "Delivery outside Fiji",
+        title: "Where we can deliver",
         paragraphs: [
-          "This website does not arrange exports automatically. Contact sales before ordering for an overseas destination. Export and import restrictions, permits, customs charges and delays can depend on the goods and destination. Obtain written confirmation of availability, restrictions, costs and arrangements before you agree to an overseas shipment."
+          "You can request a quote from abroad for delivery to a recipient in Fiji. Enter the Fiji delivery location and a phone number where we can reach you. To collect in Fiji, enter “collection” instead and agree the details with sales. We do not ship overseas or arrange exports."
         ]
       }
     ]
@@ -187,7 +189,9 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
         title: "Before you pay",
         items: [
           "Check the quotation reference in your account. Before you agree to buy, sales confirms the items, quantities and total, including applicable VAT, delivery and any other charges.",
-          "We agree the payment method, any deposit, the balance and due dates with you before you order. If you already have agreed account terms, those continue to apply.",
+          "We agree the payment method, any deposit, the balance and due dates with you before you order. You may accept the quotation by phone.",
+          "Cash customers pay immediately. We hold available stock once we receive payment.",
+          "If Green Leaf has approved trade account terms for you, pay on those terms. We hold available stock when we confirm your order. Registering on this website does not open a trade account.",
           "Check the amount due and quote your reference when paying. If anything differs from what you agreed, call us first. Keep your payment confirmation."
         ]
       },

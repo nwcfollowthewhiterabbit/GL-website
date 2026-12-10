@@ -127,6 +127,7 @@ export function App({ initialRoute }: AppProps = {}) {
   const [buyerContact, setBuyerContact] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [deliveryLocation, setDeliveryLocation] = useState("");
+  const [fijiConfirmed, setFijiConfirmed] = useState(false);
   const [quoteNotes, setQuoteNotes] = useState("");
   const [itemGroups, setItemGroups] = useState<ItemGroup[]>([]);
   const [route, setRoute] = useState<StorefrontRoute>(() => initialRoute || parseStorefrontRoute());
@@ -369,6 +370,7 @@ export function App({ initialRoute }: AppProps = {}) {
     setBuyerPhone(account.session?.profile?.phone || "");
     setBuyerContact(account.session ? account.contact || "" : "");
     setDeliveryLocation("");
+    setFijiConfirmed(false);
     setQuoteNotes("");
     setQuoteResult(null);
     setQuoteStatus("");
@@ -531,7 +533,8 @@ export function App({ initialRoute }: AppProps = {}) {
     if (!isValidEmail(quoteEmail)) return "Enter a valid buyer email.";
     if (requireLines && !buyerContact.trim()) return "Contact name is required.";
     if (requireLines && !buyerPhone.trim()) return "Buyer phone is required.";
-    if (requireLines && !deliveryLocation.trim()) return "Delivery location is required.";
+    if (requireLines && !deliveryLocation.trim()) return "Enter the delivery location in Fiji.";
+    if (requireLines && !fijiConfirmed) return "Confirm that the delivery location is in Fiji.";
     return "";
   }
 
@@ -551,6 +554,7 @@ export function App({ initialRoute }: AppProps = {}) {
     setQuoteStatus("Sending your quote request...");
     try {
       const data = await createQuoteRequest({
+        deliveryCountry: "FJ",
         customer: {
           company: quoteCompany,
           contact: buyerContact,
@@ -569,6 +573,7 @@ export function App({ initialRoute }: AppProps = {}) {
 
       if (!sessionIsCurrent()) return;
       const name = quotationName(data);
+      if (name) setFijiConfirmed(false);
       if (name && typeof data.quotation !== "string") {
         setQuoteResult(quoteResultFromResponse(data, quoteEmail));
         setQuoteStatus("Request received. Green Leaf sales will confirm pricing, availability and delivery. Follow its progress in your account.");
@@ -582,6 +587,9 @@ export function App({ initialRoute }: AppProps = {}) {
         account.expireSession();
       } else if (data.error === "customer_access_unavailable") {
         setQuoteStatus("Please contact Green Leaf sales to check your account details before submitting this request.");
+      } else if (data.error === "fiji_delivery_required" || data.error === "confirm_fiji_delivery") {
+        setFijiConfirmed(false);
+        setQuoteStatus("Enter a location in Fiji or request collection in Fiji. For an ambiguous address, add Fiji at the end. Confirm the location or refresh if the checkbox is missing.");
       } else if (data.error === "invalid_wood_selection") {
         setQuoteStatus("A furniture option has changed. Remove the affected item, open its product page and choose the options again.");
       } else if (data.error === "invalid_pack_quantity") {
@@ -738,11 +746,14 @@ export function App({ initialRoute }: AppProps = {}) {
         onContactChange={setBuyerContact}
         onEmailChange={setQuoteEmail}
         onPhoneChange={setBuyerPhone}
-        onDeliveryLocationChange={setDeliveryLocation}
+        onDeliveryLocationChange={value => { setDeliveryLocation(value); setFijiConfirmed(false); }}
+        fijiConfirmed={fijiConfirmed}
+        onFijiChange={setFijiConfirmed}
         onNotesChange={setQuoteNotes}
         onSetLineQty={setLineQty}
         onRemoveLine={removeLine}
         onClear={() => {
+          setFijiConfirmed(false);
           setQuoteResult(null);
           setQuoteLines([]);
         }}

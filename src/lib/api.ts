@@ -212,7 +212,10 @@ export async function createQuoteRequest(payload: QuoteRequestPayload): Promise<
   let id = payload.id;
   if (!id && typeof window !== "undefined") {
     try {
-      const serialized = JSON.stringify(payload);
+      // The only permitted destination is Fiji. Keep the pre-upgrade retry key
+      // for an unchanged address when a previous submission has no known result.
+      const { deliveryCountry: _country, ...retryPayload } = payload;
+      const serialized = JSON.stringify(retryPayload);
       const fingerprint = await requestDigest(serialized);
       const previous = JSON.parse(window.localStorage.getItem(storageKey) || "null");
       const sameRequest = previous?.fingerprint === fingerprint || previous?.fingerprint === serialized;

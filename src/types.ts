@@ -271,6 +271,7 @@ export type CatalogProductsResponse = {
 };
 
 export type QuoteRequestPayload = {
+  deliveryCountry: "FJ";
   id?: string;
   customer: {
     company?: string;

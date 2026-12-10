@@ -14,6 +14,8 @@ type QuoteDrawerProps = {
   quoteEmail: string;
   buyerPhone: string;
   deliveryLocation: string;
+  fijiConfirmed: boolean;
+  onFijiChange: (value: boolean) => void;
   quoteNotes: string;
   quoteStatus: string;
   quoteResult: QuoteResult | null;
@@ -33,7 +35,7 @@ type QuoteDrawerProps = {
 };
 
 export function QuoteDrawer(props: QuoteDrawerProps) {
-  const { isOpen, isAuthenticated, isAccountLoading, quoteLines, quoteCount, quoteCompany, buyerContact, quoteEmail, buyerPhone, deliveryLocation, quoteNotes, quoteStatus, quoteResult, isSubmitting, onClose, onContactChange, onPhoneChange, onDeliveryLocationChange, onNotesChange, onSetLineQty, onRemoveLine, onClear, onNewQuote, onSubmit } = props;
+  const { isOpen, isAuthenticated, isAccountLoading, quoteLines, quoteCount, quoteCompany, buyerContact, quoteEmail, buyerPhone, deliveryLocation, fijiConfirmed, onFijiChange, quoteNotes, quoteStatus, quoteResult, isSubmitting, onClose, onContactChange, onPhoneChange, onDeliveryLocationChange, onNotesChange, onSetLineQty, onRemoveLine, onClear, onNewQuote, onSubmit } = props;
   const canSubmit = isAuthenticated && quoteLines.length > 0 && !isSubmitting && !quoteResult;
   const drawerRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -90,17 +92,17 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
                 <button type="button" className="icon-button" onClick={() => onRemoveLine(offerKey(line))} disabled={isSubmitting || Boolean(quoteResult)} aria-label={`Remove ${line.name}`}><Trash2 /></button>
               </div>
             </article>)}
-          </> : quoteResult ? <div className="quote-confirmation-empty"><ClipboardCheck size={22} /><strong>Thank you for your request</strong><p>Green Leaf sales will review your products, quantities and delivery requirements.</p></div> : <div className="quote-empty"><strong>No products selected</strong><p>Add products from the catalog, then send your basket to Green Leaf for a quote.</p><a className="secondary-button" href="/catalog" onClick={onClose}>Browse catalog</a></div>}
+          </> : quoteResult ? <div className="quote-confirmation-empty"><ClipboardCheck size={22} /><strong>Thank you for your request</strong><p>A sales manager will call you about your quotation and delivery or collection in Fiji.</p></div> : <div className="quote-empty"><strong>No products selected</strong><p>Add products from the catalog, then send your basket to Green Leaf for a quote.</p><a className="secondary-button" href="/catalog" onClick={onClose}>Browse catalog</a></div>}
         </div>
         <div className="quote-form">
           {quoteResult ? <div className="quote-result" role="status">
             <div className="quote-result__header"><CheckCircle2 size={20} /><div><span>{quoteResult.dryRun ? "Request not submitted" : quoteResult.reused ? "Your existing quote request" : "Quote request received"}</span><strong>{quoteResult.name}</strong></div></div>
             <div className="quote-result__meta">{quoteResult.customerEmail ? <span>{quoteResult.customerEmail}</span> : null}</div>
-            <ol className="quote-result__steps"><li>Your request is awaiting sales review.</li><li>Green Leaf will confirm pricing, availability and delivery.</li><li>Follow the quotation and any confirmed orders in your account.</li></ol>
+            <ol className="quote-result__steps"><li>You can accept the quotation by phone.</li><li>We will confirm your order. Your assigned sales manager will confirm the delivery date.</li><li>Follow the quotation and any confirmed orders in your account.</li></ol>
             <div className="quote-result__actions"><a className="secondary-button" href="/account#quotes" onClick={onClose}>View quote history</a><button type="button" className="secondary-button" onClick={onNewQuote}><RotateCcw size={16} /> New request</button></div>
           </div> : !isAuthenticated ? <div className="quote-signin-notice">
             <UserRound size={24} /><strong>{isAccountLoading ? "Checking your account..." : "Sign in to request a quote"}</strong>
-            <p>Create an account or sign in to send this basket and track your request. Your selected products will stay in the basket.</p>
+            <p>Delivery and collection are available in Fiji only. Create an account or sign in to send this basket and track your request. Your selected products will stay in the basket.</p>
             {!isAccountLoading ? <a className="quote-button" href="/account?basket=1" onClick={onClose}>Sign in or create account <ArrowRight size={17} /></a> : null}
           </div> : <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
             <div className="quote-drawer__section-title"><span>Your details</span></div>
@@ -108,9 +110,14 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
             <label className="field"><Mail size={18} /><input aria-label="Verified account email" type="email" value={quoteEmail} readOnly /></label>
             <label className="field"><UserRound size={18} /><input placeholder="Contact person" aria-label="Contact person" autoComplete="name" required maxLength={140} value={buyerContact} onChange={(event) => onContactChange(event.target.value)} /></label>
             <label className="field"><Phone size={18} /><input placeholder="Phone" aria-label="Phone" type="tel" autoComplete="tel" required maxLength={40} value={buyerPhone} onChange={(event) => onPhoneChange(event.target.value)} /></label>
-            <label className="field"><MapPin size={18} /><input placeholder="Delivery location" aria-label="Delivery location" autoComplete="street-address" required maxLength={200} value={deliveryLocation} onChange={(event) => onDeliveryLocationChange(event.target.value)} /></label>
+            <label className="field"><MapPin size={18} /><input placeholder="Fiji delivery location or collection" aria-label="Delivery location" aria-describedby="delivery-scope" autoComplete="street-address" required maxLength={200} value={deliveryLocation} onChange={(event) => onDeliveryLocationChange(event.target.value)} /></label>
+            <span id="delivery-scope" className="delivery-scope">Enter a delivery location in Fiji, including the outer islands, or type “collection” to arrange pickup in Fiji. <a href="/shipping" target="_blank" rel="noopener">Delivery terms</a></span>
+            <label className="delivery-confirmation">
+              <input type="checkbox" required checked={fijiConfirmed} onChange={event => onFijiChange(event.target.checked)} />
+              <span>I confirm delivery or collection will be in Fiji.</span>
+            </label>
             <label className="field field--textarea"><StickyNote size={18} /><textarea placeholder="Notes, timing or alternatives" aria-label="Quote notes" maxLength={2000} value={quoteNotes} onChange={(event) => onNotesChange(event.target.value)} /></label>
-            <div className="order-flow-note is-confirmation"><strong>Sales will confirm your quote</strong><span>Sales will check availability and quote the total in Fiji dollars (FJD), including applicable VAT and delivery. Sending a request does not place an order or reserve stock. No online payment is taken. Keep card details out of your notes.</span><span><a href="/terms" target="_blank" rel="noopener">How we calculate your total</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></span></div>
+            <div className="order-flow-note is-confirmation"><strong>What happens next</strong><span>Sales will call to confirm availability and the total in Fiji dollars (FJD), including applicable VAT and delivery. You can accept by phone.</span><span>Sending a request does not place an order or reserve stock. Cash customers pay immediately. We hold available stock after payment, or on order confirmation for approved trade accounts.</span><span>No online payment is taken. Keep card details out of your notes.</span><span><a href="/terms" target="_blank" rel="noopener">Order and payment terms</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></span></div>
             <button type="submit" className="quote-button" disabled={!canSubmit || quoteLines.some((line) => !line.unitConfirmed || Boolean(line.packingUnit && line.qty % line.packingUnit !== 0))}>{isSubmitting ? "Sending request..." : "Request a quote"} <Send size={17} /></button>
           </form>}
           {quoteStatus ? <p className="quote-panel__status" role="status">{quoteStatus}</p> : null}

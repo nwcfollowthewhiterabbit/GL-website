@@ -19,11 +19,12 @@ POLICIES = {
     "/terms": {
         "currency": ("fiji dollars", "fjd"),
         "total_calculation": ("price per selling unit", "discounts", "delivery", "vat"),
+        "order_confirmation": ("accept the quotation by phone", "assigned sales manager confirms the delivery date", "authorises dispatch"),
     },
     "/shipping": {
         "charges_and_timing": ("delivery charge", "lead time"),
         "unavailable_goods": ("within two days", "refund"),
-        "exports": ("export and import restrictions",),
+        "destination": ("within fiji only", "do not accept requests for delivery outside fiji", "collect in fiji"),
     },
     "/returns": {
         "cancellation": ("cancellation is possible", "confirmation"),
@@ -37,7 +38,7 @@ POLICIES = {
         "storage_and_retention": ("store account", "session cookie", "records are kept"),
     },
     "/payment-security": {
-        "payment_terms": ("confirmed quotation or invoice", "applicable vat", "any deposit", "due dates", "by phone, email, chat"),
+        "payment_terms": ("confirmed quotation or invoice", "applicable vat", "cash customers pay immediately", "approved trade account terms", "by phone, email, chat"),
         "planned_redirect": ("separate windcave page", "https", "3-d secure"),
         "card_handling": ("windcave will handle the card details", "payment reference"),
     },

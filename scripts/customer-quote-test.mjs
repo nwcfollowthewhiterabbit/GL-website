@@ -2,6 +2,23 @@ import assert from "node:assert/strict";
 import { bindQuoteToAccount, validQuoteLines, createQuoteRequest, quoteRequestFingerprint, publicQuoteReceipt, resolveSellingLines } from "../api/quote-service.mjs";
 import { accountHistoryPage, accountHistoryResult } from "../api/account-history.mjs";
 
+import { deliveryError } from "../api/fiji-delivery.mjs";
+
+const destination = location => ({ deliveryCountry: "FJ", customer: { location, country: "AU", phone: "+64 1234567" } });
+for (const place of ["Nadi", "Taveuni", "Collection", "India Road, Suva", "Georgia", "Georgia, Fiji", "Island, Australia, Fiji", "Savusavu, Country: Fiji"]) {
+  assert.equal(deliveryError(destination(place)), null, place);
+}
+for (const place of ["Sydney, Australia", "Auckland, New Zealand.", "London, United Kingdom", "Apia, Samoa", "New York, USA", "Country: Japan", "Suva, Country: AU"]) {
+  assert.equal(deliveryError(destination(place)), "fiji_delivery_required", place);
+}
+assert.equal(deliveryError({ customer: { location: "Nadi" } }), "confirm_fiji_delivery");
+for (const country of ["AU", "NZ", null, false, ["FJ"], ""]) {
+  assert.equal(deliveryError({ ...destination("Nadi"), deliveryCountry: country }), "fiji_delivery_required");
+}
+assert.equal(deliveryError({ ...destination("Nadi"), shippingAddress: { country: "Canada" } }), "fiji_delivery_required");
+assert.equal(deliveryError({ ...destination("Nadi"), deliveryCountry: " Fiji " }), null);
+assert.equal(deliveryError({ ...destination("Nadi"), customer: { location: {}, shippingCountry: "FJ" } }), "fiji_delivery_required");
+
 const account = { email: "buyer@example.com", customer: "Customer-verified" };
 const payload = { customer: { company: "Buyer company", email: "BUYER@example.com", customer: "Customer-other" }, lines: [{ sku: "SKU-1", qty: 2 }] };
 assert.equal(bindQuoteToAccount(payload, null).error, "not_authenticated");

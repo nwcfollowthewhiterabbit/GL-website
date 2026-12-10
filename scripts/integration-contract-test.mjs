@@ -60,6 +60,7 @@ const quoteRequest = {
 const matches = (row, payload) => quoteReplayMatches(row, payload, "ACME");
 const existingQuote = { quotation_to: "Customer", party_name: "ACME", website_customer_email: "buyer@example.com", website_payload: JSON.stringify(quoteRequest) };
 assert.equal(matches(existingQuote, quoteRequest), true);
+assert.equal(matches(existingQuote, { ...quoteRequest, deliveryCountry: "FJ" }), true, "Upgrade preserves the receipt for the same address");
 assert.equal(quoteReplayMatches(existingQuote, quoteRequest, "OTHER"), false);
 assert.equal(matches({ ...existingQuote, quotation_to: "Lead" }, quoteRequest), false);
 assert.equal(matches({ ...existingQuote, website_customer_email: null }, quoteRequest), false);
@@ -82,6 +83,8 @@ let operations = 0;
 const quoteOperation = () => { operations += 1; return new Promise((resolve) => { releaseQuote = resolve; }); };
 const firstQuote = coalesceQuoteRequest(quoteRequest, quoteOperation, "ACME");
 const sameQuote = coalesceQuoteRequest(quoteRequest, quoteOperation, "ACME");
+assert.equal((await coalesceQuoteRequest({ ...quoteRequest, deliveryCountry: "FJ" }, quoteOperation, "ACME")).error, "request_id_conflict");
+assert.equal((await coalesceQuoteRequest({ ...quoteRequest, deliveryCountry: "NZ" }, quoteOperation, "ACME")).error, "request_id_conflict");
 assert.equal((await coalesceQuoteRequest(quoteRequest, quoteOperation, "OTHER")).error, "request_id_conflict");
 const conflictingQuote = await coalesceQuoteRequest({ ...quoteRequest, customer: { ...quoteRequest.customer, email: "other@example.com" } }, quoteOperation, "ACME");
 assert.equal(conflictingQuote.error, "request_id_conflict");
