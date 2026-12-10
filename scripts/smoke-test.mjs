@@ -170,8 +170,8 @@ async function main() {
     "/privacy": ["session cookie", "store account", "hashes"],
     "/terms": [merchant.registeredName, merchant.companyNumber, merchant.tin, merchant.address, merchant.phone, merchant.email, "Fiji dollars (FJD)", "selling unit", "VAT", "handling"],
     "/shipping": ["within two days", "outside Fiji"],
-    "/returns": ["cancelling an order", "refund arrangements"],
-    "/payment-security": ["No online payment is taken", "Windcave", "3-D Secure", "HTTPS", "Fiji dollars (FJD)"]
+    "/returns": ["cancelling an order", "refund arrangements", "only to a voluntary return", "sale and clearance items", "original payment method"],
+    "/payment-security": ["No online payment is taken", "confirmed quotation or invoice", "due dates", "Windcave", "3-D Secure", "HTTPS", "Fiji dollars (FJD)"]
   };
   for (const [policyPath, terms] of Object.entries(disclosures)) {
     const policyPage = await readText(policyPath);

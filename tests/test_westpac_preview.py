@@ -12,10 +12,14 @@ POLICIES = {
     "/terms": ("Fiji dollars (FJD). Price per selling unit, discounts, delivery, VAT. "
                "Sending a quotation does not reserve stock or place an order. Example Ltd, ABC123, TIN"),
     "/shipping": "Delivery charge, lead time, within two days, refund, export and import restrictions.",
-    "/returns": "Cancellation is possible. Confirmation, restocking fee, faulty goods, refund method, partial refunds.",
+    "/returns": ("Cancellation is possible. Confirmation, restocking fee, faulty goods, refund method, partial refunds. "
+                 "Original payment method, seven calendar days. 14 calendar days of delivery or collection. "
+                 "Only to a voluntary return, before you ordered. Sale and clearance items. "
+                 "Do not limit those rights. Necessary return costs."),
     "/privacy": "Information we collect. How information is used. Store account, session cookie. Records are kept.",
     "/payment-security": ("Request a <b>quote</b> online. No online payment is taken. Separate Windcave page, "
-                          "HTTPS and 3-D Secure. Windcave will handle the card details. Payment reference."),
+                          "HTTPS and 3-D Secure. Windcave will handle the card details. Payment reference. "
+                          "Confirmed quotation or invoice. Applicable VAT, any deposit, due dates. By phone, email, chat."),
 }
 CONFIG_BODY = {
     "enabled": False, "status": "awaiting_uat_credentials", "erp": {"writeEnabled": False},
@@ -140,6 +144,20 @@ class PreviewTests(unittest.TestCase):
                 self.assertFalse(report["automated_checks_passed"])
                 self.assertFalse(report["availability"]["/terms"][key])
                 self.assertTrue(report["policy_wording"]["/terms"]["currency"])
+
+    def test_customer_protections_and_payment_terms_must_be_visible(self):
+        for path, phrase, key in [
+            ("/returns", "Only to a voluntary return", "voluntary_only"),
+            ("/returns", "Sale and clearance items", "legal_rights"),
+            ("/returns", "Original payment method", "refunds"),
+            ("/payment-security", "due dates", "payment_terms"),
+        ]:
+            with self.subTest(phrase=phrase):
+                body = POLICIES[path].replace(phrase, "")
+                self.assertNotEqual(body, POLICIES[path])
+                report = self.run_check({path: Response(policy(path, body))})
+                self.assertFalse(report["automated_checks_passed"])
+                self.assertFalse(report["policy_wording"][path][key])
 
     def test_payment_notice_required_even_if_api_disabled(self):
         path = "/payment-security"

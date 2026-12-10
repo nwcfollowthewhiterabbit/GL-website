@@ -28,13 +28,16 @@ POLICIES = {
     "/returns": {
         "cancellation": ("cancellation is possible", "confirmation"),
         "returns": ("restocking fee", "faulty goods"),
-        "refunds": ("refund method", "partial refunds"),
+        "refunds": ("refund method", "partial refunds", "original payment method", "seven calendar days"),
+        "voluntary_only": ("14 calendar days of delivery or collection", "only to a voluntary return", "before you ordered"),
+        "legal_rights": ("sale and clearance items", "do not limit those rights", "necessary return costs"),
     },
     "/privacy": {
         "collection_and_use": ("information we collect", "how information is used"),
         "storage_and_retention": ("store account", "session cookie", "records are kept"),
     },
     "/payment-security": {
+        "payment_terms": ("confirmed quotation or invoice", "applicable vat", "any deposit", "due dates", "by phone, email, chat"),
         "planned_redirect": ("separate windcave page", "https", "3-d secure"),
         "card_handling": ("windcave will handle the card details", "payment reference"),
     },

@@ -82,7 +82,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "Orders and fulfilment",
         paragraphs: [
-          "Sending a quotation request does not reserve stock or place an order. Green Leaf sales agrees the order, payment and delivery arrangements with you directly. If Green Leaf cannot fulfil an accepted paid order, the customer will be offered an appropriate alternative or refund."
+          "Sending a quotation request does not reserve stock or place an order. Before you commit, sales confirms the total in FJD, delivery arrangements, how to pay, any deposit and when each amount is due. Follow the confirmed quotation or invoice. If we cannot supply an item you have paid for, we will refund the amount due unless you choose an alternative."
         ]
       },
       {
@@ -140,41 +140,39 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
   returns: {
     eyebrow: "After-sales support",
     title: "Returns, refunds and cancellations",
-    intro: "These terms cover goods ordered from Green Leaf. Return requests must be made within 14 days and are subject to product condition, exclusions and approval. For changes to a quotation request, contact sales with its reference.",
+    intro: "To change a request or report a problem, email buy@greenleafpacific.com or call +679 670 2222. Tell us your reference if you have it, which items and quantities are affected, and how to reach you.",
     icon: RotateCcw,
     sections: [
       {
-        title: "Changing a request or cancelling an order",
-        paragraphs: [
-          "You can withdraw or change a quotation request by contacting sales with its reference. Sending a request does not commit you to buy.",
-          "For an order you have already accepted, email buy@greenleafpacific.com or call +679 670 2222 as soon as possible. Give your order number, the items and quantities affected and a way to reach you. Do not send card details.",
-          "Sales will check the order and dispatch status and confirm whether cancellation is possible, any applicable charges and the refund arrangements. Wait for confirmation before treating the order as cancelled. If goods have already shipped, follow the returns process below."
-        ]
-      },
-      {
-        title: "Eligible returns",
-        items: [
-          "Change-of-mind returns may be accepted within 14 days with a 20% restocking fee.",
-          "Dispatched goods may be returned when approved, subject to the 20% restocking fee.",
-          "Installed equipment may be returned when approved, subject to the 20% restocking fee and an equipment removal charge."
-        ]
-      },
-      {
         title: "Incorrect, damaged or faulty goods",
         paragraphs: [
-          "Inspect goods on delivery and contact Green Leaf promptly with the order reference, affected item and quantity, a clear description of the issue, photographs or video where relevant, and the preferred contact details. Keep the goods and packaging available for inspection and do not return them without instructions."
+          "If an item is faulty, damaged, different from its description or the wrong item, contact us as soon as you can. Tell us what happened and what outcome you would prefer. Send photos if you have them. You can seek a remedy without photos or the original packaging.",
+          "We will arrange any inspection or return with you. For a confirmed problem with the goods we supplied, we cover reasonable, necessary return costs. Remedies may include repair, replacement or a refund, depending on the circumstances and your rights under Fiji law.",
+          "Your rights cover sale and clearance items. Our terms do not limit those rights. The voluntary return deadline, exclusions, approval process and fees below do not apply when something is wrong with your goods."
         ]
       },
       {
-        title: "Approved returns and refunds",
-        paragraphs: [
-          "Approved refunds are normally processed within seven days after the goods, fees and transaction are verified. Partial refunds are used where an approved restocking or equipment removal fee is deducted. Green Leaf will confirm the approved refund method with the customer."
+        title: "If you change your mind",
+        items: [
+          "For ordinary stock, contact us within 14 calendar days of delivery or collection to request a return. Goods should be unused, complete and in a condition suitable for resale.",
+          "We exclude opened consumables, furniture, custom or made-to-order goods and special orders from voluntary returns. If you have already arranged different terms with us, those terms still apply.",
+          "Please wait for the General Manager or Director of Sales to approve a voluntary return and confirm where to send the goods. You pay return freight unless we agree otherwise.",
+          "A 20% restocking fee applies only to a voluntary return where we disclosed that fee before you ordered. We calculate it on the price you paid for the items you return. For installed equipment, ask us before arranging removal. If we accept the return, we will agree any removal cost with you first.",
+          "Before you proceed, we will confirm any deductions and how much you will get back."
         ]
       },
       {
-        title: "Exclusions",
+        title: "Changing a request or cancelling an order",
         paragraphs: [
-          "Opened consumables, custom or made-to-order goods, special-order products and furniture cannot be returned unless faulty or otherwise required by applicable law. The customer pays return transport unless Green Leaf agrees to collect the goods. Returns and refunds require approval by the General Manager or Director of Sales."
+          "You can change or withdraw a quotation request by contacting sales. Sending a request does not commit you to buy.",
+          "For an accepted order, contact us promptly. Sales will check whether cancellation is possible, explain any applicable charges and confirm the refund arrangements. Wait for confirmation. If goods have shipped, tell us whether you changed your mind or there is a problem with the goods."
+        ]
+      },
+      {
+        title: "How refunds work",
+        paragraphs: [
+          "We confirm the amount and refund method with you. For partial refunds, we explain which items are covered and any agreed deductions. We return funds to the original payment method where possible. Otherwise we agree a secure alternative with you. You do not have to accept store credit instead of a refund you are entitled to.",
+          "We normally initiate a refund within seven calendar days after checking the transaction, the goods where relevant and any agreed deductions. We act sooner if the law requires it. Your bank or payment provider may take additional time to credit the funds."
         ]
       }
     ]
@@ -182,13 +180,15 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
   "payment-security": {
     eyebrow: "Quotations and payments",
     title: "Payment and security information",
-    intro: "Green Leaf sales confirms prices, quantities and delivery for each quotation request.",
+    intro: "No online payment is taken. Sending a quotation request is free. Pay in Fiji dollars (FJD) using the arrangements on your confirmed quotation or invoice.",
     icon: LockKeyhole,
     sections: [
       {
-        title: "After you send a request",
-        paragraphs: [
-          "Your account shows the quotation reference and status. Sales confirms the total in Fiji dollars (FJD), including applicable taxes and charges. Contact sales with the reference to agree on the order and payment arrangements."
+        title: "Before you pay",
+        items: [
+          "Check the quotation reference in your account. Before you agree to buy, sales confirms the items, quantities and total, including applicable VAT, delivery and any other charges.",
+          "We agree the payment method, any deposit, the balance and due dates with you before you order. If you already have agreed account terms, those continue to apply.",
+          "Check the amount due and quote your reference when paying. If anything differs from what you agreed, call us first. Keep your payment confirmation."
         ]
       },
       {
@@ -202,7 +202,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "Protect your payment details",
         paragraphs: [
-          "Keep card numbers, verification codes and banking passwords out of quotation notes and email. If you receive unexpected payment instructions, call the showroom on +679 670 2222 to check them before paying."
+          "Never give us card details, verification codes or banking passwords by phone, email, chat or quotation notes. If payment instructions change or look unfamiliar, call the showroom on +679 670 2222 before paying."
         ]
       }
     ]
@@ -243,7 +243,10 @@ export function PolicyPage({ policy }: { policy: PolicySlug }) {
               </section>
             ))}
             {policy === "payment-security" && (
-              <p><a href="https://sec.windcave.com/pxmi3/privacy-policy">Read the Windcave privacy policy</a></p>
+              <>
+                <p>Need a refund? Contact sales with your reference and <a href="/returns">check return costs and refund times</a>.</p>
+                <p><a href="https://sec.windcave.com/pxmi3/privacy-policy">Read the Windcave privacy policy</a></p>
+              </>
             )}
           </div>
         </div>
