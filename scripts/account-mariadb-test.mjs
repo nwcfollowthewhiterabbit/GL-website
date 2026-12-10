@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import mysql from "mysql2/promise";
 import { exercisePayments } from "./payment-integrity-test.mjs";
 import { migration as paymentTable } from "../api/migrations/002-website-payment-event.mjs";
+import { checkStockJoin } from "./sellable-stock-test.mjs";
 import { seedOwnership, checkOwnership } from "./account-ownership-test.mjs";
 
 const image = "mariadb@sha256:6422478cb8e159f080fb1d8ccf65101e26fe51385787fde7d16c3b165a331f15";
@@ -39,6 +40,8 @@ try {
   assert.equal(server.host, id.slice(0, 12));
   assert.equal(server.db, "ownership_test");
   const execute = db.execute.bind(db);
+  await checkStockJoin(async (sql, params) => (await execute(sql, params))[0]);
+  console.log("Sellable stock queries passed on", server.version);
   await seedOwnership(execute);
   for (const sql of paymentTable.statements) await execute(sql);
   const locks = mysql.createPool({ ...config, connectionLimit: 3 });

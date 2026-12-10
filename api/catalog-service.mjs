@@ -1,3 +1,4 @@
+import { excludedWarehouses, sellableQuantity, stockJoin, stockParams } from "./sellable-stock.mjs";
 import { readCatalog } from "./catalog-reads.mjs";
 import { catalogProductImage } from "./catalog-product-media.mjs";
 import { reviewedEnquiryDescription, reviewedProductDescription, reviewedProductImage } from "./reviewed-product-specs.mjs";
@@ -12,7 +13,6 @@ import { EXCLUDED_STOREFRONT_GROUPS, getCatalogPublicationSql } from "./catalog-
 const enquiryUnits = new Map(JSON.parse(readFileSync(new URL("./enquiry-price-units.json", import.meta.url), "utf8"))
   .map(([sku, name, uom, stockUom]) => [sku, { name, uom, stockUom }]));
 
-const EXCLUDED_WAREHOUSES = ["Showroom - GL", "Furniture Showroom (Upstairs) - GL"];
 export { EXCLUDED_STOREFRONT_GROUPS } from "./catalog-publication-rules.mjs";
 
 function normalizePage(value, fallback, max) {
@@ -137,20 +137,10 @@ async function getItemGroupBranchNames(category) {
 }
 
 async function itemBaseSql({ exactSku = false, search = false, featured = false, stock = true } = {}) {
-  const excluded = EXCLUDED_WAREHOUSES.map((_, index) => `:excludedWarehouse${index}`).join(", ");
   return `
     FROM \`tabItem\` i
     JOIN (${await publicSellingUnitsSql({ exactSku, search, featured, requireImage: true })}) price ON price.item_code = i.name
-    ${stock ? `LEFT JOIN (
-      SELECT b.item_code, SUM(b.actual_qty) AS actual_qty
-      FROM \`tabBin\` b
-      JOIN \`tabWarehouse\` w ON w.name = b.warehouse
-      WHERE IFNULL(w.disabled, 0) = 0
-        ${exactSku ? "AND b.item_code = :exactSku" : ""}
-        AND w.name NOT IN (${excluded})
-        AND LOWER(w.name) NOT LIKE '%showroom%'
-      GROUP BY b.item_code
-    ) stock ON stock.item_code = i.name` : ""}
+    ${stock ? stockJoin({ exactSku }) : ""}
     LEFT JOIN \`tabItem Group\` ig ON ig.name = i.item_group
   `;
 }
@@ -161,11 +151,7 @@ async function catalogQualityBaseSql() {
 }
 
 function baseParams() {
-  return {
-    ...storePriceParams(),
-    excludedWarehouse0: EXCLUDED_WAREHOUSES[0],
-    excludedWarehouse1: EXCLUDED_WAREHOUSES[1]
-  };
+  return { ...storePriceParams(), ...stockParams() };
 }
 
 const firstCatalogPage = cachePublicRead(() => loadCatalogProducts({ pageSize: 24 }), 15_000);
@@ -288,12 +274,12 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
         ${publication.imageValue} AS image,
         ${publication.descriptionValue} AS description, ${publication.specMatch} AS reviewed_asset,
         (${publication.primaryReady}) AS primary_description_ready,
-        GREATEST(FLOOR(IFNULL(stock.actual_qty, 0) / price.conversion_factor), 0) AS quantity,
+        IFNULL(stock.free_qty, 0) AS available_quantity, price.conversion_factor,
         ${hasItemFields.website_stock_display_override ? "i.website_stock_display_override" : "NULL"} AS stock_display_override,
         ${hasItemFields.website_sort_order ? "IFNULL(i.website_sort_order, 0)" : "0"} AS website_sort_order,
         CASE
           WHEN IFNULL(price.price_list_rate, 0) <= 0 THEN 'hidden_no_price'
-          WHEN IFNULL(stock.actual_qty, 0) < price.conversion_factor * GREATEST(1, price.packing_unit) THEN 'special_order'
+          WHEN IFNULL(stock.free_qty, 0) < price.conversion_factor * GREATEST(1, price.packing_unit) THEN 'special_order'
           ELSE 'available'
         END AS availability
       ${base}
@@ -333,7 +319,7 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
         packingUnit: Number(row.packing_unit || 0),
         image: row.reviewed_asset ? reviewedProductImage(row.sku) : catalogProductImage(row.sku, row.name, row.image),
         description: withoutEmbeddedPrices(row.reviewed_asset && !row.primary_description_ready ? reviewedProductDescription(row.sku) : (row.description || ""), row.sku),
-        quantity: Number(row.quantity || 0),
+        quantity: sellableQuantity(row),
         availability: row.availability
       };
     })
@@ -347,7 +333,7 @@ function catalogOrderBy(sort) {
     case "name_desc":
       return "i.item_name DESC, i.name DESC";
     default:
-      return "website_sort_order, CASE WHEN IFNULL(stock.actual_qty, 0) > 0 THEN 0 ELSE 1 END, i.modified DESC";
+      return "website_sort_order, CASE WHEN IFNULL(stock.free_qty, 0) > 0 THEN 0 ELSE 1 END, i.modified DESC";
   }
 }
 
@@ -592,7 +578,7 @@ export const getCatalogFacetInfo = cachePublicRead(async () => {
   return {
     storefrontRules: {
       excludedGroups: EXCLUDED_STOREFRONT_GROUPS,
-      excludedWarehouses: EXCLUDED_WAREHOUSES,
+      excludedWarehouses,
       source: "ERPNext Item Group website fields when present"
     },
     topGroups: groups

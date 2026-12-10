@@ -1,5 +1,7 @@
 # Golden paths
 
+For the next release, test a stocked SKU in the isolated ERP. Reserve part of its stock on another order, refresh after the catalogue cache expires and request more than remains. The quote must flag limited availability without promising a hold. Release the test hold and verify that the quantity recovers. Keep special orders available for enquiry.
+
 ## Catalog to quotation
 
 ```text

@@ -15,7 +15,7 @@ export const legacySyncRules = {
     },
     behavior: [
       "disable products without a positive selling price",
-      "floor sellable quantity to an integer",
+      "show complete selling packs using the largest free stock at one eligible company warehouse",
       "exclude showroom warehouses from stock availability",
       "preserve SKU as the stable item identity",
       "treat new item insertion as an explicit migration action"

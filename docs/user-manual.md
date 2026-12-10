@@ -83,6 +83,8 @@ submission. Retrying the same request opens its existing quotation.
 
 You can accept the quotation by phone. Sales notes your decision against the quotation. Green Leaf confirms the order with you. Your assigned sales manager confirms the delivery date, and the order team authorises dispatch separately.
 
+Stock shown while browsing can change. If you need a specific quantity from one location, ask sales to confirm it before paying.
+
 Cash customers pay immediately. Green Leaf holds available stock after receiving payment. If you have approved trade account terms, Green Leaf holds available stock when it confirms your order. Signing in alone does not give you those terms.
 
 See [Terms](https://testing.greenleafpacific.com/terms) for the calculation in Fiji dollars, [Shipping](https://testing.greenleafpacific.com/shipping)

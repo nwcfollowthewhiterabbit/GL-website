@@ -10,6 +10,7 @@ import { createDoc, hasErpnextRestCredentials } from "./erpnext-rest.mjs";
 import { EXCLUDED_STOREFRONT_GROUPS } from "./catalog-service.mjs";
 import { getCatalogPublicationSql } from "./catalog-publication-rules.mjs";
 import { erpLocalDate as quoteTransactionDate, publicSellingUnitsSql, sellingName, skuPlaceholders, storePriceParams } from "./selling-units.mjs";
+import { exceedsAvailable, sellableQuantity, stockDemand, stockJoin, stockParams } from "./sellable-stock.mjs";
 import { deliveryError } from "./fiji-delivery.mjs";
 import { legacySyncRules } from "./legacy-sync-rules.mjs";
 import { availableCustomFields } from "./storefront-rules.mjs";
@@ -17,7 +18,6 @@ import { availableCustomFields } from "./storefront-rules.mjs";
 const DEFAULTS = legacySyncRules.quote.defaults;
 const customFieldCache = new Map();
 const inFlightQuoteRequests = new Map();
-const EXCLUDED_STOCK_WAREHOUSES = ["Showroom - GL", "Furniture Showroom (Upstairs) - GL"];
 const MAX_QUOTE_LINES = 50;
 const MAX_QUOTE_QUANTITY = 1000;
 const MAX_CUSTOMER_FIELD_LENGTH = 200;
@@ -107,7 +107,7 @@ export function trustedQuoteRate(item) {
   return Number.isFinite(rate) && rate > 0 ? rate : 0;
 }
 
-async function getErpItemsBySku(skus) {
+export async function getErpItemsBySku(skus) {
   if (!skus.length) return new Map();
 
   const placeholders = skuPlaceholders(skus.length);
@@ -116,9 +116,7 @@ async function getErpItemsBySku(skus) {
   EXCLUDED_STOREFRONT_GROUPS.forEach((group, index) => {
     params[`excludedGroup${index}`] = group;
   });
-  Object.assign(params, storePriceParams());
-  params.excludedWarehouse0 = EXCLUDED_STOCK_WAREHOUSES[0];
-  params.excludedWarehouse1 = EXCLUDED_STOCK_WAREHOUSES[1];
+  Object.assign(params, storePriceParams(), stockParams());
   const [itemFields, groupFields, publication] = await Promise.all([
     availableCustomFields("Item", ["website_show_on_storefront"]),
     availableCustomFields("Item Group", ["website_show_on_storefront"]),
@@ -146,19 +144,10 @@ async function getErpItemsBySku(skus) {
         i.stock_uom, i.sales_uom, price.uom, price.conversion_factor, price.packing_unit,
         IFNULL(price.price_list_rate, 0) AS price,
         IFNULL(price.currency, :currency) AS currency,
-        GREATEST(IFNULL(stock.actual_qty, 0), 0) AS available_quantity
+        IFNULL(stock.free_qty, 0) AS available_quantity
       FROM \`tabItem\` i
       JOIN (${await publicSellingUnitsSql({ skuCount: skus.length })}) price ON price.item_code = i.name
-      LEFT JOIN (
-        SELECT b.item_code, SUM(b.actual_qty) AS actual_qty
-        FROM \`tabBin\` b
-        JOIN \`tabWarehouse\` w ON w.name = b.warehouse
-        WHERE IFNULL(w.disabled, 0) = 0
-          AND b.item_code IN (${placeholders})
-          AND w.name NOT IN (:excludedWarehouse0, :excludedWarehouse1)
-          AND LOWER(w.name) NOT LIKE '%showroom%'
-        GROUP BY b.item_code
-      ) stock ON stock.item_code = i.name
+      ${stockJoin({ skuCount: skus.length })}
       LEFT JOIN \`tabItem Group\` ig ON ig.name = i.item_group
       WHERE i.name IN (${placeholders})
         AND ${publicationClauses.join("\n        AND ")}
@@ -269,7 +258,7 @@ export function resolveSellingLines(lines, erpItems) {
   const missing = [];
   const validLines = [];
   const selected = new Set();
-  const stockDemand = new Map();
+  const demandBySku = new Map();
   for (const line of lines) {
     const offers = erpItems.get(line.sku) || [];
     // Older requests omitted the unit. Recover only an unambiguous offer.
@@ -291,20 +280,20 @@ export function resolveSellingLines(lines, erpItems) {
     }
     selected.add(key);
     const factor = Number(item.conversion_factor);
-    stockDemand.set(line.sku, (stockDemand.get(line.sku) || 0) + line.qty * factor);
+    demandBySku.set(line.sku, (demandBySku.get(line.sku) || 0n) + stockDemand(line.qty, item.conversion_factor));
     validLines.push({
       item_code: line.sku,
       item_name: sellingName(item.item_name || line.sku, item.sales_uom, item.uom),
       qty: line.qty, rate: trustedQuoteRate(item), uom: item.uom, conversion_factor: factor,
       stock_uom: item.stock_uom,
-      availableQuantity: Math.max(0, Math.floor(Number(item.available_quantity) / factor))
+      availableQuantity: sellableQuantity(item)
     });
   }
   for (const line of validLines) {
     const offers = erpItems.get(line.item_code);
-    const stock = Number(offers[0].available_quantity);
+    const stock = offers[0].available_quantity;
     line.fulfillmentStatus = line.availableQuantity <= 0 ? "special_order"
-      : stockDemand.get(line.item_code) > stock ? "low_stock" : "in_stock";
+      : exceedsAvailable(demandBySku.get(line.item_code), stock) ? "low_stock" : "in_stock";
   }
   return { missing, validLines };
 }

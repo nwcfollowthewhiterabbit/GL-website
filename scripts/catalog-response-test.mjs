@@ -29,7 +29,7 @@ const pool = getErpPool();
 const row = {
   sku: "SAMPLE", name: "Sample cups - $137.25", offer_count: 1, category: "Cups", uom: "50/Case",
   price: 137.25, currency: "FJD", price_mode_override: "Price List", packing_unit: 2,
-  quantity: 12, availability: "available",
+  available_quantity: "27.000000000", conversion_factor: "2.000000000", availability: "available",
   description: "<p>Foam - $450</p><p>10cm US$1,200.20 cushion, 180*94*83-$5000</p><p>5mm glass -FJD&nbsp;20.50</p><p>Metal 29.99 FJD, 20 USD frame</p>"
 };
 const lookups = [];
@@ -83,6 +83,8 @@ try {
   assert.deepEqual(lookups[0], lookups[1]);
   assert.deepEqual(standard, obsolete);
   assert.equal(standard.total, 1);
+  assert.match(lookups[0].sql, /b\.reserved_stock/);
+  assert.ok(lookups[0].params.stockCompany);
   const results = await Promise.all(Array.from({ length: 7 }, () => getCatalogProducts({ q: "parallel" })));
   assert.equal(lookups.length, 3);
   for (const result of results) assert.deepEqual(result, standard);
