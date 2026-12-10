@@ -1,0 +1,161 @@
+{
+  "checked_utc": "2026-12-10T11:25:05+00:00",
+  "host": "testing.greenleafpacific.com",
+  "passed": true,
+  "resources": {
+    "/": {
+      "checks": {
+        "expected_scripts": true,
+        "hsts": true,
+        "html": true,
+        "no_framing": true,
+        "nosniff": true,
+        "same_bytes": true,
+        "same_origin_scripts": true
+      },
+      "csp_sha256": "3bc7072c3f59988313baed618e4e33521a8a1ec2d314ee37b47e49084e61bc63",
+      "expected": "27ebc481a0602aa7de56dd7b362f85710c5891f38a207a97f918c53d68edc1fe",
+      "observed": "27ebc481a0602aa7de56dd7b362f85710c5891f38a207a97f918c53d68edc1fe",
+      "passed": true,
+      "scripts": [
+        "/assets/index-CHf_6cCS.js",
+        "/theme-init.js"
+      ],
+      "structured_data_blocks": 0
+    },
+    "/account": {
+      "checks": {
+        "expected_scripts": true,
+        "hsts": true,
+        "html": true,
+        "no_framing": true,
+        "nosniff": true,
+        "same_bytes": true,
+        "same_origin_scripts": true
+      },
+      "csp_sha256": "3bc7072c3f59988313baed618e4e33521a8a1ec2d314ee37b47e49084e61bc63",
+      "expected": "27ebc481a0602aa7de56dd7b362f85710c5891f38a207a97f918c53d68edc1fe",
+      "observed": "27ebc481a0602aa7de56dd7b362f85710c5891f38a207a97f918c53d68edc1fe",
+      "passed": true,
+      "scripts": [
+        "/assets/index-CHf_6cCS.js",
+        "/theme-init.js"
+      ],
+      "structured_data_blocks": 0
+    },
+    "/assets/index-CHf_6cCS.js": {
+      "expected": "0919bcf5f930df4712921519d9d45f55fa936ef97b74601ccb2594b275b54af3",
+      "observed": "0919bcf5f930df4712921519d9d45f55fa936ef97b74601ccb2594b275b54af3",
+      "passed": true
+    },
+    "/payment-security": {
+      "checks": {
+        "expected_scripts": true,
+        "hsts": true,
+        "html": true,
+        "no_framing": true,
+        "nosniff": true,
+        "same_bytes": true,
+        "same_origin_scripts": true
+      },
+      "csp_sha256": "3bc7072c3f59988313baed618e4e33521a8a1ec2d314ee37b47e49084e61bc63",
+      "expected": "97865b46bd3c0b582a07524411e83c2bbec3d3337936f4ca27b7630c1e399e44",
+      "observed": "97865b46bd3c0b582a07524411e83c2bbec3d3337936f4ca27b7630c1e399e44",
+      "passed": true,
+      "scripts": [
+        "/assets/index-CHf_6cCS.js",
+        "/theme-init.js"
+      ],
+      "structured_data_blocks": 1
+    },
+    "/payment/approved": {
+      "checks": {
+        "expected_scripts": true,
+        "hsts": true,
+        "html": true,
+        "no_framing": true,
+        "nosniff": true,
+        "private_return": true,
+        "same_bytes": true,
+        "same_origin_scripts": true
+      },
+      "csp_sha256": "3bc7072c3f59988313baed618e4e33521a8a1ec2d314ee37b47e49084e61bc63",
+      "expected": "4d0d97708d776bee5f19614d727882a5874a8425e19130d9550d0c40b7f5ebd5",
+      "observed": "4d0d97708d776bee5f19614d727882a5874a8425e19130d9550d0c40b7f5ebd5",
+      "passed": true,
+      "scripts": [
+        "/assets/index-CHf_6cCS.js",
+        "/theme-init.js"
+      ],
+      "structured_data_blocks": 0
+    },
+    "/payment/cancelled": {
+      "checks": {
+        "expected_scripts": true,
+        "hsts": true,
+        "html": true,
+        "no_framing": true,
+        "nosniff": true,
+        "private_return": true,
+        "same_bytes": true,
+        "same_origin_scripts": true
+      },
+      "csp_sha256": "3bc7072c3f59988313baed618e4e33521a8a1ec2d314ee37b47e49084e61bc63",
+      "expected": "4d0d97708d776bee5f19614d727882a5874a8425e19130d9550d0c40b7f5ebd5",
+      "observed": "4d0d97708d776bee5f19614d727882a5874a8425e19130d9550d0c40b7f5ebd5",
+      "passed": true,
+      "scripts": [
+        "/assets/index-CHf_6cCS.js",
+        "/theme-init.js"
+      ],
+      "structured_data_blocks": 0
+    },
+    "/payment/declined": {
+      "checks": {
+        "expected_scripts": true,
+        "hsts": true,
+        "html": true,
+        "no_framing": true,
+        "nosniff": true,
+        "private_return": true,
+        "same_bytes": true,
+        "same_origin_scripts": true
+      },
+      "csp_sha256": "3bc7072c3f59988313baed618e4e33521a8a1ec2d314ee37b47e49084e61bc63",
+      "expected": "4d0d97708d776bee5f19614d727882a5874a8425e19130d9550d0c40b7f5ebd5",
+      "observed": "4d0d97708d776bee5f19614d727882a5874a8425e19130d9550d0c40b7f5ebd5",
+      "passed": true,
+      "scripts": [
+        "/assets/index-CHf_6cCS.js",
+        "/theme-init.js"
+      ],
+      "structured_data_blocks": 0
+    },
+    "/terms": {
+      "checks": {
+        "expected_scripts": true,
+        "hsts": true,
+        "html": true,
+        "no_framing": true,
+        "nosniff": true,
+        "same_bytes": true,
+        "same_origin_scripts": true
+      },
+      "csp_sha256": "3bc7072c3f59988313baed618e4e33521a8a1ec2d314ee37b47e49084e61bc63",
+      "expected": "e6257cdea13ce2115607d0360600bbf889fcf54028b77417a1a2fea7d171a48c",
+      "observed": "e6257cdea13ce2115607d0360600bbf889fcf54028b77417a1a2fea7d171a48c",
+      "passed": true,
+      "scripts": [
+        "/assets/index-CHf_6cCS.js",
+        "/theme-init.js"
+      ],
+      "structured_data_blocks": 1
+    },
+    "/theme-init.js": {
+      "expected": "c47bf6b0dd0b3e7f25c0163345a50bd19083978b0fda7670cb9eac33882991a0",
+      "observed": "c47bf6b0dd0b3e7f25c0163345a50bd19083978b0fda7670cb9eac33882991a0",
+      "passed": true
+    }
+  },
+  "scope": "One public sample against a supplied build. Initial HTML, direct scripts and selected headers only."
+}

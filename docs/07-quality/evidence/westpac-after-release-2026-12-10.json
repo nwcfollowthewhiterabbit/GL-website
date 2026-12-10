@@ -1,0 +1,131 @@
+{
+  "automated_checks_passed": true,
+  "availability": {
+    "/": {
+      "app_shell": true,
+      "http_status": 200,
+      "noindex": true,
+      "response_valid": true
+    },
+    "/api/payments/config": {
+      "http_status": 200,
+      "response_valid": true
+    },
+    "/payment-security": {
+      "canonical": true,
+      "http_status": 200,
+      "noindex": true,
+      "policy_links": true,
+      "response_valid": true
+    },
+    "/payment/approved": {
+      "app_shell": true,
+      "http_status": 200,
+      "no_store": true,
+      "noindex": true,
+      "private_referrer": true,
+      "response_valid": true
+    },
+    "/payment/cancelled": {
+      "app_shell": true,
+      "http_status": 200,
+      "no_store": true,
+      "noindex": true,
+      "private_referrer": true,
+      "response_valid": true
+    },
+    "/payment/declined": {
+      "app_shell": true,
+      "http_status": 200,
+      "no_store": true,
+      "noindex": true,
+      "private_referrer": true,
+      "response_valid": true
+    },
+    "/privacy": {
+      "canonical": true,
+      "http_status": 200,
+      "noindex": true,
+      "policy_links": true,
+      "response_valid": true
+    },
+    "/returns": {
+      "canonical": true,
+      "http_status": 200,
+      "noindex": true,
+      "policy_links": true,
+      "response_valid": true
+    },
+    "/shipping": {
+      "canonical": true,
+      "http_status": 200,
+      "noindex": true,
+      "policy_links": true,
+      "response_valid": true
+    },
+    "/terms": {
+      "canonical": true,
+      "http_status": 200,
+      "noindex": true,
+      "policy_links": true,
+      "response_valid": true
+    }
+  },
+  "bank_approval": "not_assessed",
+  "checked_utc": "2026-12-10T11:25:06+00:00",
+  "configuration_observations": {
+    "erp_accounts_mapped": false,
+    "erp_configured": false,
+    "gateway_configured": false
+  },
+  "manual_review_required": [
+    "Confirm legal name, company number separate from TIN, phone and fax or exemption.",
+    "Review rendered mobile and desktop pages. Agree card and 3DS artwork, placement and publication date.",
+    "Confirm the offer, HTTPS domain change, PCI scope and merchant ASV evidence with Westpac.",
+    "Verify Windcave activation, UAT, 3DS and ERP reconciliation before seeking final approval."
+  ],
+  "origin": "https://testing.greenleafpacific.com",
+  "planned_gateway": {
+    "fjd": true,
+    "hosted_page": true,
+    "windcave": true
+  },
+  "policy_wording": {
+    "/payment-security": {
+      "card_handling": true,
+      "planned_redirect": true
+    },
+    "/privacy": {
+      "collection_and_use": true,
+      "storage_and_retention": true
+    },
+    "/returns": {
+      "cancellation": true,
+      "refunds": true,
+      "returns": true
+    },
+    "/shipping": {
+      "charges_and_timing": true,
+      "exports": true,
+      "unavailable_goods": true
+    },
+    "/terms": {
+      "currency": true,
+      "total_calculation": true
+    }
+  },
+  "quote_only_signals": {
+    "awaiting_uat_credentials": true,
+    "erp_payment_writes_disabled": true,
+    "no_payment_notice": true,
+    "payments_disabled": true,
+    "request_a_quote": true,
+    "request_without_order": true
+  },
+  "scope": "Public GET only. Initial HTML and advertised configuration. No rendering, submission or payment.",
+  "terms_text_observations": {
+    "company_number_present": true,
+    "offer_name_present": true,
+    "tin_label_present": true
+  }
+}
