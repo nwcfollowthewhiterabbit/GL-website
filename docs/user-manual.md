@@ -72,14 +72,18 @@ ERP password or permissions. Disabled accounts require help from support.
 
 1. Sign in and open **Quote basket**.
 2. Review the selling unit next to each item and enter the number of those packs. Two pack sizes of one SKU appear on separate lines. When an item must be ordered in multiples, the catalog shows the multiple and the basket quantity buttons use that step. If a saved basket asks you to choose a current selling unit, open its link and add the desired pack. Its original quantity is retained.
-3. Check your account details and enter the contact, phone and delivery location.
-4. Select **Request a quote**.
-5. Keep the displayed reference for communication with Green Leaf.
+3. Give sales a contact name and phone number. Enter a delivery location in Fiji, or type “collection” for pickup in Fiji. You can order from abroad for a recipient in Fiji. Green Leaf cannot deliver outside Fiji.
+4. Tick the box confirming delivery or collection in Fiji. If you edit the location, tick it again. If the place name is ambiguous, include the town or island and end the address with Fiji. Refresh an older tab if the box is missing.
+5. Select **Request a quote** and keep the reference.
 
 The website creates one draft quotation for sales review. It does not confirm an
 order, reserve stock or collect payment. Sales confirms availability, final
 pricing, VAT and delivery. Invalid/unavailable lines must be corrected before
 submission. Retrying the same request opens its existing quotation.
+
+You can accept the quotation by phone. Sales notes your decision against the quotation. Green Leaf confirms the order with you. Your assigned sales manager confirms the delivery date, and the order team authorises dispatch separately.
+
+Cash customers pay immediately. Green Leaf holds available stock after receiving payment. If you have approved trade account terms, Green Leaf holds available stock when it confirms your order. Signing in alone does not give you those terms.
 
 See [Terms](https://testing.greenleafpacific.com/terms) for the calculation in Fiji dollars, [Shipping](https://testing.greenleafpacific.com/shipping)
 for delivery and [Returns](https://testing.greenleafpacific.com/returns) to request a change or cancellation.
