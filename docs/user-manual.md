@@ -29,7 +29,7 @@ If you follow an older product link, the website opens its current listing when 
 1. Open [Wooden Furniture](https://testing.greenleafpacific.com/wooden-furniture). Browse by category or search by name, current SKU or previous item code.
 2. Open a model to see its photographs and specifications. Select the required options and any extras, then choose **Add to quote basket**.
 3. For a second finish or size, choose the other options and add the model again. Check that the basket shows the two selections on separate lines. Adjust the quantity for each.
-4. Include engraving text or any special dimensions in your request notes. Mention the model and finish when the instructions apply to one line only.
+4. If you see **Confirm before quoting**, include the requested details in your notes. For example, specify the finished dimensions, timber or accessories you need. Add any engraving text. If the unit is **Case**, tell Sales how many individual pieces you need. Mention the model and finish when a note applies to one line only.
 5. Sign in and send your request. Sales will confirm the specification, availability, price and any extra charges before issuing a quotation.
 
 If an option is no longer available, remove the affected line and add the model again with the current choices. If the model has disappeared, contact sales with its item code.
