@@ -1,5 +1,11 @@
 # Green Leaf Pacific Website User Guide
 
+## Paying for a quotation and requesting a return
+
+Open [Payment security](https://testing.greenleafpacific.com/payment-security) before paying. Check the confirmed FJD total, payment method, deposit and due dates with sales. Keep card details and security codes private. Call the showroom to verify any change in payment instructions.
+
+For a cancellation or return, open [Returns](https://testing.greenleafpacific.com/returns) and contact sales with the items, quantities and reference if available. Explain whether something is wrong or you changed your mind. The 14-day request period and any disclosed restocking fee apply only to voluntary returns. Read the exclusions and ask for the net amount before sending goods back. When an item is faulty, damaged, incorrect or different from its description, contact sales even if you no longer have the packaging. The page explains how refunds are issued and when to expect them.
+
 Verified environment: `https://testing.greenleafpacific.com`
 
 This website is not indexed, but requests are saved in Green Leaf's production
