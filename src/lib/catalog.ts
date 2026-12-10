@@ -1,3 +1,4 @@
+import { productDescription } from "./productDescription.mjs";
 import type { CatalogProduct, QuoteLine } from "../types";
 
 const productPlaceholder = "/product-placeholder.svg";
@@ -78,13 +79,7 @@ export function availabilityLabel(product: CatalogProduct) {
 }
 
 export function plainTextDescription(product: CatalogProduct, fallback: string, maxLength = 112) {
-  return (product.description || fallback)
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<\/p>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, maxLength);
+  return productDescription(product.description, fallback, maxLength);
 }
 
 export function availabilityTone(product: CatalogProduct) {

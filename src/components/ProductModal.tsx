@@ -40,7 +40,8 @@ export function ProductModal({ product, onClose, onAddToQuote }: ProductModalPro
             </div>
             {orderStep(product) > 1 && <div><dt>Order multiple</dt><dd>{orderStep(product)} {product.uom}</dd></div>}
           </dl>
-          <p>{plainTextDescription(product, "No product description available.", 1000)}</p>
+          <p>{plainTextDescription(product, "Ask sales to confirm the specifications for this item.", 1000)}</p>
+          <p>Sales will confirm the pack size and minimum quantity in your quotation.</p>
           <button className="quote-button" onClick={() => { onClose(); onAddToQuote(product); }}>
             Add to basket
           </button>

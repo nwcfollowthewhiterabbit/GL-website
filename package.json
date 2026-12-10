@@ -45,7 +45,7 @@
     "erpnext:seed-manufacturers:docker": "docker compose exec api npm run erpnext:seed-manufacturers",
     "erpnext:ensure-website-sidebar": "node scripts/erpnext-ensure-website-sidebar.mjs",
     "erpnext:ensure-website-sidebar:docker": "docker compose exec api npm run erpnext:ensure-website-sidebar",
-    "test:site-profile": "node scripts/site-profile-test.mjs",
+    "test:site-profile": "node scripts/site-profile-test.mjs && node scripts/product-description-test.mjs",
     "test:self-service": "node scripts/account-self-service-test.mjs",
     "test:customer-quotes": "node scripts/customer-quote-test.mjs && node scripts/verified-case-test.mjs && node scripts/wood-collection-test.mjs && node scripts/wood-draft-rates-test.mjs"
   },
