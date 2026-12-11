@@ -42,9 +42,9 @@ export function cardPreviewsHandler(peek = readBrowseSnapshot.peek, photoFor = f
       return res.json({ photos: result.photos, native: result.native, pending: result.waiting.length > 0 });
     }
     const result = read();
-    // Only the asynchronous browser batch waits. SSR and the public index never wait for a supplier.
+    // The asynchronous batch can return a useful subset while slower sources continue in the background.
     if (result && !result.photos.length && result.waiting.length && photoFor.waitFor) {
-      return photoFor.waitFor(result.waiting, 900).then(() => send(read()));
+      return photoFor.waitFor(result.waiting, 900, { partial: true }).then(() => send(read()));
     }
     return send(result);
   };

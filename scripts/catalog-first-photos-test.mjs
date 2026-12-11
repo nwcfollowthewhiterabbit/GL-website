@@ -177,3 +177,107 @@ test("A reachable supplier renews active preview bytes across the packaged seed 
   assert.equal(lookup({ ...product, image: image.replace("sample","new-release") }, "small"), undefined);
   assert.equal(lookup({ ...product, sku:"NEW" }, "small"), undefined);
 });
+
+test("A missing first photo gets a bounded SSR opportunity only for the current environment's local media", async () => {
+  const data = await webp("green");
+  const local = { ...product, image: "/files/test.jpg" };
+  const groups = [{ name:"Tableware", itemCount:1 }];
+  function render(row, photoFor, freshness = 12_000) {
+    const index = {products:[row], groups, departments:[], departmentCounts:{}, groupCounts:{Tableware:1},
+      groupMembers:{Tableware:["Tableware"]}, orders:{featured:[0],name_asc:[0],name_desc:[0]}};
+    return catalogPreview("/catalog",null,null,async()=>({index,expiresAt:Date.now()+freshness}),photoFor);
+  }
+  let ready = false, calls = 0;
+  const localPhoto = p => ready && p.image === local.image ? data : undefined;
+  localPhoto.isLocal = p => p.image.startsWith("/files/");
+  localPhoto.waitFor = async ([p], timeout) => {
+    calls++;
+    assert.equal(p.image, local.image); assert(timeout > 0 && timeout <= 125);
+    ready = true;
+  };
+  assert((await render(local, localPhoto)).includes('data-catalog-first-photo'));
+  assert.equal(calls, 1);
+  assert((await render(local, localPhoto)).includes('data-catalog-first-photo')); assert.equal(calls, 1);
+  ready = false;
+  assert(!(await render(product, localPhoto)).includes('data-catalog-first-photo')); assert.equal(calls, 1);
+  assert(!(await render(local, localPhoto, 50)).includes('data-catalog-first-photo')); assert.equal(calls, 1);
+  localPhoto.waitFor = async () => {};
+  const fallback = await render(local, localPhoto);
+  assert(fallback.includes('/api/files/test.jpg?w=480')); assert(!fallback.includes('data-catalog-first-photo'));
+});
+
+test("A cold batch returns finished local bytes while a second local source is still blocked", async () => {
+  const data = await webp("blue");
+  let finish;
+  const gate = new Promise(resolve => { finish = resolve; });
+  const local = {...product, image:"/files/fast.jpg"}, slow = {...next, image:"/files/slow.jpg"};
+  const cache = createFirstPhotoCache({ seeds:[], load: async source => {
+    if (source.url.pathname.endsWith("slow.jpg")) await gate;
+    return { data };
+  }});
+  cache(local, "small"); cache(slow, "small");
+  try {
+    const start = performance.now();
+    await cache.waitFor([local, slow], 900, { partial:true });
+    assert(performance.now() - start < 600);
+    assert(cache(local, "small")); assert(!cache(slow, "small")); assert(cache.pending(slow));
+  } finally { finish(); }
+});
+
+test("The first two missing local media use one SSR budget, while ready or supplier-only cards avoid it", async () => {
+  const local = { ...product, image: "/files/first.png" };
+  const local2 = { ...next, image: "/files/second.jpg" };
+  const data = await webp("red");
+  const ready = new Set(), calls = [];
+  function photos(p) { return ready.has(p.sku) ? data : undefined; }
+  photos.isLocal = p => p.image.startsWith("/files/");
+  photos.waitFor = async (missing, ms) => {
+    calls.push({ skus:missing.map(p=>p.sku), ms });
+    for (const p of missing) ready.add(p.sku);
+  };
+  const render = rows => catalogPreview("/catalog",null,null,async()=>({index:{
+    products:rows, groups:[], departments:[], groupMembers:{},departmentCounts:{},groupCounts:{},
+    orders:{featured:[0,1], name_asc:[0,1], name_desc:[1,0]}},expiresAt:Date.now()+10000}),photos);
+  const markup = await render([local, local2]);
+  assert(markup.includes('data-catalog-photo="0"') && markup.includes('data-catalog-photo="1"'));
+  assert.deepEqual(calls[0].skus,[local.sku,local2.sku]);assert(calls[0].ms > 0 && calls[0].ms <= 220);
+  await render([local,local2]);assert.equal(calls.length,1);
+  ready.delete(local2.sku);await render([local,local2]);assert.deepEqual(calls[1].skus,[local2.sku]);assert(calls[1].ms<=125);
+  ready.clear();await render([product,next]);assert.equal(calls.length,2);
+});
+
+test("A first-screen item already queued for the next page overtakes speculative requests", async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const data = await webp("blue");
+  const started = [];
+  const cache=createFirstPhotoCache({seeds:[],load:async source=>{
+    const path=source.url.pathname;started.push(path);
+    if(path.endsWith("0.jpg")||path.endsWith("1.jpg")) await gate;
+    return {data};
+  }});
+  const products=Array.from({length:6},(_,i)=>({...product,sku:"LOCAL-"+i,image:"/files/"+i+".jpg"}));
+  for (const p of products) cache(p,"small","ahead");
+  cache(products[5],"first","screen");cache(products[4],"small","screen");
+  await tick();assert.deepEqual(started,["/files/0.jpg","/files/1.jpg"]);
+  release();
+  await cache.waitFor(products,1500);
+  assert.deepEqual(started.slice(2,4),["/files/5.jpg","/files/4.jpg"]);
+});
+
+test("The bounded decoded pixel buffer preserves orientation, transparent edges and small original dimensions", async () => {
+  const rgba = Buffer.alloc(160 * 80 * 4);
+  for (let y = 0; y < 80; y++) for (let x = 80; x < 160; x++) {
+    const offset = (y * 160 + x) * 4; rgba[offset] = 250; rgba[offset + 3] = 255;
+  }
+  const original = await sharp(rgba, { raw:{width:160,height:80,channels:4} }).png().toBuffer();
+  const decoded = await compactCatalogPhoto(original);
+  const pixels = await sharp(Buffer.from(decoded.split(",")[1],"base64")).raw().toBuffer({resolveWithObject:true});
+  assert.equal(pixels.info.width,160);assert.equal(pixels.info.height,80);assert.equal(pixels.info.channels,4);
+  assert.equal(pixels.data[3],0);assert.equal(pixels.data[(159*4)+3],255);assert(pixels.data[159*4]>235);
+  const rotated = await sharp({create:{width:400,height:200,channels:3,background:"blue"}})
+    .jpeg().withMetadata({orientation:6}).toBuffer();
+  const portrait = await compactCatalogPhoto(rotated);
+  const meta = await sharp(Buffer.from(portrait.split(",")[1],"base64")).metadata();
+  assert.equal(meta.width,160);assert.equal(meta.height,320);
+});

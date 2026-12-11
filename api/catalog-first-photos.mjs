@@ -46,8 +46,13 @@ export async function compactCatalogPhoto(bytes) {
   const input = sharp(bytes, { limitInputPixels: 16_000_000 });
   const meta = await input.metadata();
   if (!["jpeg", "png", "webp", "heif", "avif"].includes(meta.format) || meta.pages > 1) return;
+  // Decode the original once. Retrying the byte budget against full-size PNGs
+  // otherwise repeats the expensive decode and orientation at each output size.
+  const { data, info } = await input.autoOrient().resize({ width: 320, height: 320, fit: "inside", withoutEnlargement: true })
+    .toColourspace("srgb").raw().timeout({ seconds: 3 }).toBuffer({ resolveWithObject: true });
+  const pixels = sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } });
   for (const [width, quality] of [[320, 65], [240, 55], [160, 50]]) {
-    const body = await input.clone().autoOrient().resize({ width, height: width, fit: "inside", withoutEnlargement: true })
+    const body = await pixels.clone().resize({ width, height: width, fit: "inside", withoutEnlargement: true })
       .webp({ quality, effort: 3 }).timeout({ seconds: 3 }).toBuffer();
     if (body.length <= maxOutput) return "data:image/webp;base64," + body.toString("base64");
   }
@@ -105,19 +110,21 @@ async function readSource(source, prior) {
 export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds = packaged } = {}) {
   const entries = new Map();
   const initial = new Map(seeds.map(row => [JSON.stringify([row.sku, row.image]), row]));
-  const visible = [];
-  const ahead = [];
+  // Keep the first two requested images ahead of queued page and speculative work.
+  const screen = [], visible = [], ahead = [];
+  const queues = [screen, visible, ahead];
+  const capacities = [8, 24, 36];
   let active = 0;
   let external = 0;
   const listeners = new Set();
   function pump() {
-    while (active < 2 && (visible.length || ahead.length)) {
+    while (active < 2) {
       // An isolated API may spend its entire timeout on a supplier. Keep the second
       // reader available for local files and media on its own ERP network.
       const eligible = job => !job.external || external === 0;
-      const queue = visible.some(eligible) ? visible : ahead;
+      const queue = queues.find(candidate => candidate.some(eligible));
+      if (!queue) break;
       const offset = queue.findIndex(eligible);
-      if (offset < 0) break;
       const [job] = queue.splice(offset, 1);
       const { entry, source, key } = job;
       if (job.external) external++;
@@ -138,7 +145,7 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
       });
     }
   }
-  function lookup(product, size = "first", background = false) {
+  function lookup(product, size = "first", priority = "visible") {
     if (!product?.sku || !product.image) return;
     const source = sourceFor(product.image);
     if (!source) return;
@@ -157,15 +164,19 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
       entry = { photo: globalSeed, expires: globalSeed?.validUntil || 0, check: 0, pending: false };
       entries.set(key, entry);
     }
-    if (!background && entry.pending) {
-      const queued = ahead.findIndex(job => job.key === key);
-      if (queued >= 0) visible.push(...ahead.splice(queued, 1));
+    const index = priority === "screen" && screen.length < capacities[0] ? 0 : priority === "ahead" ? 2 : 1;
+    const queue = queues[index];
+    const capacity = capacities[index];
+    if (entry.pending && queue.length < capacity) {
+      for (const lower of queues.slice(index + 1)) {
+        const pos = lower.findIndex(job => job.key === key);
+        if (pos >= 0) { queue.push(...lower.splice(pos, 1)); break; }
+      }
     }
-    const room = background ? ahead.length < 36 : visible.length < 24;
-    if (!entry.pending && now() >= entry.check && room) {
+    if (!entry.pending && now() >= entry.check && queue.length < capacity) {
       entry.pending = true;
       entry.check = now() + minute;
-      (background ? ahead : visible).push({ entry, source, key, external: isPublicSupplierPhoto(product.image) });
+      queue.push({ entry, source, key, external: isPublicSupplierPhoto(product.image) });
       pump();
     }
     return now() < entry.expires ? (size === "small" ? entry.photo?.small : entry.photo?.data) : undefined;
@@ -174,11 +185,21 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
     const entry = entries.get(JSON.stringify([product.sku, product.image]));
     return Boolean(entry && (entry.pending || now() >= entry.check));
   };
-  lookup.waitFor = (products, timeout) => new Promise(resolve => {
+  lookup.isLocal = product => Boolean(product?.image?.startsWith("/") && sourceFor(product.image));
+  lookup.waitFor = (products, timeout, { partial = false } = {}) => new Promise(resolve => {
     if (listeners.size >= 24) { resolve(); return; }
     const keys = products.map(product => JSON.stringify([product.sku, product.image]));
-    function done() { clearTimeout(timer); listeners.delete(wake); resolve(); }
-    function wake() { if (!keys.some(key => entries.get(key)?.pending)) done(); }
+    let partialTimer;
+    function done() { clearTimeout(timer); clearTimeout(partialTimer); listeners.delete(wake); resolve(); }
+    function wake() {
+      const selected = keys.map(key => entries.get(key));
+      if (!selected.some(row => row?.pending)) { done(); return; }
+      // Allow several local images to finish together, without holding the first
+      // usable result for the slowest provider in the batch.
+      if (partial && !partialTimer && selected.some(row => row?.photo?.small && row.expires > now())) {
+        partialTimer = setTimeout(done, 35);
+      }
+    }
     const timer = setTimeout(done, timeout);
     listeners.add(wake);
     wake();
@@ -204,5 +225,5 @@ export function firstCatalogWindow(index) {
 }
 
 export function warmFirstCatalogPhotos(index) {
-  for (const product of firstCatalogWindow(index)) firstCatalogPhoto(product, "small", true);
+  for (const product of firstCatalogWindow(index)) firstCatalogPhoto(product, "small", "ahead");
 }

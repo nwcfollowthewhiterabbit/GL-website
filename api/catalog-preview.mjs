@@ -49,6 +49,7 @@ function departmentPages(index, routes) {
 // This fragment receives only the public document path. Never forward a visitor's cookies or account headers.
 export async function catalogPreview(documentPath, getRoutes, loadPage, readIndex, photoFor = () => undefined) {
   if (typeof documentPath !== "string" || documentPath.length > 2048 || !/^\/catalog(?:\/|\?|$)/.test(documentPath)) return "";
+  const started = performance.now();
   const parsed = parseCatalogLocation(documentPath);
   if (!parsed?.validQuery) return "";
   const q = parsed.search.trim();
@@ -73,11 +74,30 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
   const starters = snapshot ? departmentPages(snapshot.index, routes) : undefined;
   // Each visible img contains its own pixels. The template refers back to that img instead
   // of repeating its base64 body. Remaining budget is reserved for first pictures of other departments.
+  const firstLocal = result.products.slice(0, 2).map(p => photoFor.isLocal?.(p));
+  const prepared = result.products.map((p, i) => photoFor(p, i === 0 ? "first" : "small", firstLocal[i] ? "screen" : "visible"));
+  const localSlots = result.products.slice(0, 2).filter((_, i) => !prepared[i] && firstLocal[i]);
+  // Selling units can share one photo and one preparation job.
+  const missing = [...new Map(localSlots.map(p => [JSON.stringify([p.sku, p.image]), p])).values()];
+  let waited = false;
+  if (snapshot && missing.length && photoFor.waitFor) {
+    // Both readers work in parallel. The two cards share one deadline, including
+    // time already spent on the catalog index, with room for the outer 1.8s limit.
+    // A slow supplier can occupy one reader. Two cold local originals can then
+    // require two network validations and encodes in sequence.
+    const maxWait = missing.length === 2 ? 220 : 125;
+    const budget = Math.min(maxWait, 1550 - (performance.now() - started), expiresAt - Date.now() - 50);
+    if (budget >= 15) {
+      waited = true;
+      await photoFor.waitFor(missing, budget);
+    }
+    if (expiresAt <= Date.now()) return "";
+  }
   const photoPreviews = [];
   const seen = new Set();
   let photoChars = 0;
   const inlinePhotos = result.products.map((product, i) => {
-    const data = photoFor(product, i === 0 ? "first" : "small");
+    const data = prepared[i] || (waited && photoFor(product, i === 0 ? "first" : "small"));
     if (!data || photoChars + data.length > 64 * 1024) return;
     photoChars += data.length;
     const key = JSON.stringify([product.sku, product.image]);
@@ -110,7 +130,7 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
       const key = JSON.stringify([sku, image]);
       if (seen.has(key)) continue;
       seen.add(key);
-      const data = photoFor({ sku, uom, image }, "small");
+      const data = photoFor({ sku, uom, image }, "small", "ahead");
       if (data && photoChars + data.length <= 64 * 1024) {
         photoPreviews.push({ sku, image, data });
         photoChars += data.length;
