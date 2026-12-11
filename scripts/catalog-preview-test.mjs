@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { catalogRouteMap } from "../api/public-navigation.mjs";
 import { createBrowseSnapshot } from "../api/browse-index.mjs";
-import { catalogPreview } from "../api/catalog-preview.mjs";
+import { catalogDepartmentMenu, catalogPreview } from "../api/catalog-preview.mjs";
 
 const names = ["Floor Care", "Soap & Soap", "Not published"];
 const routes = catalogRouteMap(names.map((name, i) => ({ name, itemCount: 3, showOnStorefront: i < 2 })), [
@@ -62,4 +62,34 @@ await Promise.all(samples.map(async ([path,skus]) => {
 }));
 assert.equal(builds,1,"shared search links join one versioned index build");
 assert.equal(await catalogPreview("/catalog", getRoutes, async () => ({ result: { products: [] }, expiresAt: Date.now() + 1000 })), "");
+// One index supplies the requested document and every first department page, including overlapping offers.
+const variants = [
+  ...products,
+  { ...products[0], uom: "Box" },
+  ...Array.from({ length: 14 }, (_, i) => ({ ...products[0], sku: "MOP-" + i }))
+];
+const ordered = variants.map((_, i) => i);
+const menuIndex = { ...searchIndex, products: variants, orders: { featured: ordered.toReversed(), name_asc: ordered, name_desc: ordered.toReversed() },
+  departments: [...searchIndex.departments, { id: "both", label: "Care & Serving", itemGroups: ["Floor Care", "Drinkware"] }],
+  departmentCounts: { cleaning: 16, both: 17 } };
+let reads = 0;
+const readMenuIndex = async () => { reads++; return { index: menuIndex, expiresAt: Date.now() + 15_000 }; };
+const menuHtml = await catalogPreview("/catalog", noSql, noSql, readMenuIndex);
+const decode = html => JSON.parse(html.match(/<template id="catalog-initial-data">(.+)<\/template>/)[1]
+  .replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
+const { starters } = decode(menuHtml);
+assert.equal(reads, 1);
+assert.match(menuHtml, /<a class="catalog-nav-button" href="\/catalog\/both"/);
+assert.match(menuHtml, /Care &amp; Serving/);
+assert.deepEqual(starters.departments.map(dept => dept.id), ["cleaning", "both"]);
+assert.deepEqual(starters.pages.map(p => [p.total,p.items.length]), [[17,12],[16,12],[17,12]]);
+assert.equal(new Set(starters.offers.map(p => JSON.stringify([p.sku,p.uom]))).size, starters.offers.length);
+assert.deepEqual(starters.pages[1].items.map(id => starters.offers[id]), variants.toReversed().filter(p => p.category === "Floor Care").slice(0,12));
+assert.deepEqual(starters.pages[0].items.map(id => starters.offers[id].uom).slice(0,3), ["Each","Case","Box"]);
+const custom = decode(await catalogPreview("/catalog/both?sort=name_desc&page=2", noSql, noSql, readMenuIndex));
+assert.equal(custom.result.page, 2);
+assert(!custom.starters.pages.some(p => p.path === custom.apiPath));
+assert.doesNotMatch(catalogDepartmentMenu(menuIndex.departments), /aria-current/);
+assert.match(catalogDepartmentMenu(menuIndex.departments,"/catalog?q=mop&sort=name_desc&page=2"), /href="\/catalog\/cleaning\?q=mop&amp;sort=name_desc"/);
+assert.equal(await catalogPreview("/catalog?q=mop", noSql, noSql, async () => { throw new Error("index unavailable"); }), "");
 console.log("Anonymous catalog HTML and exact route/expiry checks passed.");

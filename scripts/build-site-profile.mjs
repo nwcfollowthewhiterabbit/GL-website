@@ -1,4 +1,6 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { catalogDepartmentMenu } from "../api/catalog-preview.mjs";
+import { websiteCategories } from "../src/data/websiteCategoriesSeed.mjs";
 import { siteProfile, robotsText, sitemapXml, nginxForProfile } from "./site-profile.mjs";
 
 const profile = siteProfile();
@@ -7,7 +9,9 @@ const [shell, nginx] = await Promise.all([
 ]);
 const indexedShell = shell.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/gi, "")
   .replace("</head>", `<meta name="robots" content="${profile.robots}"><meta name="storefront-origin" content="${profile.publicSiteUrl}"></head>`);
-const catalogShell = indexedShell.replace('<div id="root"></div>', '<div id="root"><!--# include virtual="/internal/catalog-preview" --></div>');
+const fallbackMenu = '<div data-catalog-fallback class="shell">' + catalogDepartmentMenu(websiteCategories) + '</div>';
+const catalogShell = indexedShell.replace('<div id="root"></div>',
+  '<div id="root"><!--# include virtual="/internal/catalog-preview" -->' + fallbackMenu + '</div>');
 const returnShell = indexedShell.replace(`<meta name="robots" content="${profile.robots}">`,
   '<meta name="robots" content="noindex, nofollow, noarchive">')
   .replace("<head>", '<head><meta name="referrer" content="no-referrer">');

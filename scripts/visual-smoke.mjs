@@ -895,22 +895,33 @@ async function main() {
       })()`
     });
     assert(contactPosition.result.result.value, "The catalog contact fragment must land below the mobile header");
-    const mobileDepartments = await page.send("Runtime.evaluate", {
+    const mobileNavigation = await page.send("Runtime.evaluate", {
       returnByValue: true,
       expression: `(async () => {
-        const trigger = document.querySelector(".nav__catalog-trigger");
-        if (!trigger?.getBoundingClientRect().width) return false;
+        const nav = document.querySelector("nav[aria-label='Main navigation']");
+        const trigger = nav.querySelector("button[aria-controls='site-navigation-links']");
+        if (!trigger?.getBoundingClientRect().width || trigger.textContent.trim() !== "Menu") return false;
         trigger.click();
         await new Promise(requestAnimationFrame);
-        const menu = document.getElementById(trigger.getAttribute("aria-controls"));
-        const links = [...menu.querySelectorAll(".nav-menu__departments a")];
-        const sidebarCount = document.querySelectorAll(".catalog-sidebar .catalog-nav-group").length;
-        return trigger.getAttribute("aria-expanded") === "true" && links.length > 0 &&
-          links.length === sidebarCount && links.every(link => link.getBoundingClientRect().width > 0);
+        const links = [...document.getElementById(trigger.getAttribute("aria-controls")).querySelectorAll("a")];
+        return trigger.getAttribute("aria-expanded") === "true" && links.map(link => link.textContent).join(",") === "Brands,Service,Account,Contact" &&
+          links.every(link => link.getBoundingClientRect().width > 0) && !nav.querySelector("a[href^='/catalog/']");
       })()`,
       awaitPromise: true
     });
-    assert(mobileDepartments.result.result.value, "All storefront departments must be reachable in the mobile menu");
+    assert(mobileNavigation.result.result.value, "Mobile Menu must expose the four site links");
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+    const desktopNavigation = await page.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const nav = document.querySelector("nav[aria-label='Main navigation']");
+        const links = [...nav.querySelectorAll("#site-navigation-links a")];
+        return !nav.querySelector(".nav__menu-toggle").getBoundingClientRect().width &&
+          links.length === 4 && links.every(link => link.getBoundingClientRect().width > 0) &&
+          document.querySelectorAll(".department-choices a[href^='/catalog/']").length > 0;
+      })()`
+    });
+    assert(desktopNavigation.result.result.value, "Desktop site links must be visible and department links must remain in the catalog");
 
     await page.send("Page.navigate", { url: `${baseUrl}/` });
     await waitForSelector(page.send, ".home-furniture");

@@ -22,7 +22,7 @@ import { SiteHeader } from "./components/SiteHeader";
 import { catalogActionPath, catalogRouteMap, isPublicCatalogGroup, resolveCatalogSelection, type CatalogAction } from "./lib/catalogNavigation.mjs";
 import { useCustomerAccount } from "./hooks/useCustomerAccount";
 import { useStorefrontContent } from "./hooks/useStorefrontContent";
-import { type CatalogSeed, useCatalogBrowseIndex, useCatalogPage } from "./hooks/useCatalogPage";
+import { type CatalogSeed, useCatalogBrowseIndex, useCatalogPage, useFreshCatalogSeed } from "./hooks/useCatalogPage";
 import { useRouteScroll } from "./hooks/useRouteScroll";
 import { useTheme } from "./hooks/useTheme";
 import {
@@ -150,8 +150,10 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const account = useCustomerAccount(route.view === "account");
   const { theme, toggleTheme } = useTheme();
   const browse = useCatalogBrowseIndex(catalogVisible, catalogAttempt);
-  const itemGroups = browse.index?.groups ?? fallbackGroups;
-  const websiteNavigationCategories = browse.index?.departments ?? storefront.departments;
+  const currentSeed = useFreshCatalogSeed(seed);
+  const starters = !browse.index && !browse.error ? currentSeed?.starters : undefined;
+  const itemGroups = browse.index?.groups ?? starters?.groups ?? fallbackGroups;
+  const websiteNavigationCategories = browse.index?.departments ?? starters?.departments ?? storefront.departments;
 
   useEffect(() => {
     window.history.scrollRestoration = "manual";
@@ -201,9 +203,8 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
 
   const menuRoutes = useMemo(() => catalogRouteMap(itemGroups, websiteNavigationCategories),
     [itemGroups, websiteNavigationCategories]);
-  const documentPath = typeof location === "undefined" ? "/catalog" : location.pathname + location.search;
+  const documentPath = typeof location === "undefined" ? (catalogRoute?.home ? "/" : "/catalog") : location.pathname + location.search;
   const hasTaxonomy = Boolean(browse.index) || itemGroups.length > 0;
-  const currentSeed = seed && performance.now() < seed.expires ? seed : null;
   // The HTML describes this exact URL while the first public taxonomy is in flight.
   const seedForEntry = !browse.index && currentSeed?.documentPath === documentPath ? currentSeed : null;
   const selection = resolveCatalogSelection(hasTaxonomy && !seedForEntry ? menuRoutes : null, documentPath, seedForEntry);
@@ -217,13 +218,15 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
     page, pageSize: PAGE_SIZE, q: searchTerm.trim(), category: selection.category,
     categories: selection.categories, sort: catalogSort
   }) : "";
-  const catalog = useCatalogPage(requestedList, seed, catalogAttempt, browse);
+  const catalog = useCatalogPage(requestedList, currentSeed, catalogAttempt, browse);
   const products = invalidCategory ? [] : catalog.displayed?.data.products || [];
   const catalogState = invalidCategory ? "unavailable" : catalog.state;
   const lastCatalogPath = useRef("/catalog");
 
   useEffect(() => {
-    if (!catalogVisible) return;
+    // The public snapshot supplies the menu. Only the expanded panel needs its
+    // warehouse details; the independent taxonomy also serves as an error fallback.
+    if (!catalogVisible || catalogFacets || (!filtersOpen && !browse.error)) return;
     let current = true;
     setFacetsFailed(false);
     fetchCatalogFacets()
@@ -246,7 +249,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
           .catch(() => { if (current) setFacetsFailed(true); });
       });
     return () => { current = false; };
-  }, [catalogVisible, catalogAttempt]);
+  }, [catalogVisible, catalogAttempt, filtersOpen, browse.error, catalogFacets]);
 
   const suggestions = useMemo(() => browse.index && searchTerm.trim() && requestedList
     ? selectCatalogSuggestions(browse.index, requestedList, 8) : [], [browse.index, requestedList, searchTerm]);
@@ -325,6 +328,21 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
       return;
     }
     setRoute(nextRoute);
+  }
+
+  function departmentHref(id: string) {
+    const next = catalogActionPath(hasTaxonomy ? menuRoutes : null, documentPath, { type: "department", id });
+    return next && next + (typeof location !== "undefined" && location.hash === "#catalog" ? "#catalog" : "");
+  }
+
+  function selectDepartment(id: string) {
+    const href = departmentHref(id);
+    if (!href) return;
+    if (!browse.index && !starters && (location.pathname + location.search + location.hash !== href)) {
+      location.assign(href);
+      return;
+    }
+    changeCatalog({ type: "department", id });
   }
 
   function changeCatalog(action: CatalogAction, replace = action.type === "search") {
@@ -513,7 +531,6 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   return (
     <main className="app">
       <SiteHeader
-        departments={websiteNavigationCategories}
         quoteCount={quoteCount}
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -600,7 +617,8 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
             onRetry={() => setCatalogAttempt(previous => previous + 1)}
             onClear={() => changeCatalog({ type: "clear" })}
             onToggleFilters={() => setFiltersOpen((value) => !value)}
-            onDepartmentChange={id => changeCatalog(id ? { type: "department", id } : { type: "all" })}
+            departmentHref={departmentHref}
+            onDepartmentChange={selectDepartment}
             onCategoryChange={name => changeCatalog({ type: "group", name, departmentId: activeWebsiteCategory })}
             onSearchChange={value => changeCatalog({ type: "search", value })}
             onSortChange={value => changeCatalog({ type: "sort", value })}

@@ -2,20 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Mail, MapPin, Moon, Phone, ShoppingCart, Sun, UserRound } from "lucide-react";
 import { legacyBrand } from "../data/legacyContent";
 import type { ColorTheme } from "../hooks/useTheme";
-import type { WebsiteCategory } from "../types";
 
 type SiteHeaderProps = {
-  departments: WebsiteCategory[];
   quoteCount: number;
   theme: ColorTheme;
   onToggleTheme: () => void;
   onOpenQuote: () => void;
 };
 
-export function SiteHeader({ departments, quoteCount, theme, onToggleTheme, onOpenQuote }: SiteHeaderProps) {
+export function SiteHeader({ quoteCount, theme, onToggleTheme, onOpenQuote }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const navRef = useRef<HTMLElement | null>(null);
+  const linksRef = useRef<HTMLDivElement>(null);
 
   function closeMenu() {
     setMenuOpen(false);
@@ -23,10 +21,10 @@ export function SiteHeader({ departments, quoteCount, theme, onToggleTheme, onOp
 
   useEffect(() => {
     if (!menuOpen) return;
-    navRef.current?.querySelector<HTMLAnchorElement>(".nav-menu a")?.focus({ preventScroll: true });
+    linksRef.current?.querySelector("a")?.focus({ preventScroll: true });
 
     function handlePointerDown(event: PointerEvent) {
-      if (!navRef.current?.contains(event.target as Node)) {
+      if (!linksRef.current?.contains(event.target as Node) && !triggerRef.current?.contains(event.target as Node)) {
         closeMenu();
       }
     }
@@ -39,11 +37,9 @@ export function SiteHeader({ departments, quoteCount, theme, onToggleTheme, onOp
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("click", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("click", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [menuOpen]);
@@ -65,7 +61,7 @@ export function SiteHeader({ departments, quoteCount, theme, onToggleTheme, onOp
         </div>
       </div>
 
-      <nav className="nav" ref={navRef}>
+      <nav className="nav" aria-label="Main navigation">
         <div className="shell nav__inner">
           <a className="brand" href="/" aria-label="Green Leaf Pacific home">
             <span className="brand__mark brand__mark--image">
@@ -76,17 +72,11 @@ export function SiteHeader({ departments, quoteCount, theme, onToggleTheme, onOp
               <span className="brand__sub">Hospitality supply marketplace</span>
             </span>
           </a>
-          <div className="nav__links">
-            <button
-              type="button"
-              className="nav__catalog-trigger"
-              onClick={() => setMenuOpen((value) => !value)}
-              ref={triggerRef}
-              aria-controls="catalog-department-menu"
-              aria-expanded={menuOpen}
-            >
-              Catalog
-            </button>
+          <button type="button" className="nav__menu-toggle" ref={triggerRef}
+            onClick={() => setMenuOpen(open => !open)} aria-controls="site-navigation-links" aria-expanded={menuOpen}>
+            Menu
+          </button>
+          <div className="nav__links" id="site-navigation-links" ref={linksRef} data-open={menuOpen}>
             <a href="/catalog#brands" onClick={closeMenu}>Brands</a>
             <a href="/catalog#service" onClick={closeMenu}>Service</a>
             <a href="/account" onClick={closeMenu}>Account</a>
@@ -119,36 +109,6 @@ export function SiteHeader({ departments, quoteCount, theme, onToggleTheme, onOp
             <button type="button" className="primary-button" onClick={onOpenQuote}>
               Quote basket <ArrowRight />
             </button>
-          </div>
-        </div>
-        <div id="catalog-department-menu" className={`shell nav-menu ${menuOpen ? "is-open" : ""}`}>
-          <div className="nav-menu__main">
-            <div>
-              <span>Catalog departments</span>
-              <strong>Shop by operation area</strong>
-            </div>
-            <a className="secondary-button" href="/catalog" onClick={closeMenu}>
-              View all products
-            </a>
-          </div>
-          <div className="nav-menu__departments">
-            <a href="/wooden-furniture" onClick={closeMenu}>
-              <span>Wooden Furniture</span>
-              <small>Explore furniture, joinery and serving pieces. Choose options for a quote.</small>
-            </a>
-            {departments.map((category) => (
-              <a href={`/catalog/${category.id}#catalog`} key={category.id} onClick={closeMenu}>
-                <span>{category.label}</span>
-                <small>{category.description}</small>
-              </a>
-            ))}
-          </div>
-          <div className="nav-menu__links">
-            <a href="/catalog#brands" onClick={closeMenu}>Brands</a>
-            <a href="/catalog#service" onClick={closeMenu}>Service</a>
-            <a href="/catalog#contact" onClick={closeMenu}>Contact</a>
-            <a href="/account" onClick={closeMenu}>Account</a>
-            <button type="button" onClick={() => { closeMenu(); onOpenQuote(); }}>Quote basket</button>
           </div>
         </div>
       </nav>

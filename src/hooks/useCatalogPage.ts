@@ -1,7 +1,7 @@
 import { loadCatalogBrowseIndex, selectCatalogPage, type CatalogBrowseIndex } from "../lib/catalogBrowse";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchCatalogProducts } from "../lib/api";
-import type { CatalogProductsResponse } from "../types";
+import type { CatalogProduct, CatalogProductsResponse, ItemGroup, WebsiteCategory } from "../types";
 
 type CatalogPage = { path: string; data: CatalogProductsResponse };
 export type CatalogSeed = CatalogPage & {
@@ -10,7 +10,40 @@ export type CatalogSeed = CatalogPage & {
   category: string;
   categories: string;
   expires: number;
+  starters?: {
+    counts: { departmentCounts: Record<string, number>; groupCounts: Record<string, number> };
+    departments: WebsiteCategory[];
+    groups: ItemGroup[];
+    pages: Map<string, CatalogPage>;
+  };
 };
+
+type StarterPayload = { offers: CatalogProduct[]; pages: { path: string; items: number[]; total: number }[];
+  groups: ItemGroup[]; departments: WebsiteCategory[]; departmentCounts?: Record<string, number> };
+
+function readStarters(payload?: StarterPayload): CatalogSeed["starters"] {
+  if (!payload || ![payload.departments, payload.groups, payload.pages, payload.offers].every(Array.isArray)) return;
+  const pages = new Map<string, CatalogPage>();
+  for (const { path, items, total } of payload.pages) {
+    if (!path.startsWith("/api/catalog/products?") || !Number.isSafeInteger(total) || total < 0 ||
+      !Array.isArray(items) || items.length !== Math.min(12, total) ||
+      !items.every(i => Number.isInteger(i) && payload.offers[i]?.sku && payload.offers[i]?.uom)) return;
+    pages.set(path, { path, data: { page: 1, pageSize: 12, total, products: items.map(i => payload.offers[i]) } });
+  }
+  const counts = { departmentCounts: payload.departmentCounts || {},
+    groupCounts: Object.fromEntries(payload.groups.map(group => [group.name, group.itemCount])) };
+  return { pages, counts, departments: payload.departments, groups: payload.groups };
+}
+
+export function useFreshCatalogSeed(seed: CatalogSeed | null) {
+  const [expired, setExpired] = useState<CatalogSeed | null>(null);
+  useEffect(() => {
+    if (!seed) return;
+    const timer = window.setTimeout(() => setExpired(seed), Math.max(0, seed.expires - performance.now()));
+    return () => window.clearTimeout(timer);
+  }, [seed]);
+  return seed && expired !== seed && performance.now() < seed.expires ? seed : null;
+}
 
 export function readCatalogSeed(): CatalogSeed | null {
   if (typeof document === "undefined") return null;
@@ -25,7 +58,7 @@ export function readCatalogSeed(): CatalogSeed | null {
       !Number.isFinite(seed.result.total) || !Number.isFinite(seed.maxAgeMs)) return null;
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     return {
-      path: seed.apiPath, data: seed.result, documentPath: seed.documentPath,
+      path: seed.apiPath, data: seed.result, documentPath: seed.documentPath, starters: readStarters(seed.starters),
       category: seed.category, departmentId: seed.departmentId, categories: seed.categories,
       expires: (nav?.responseStart ?? 0) + Math.max(0, Math.min(15_000, seed.maxAgeMs))
     };
@@ -83,17 +116,15 @@ export function useCatalogPage(path: string, seed: CatalogSeed | null, attempt: 
   const [remote, setRemote] = useState<CatalogPage | null>(null);
   const search = Boolean(path && new URLSearchParams(path.split("?")[1]).get("q"));
   const local = useMemo(() => index && (!error || search) ? selectCatalogPage(index, path) : null, [index, error, search, path]);
-  const initialPageRequested = useRef(Boolean(seed));
+  const first = !index && !error && seed
+    ? (seed.path === path ? seed : seed.starters?.pages.get(path)) : null;
   const [initialPath, setInitialPath] = useState("");
   useEffect(() => {
-    if (!path || index || search || error || initialPageRequested.current) return;
+    if (!path || index || search || error || first) return;
     // A slow index must not hold up the first twelve cards when HTML had no preview.
-    const timer = window.setTimeout(() => {
-      initialPageRequested.current = true;
-      setInitialPath(path);
-    }, 1500);
+    const timer = window.setTimeout(() => setInitialPath(path), 1500);
     return () => window.clearTimeout(timer);
-  }, [path, index, search, error]);
+  }, [path, index, search, error, first]);
   const needsRemote = Boolean(path && !search && (error || (!index && path === initialPath)));
   useEffect(() => {
     if (!needsRemote) return;
@@ -107,12 +138,12 @@ export function useCatalogPage(path: string, seed: CatalogSeed | null, attempt: 
   }, [path, needsRemote, attempt]);
 
   const page = useMemo(() => local ? { path, data: local }
-    : needsRemote && remote?.path === path ? remote : null, [local, path, needsRemote, remote]);
+    : needsRemote && remote?.path === path ? remote : first || null, [local, path, needsRemote, remote, first]);
   useEffect(() => { if (page) setLastPage(page); }, [page]);
-  const first = seed?.path === path && lastPage === seed && performance.now() < seed.expires ? seed : null;
   const state = search && error && local ? "cached"
-    : page || (first && !(needsRemote && failed === path)) ? "ready"
+    : page ? "ready"
     : (search && error) || (needsRemote && failed === path) ? "unavailable" : "loading";
-  const counts = index && !error ? { groupCounts: index.groupCounts, departmentCounts: index.departmentCounts } : null;
-  return { displayed: page || first || lastPage, state, counts } as const;
+  const counts = error ? null : index ? { groupCounts: index.groupCounts, departmentCounts: index.departmentCounts }
+    : seed?.starters?.counts ?? null;
+  return { displayed: page || lastPage, state, counts } as const;
 }

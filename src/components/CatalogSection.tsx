@@ -31,6 +31,7 @@ type CatalogSectionProps = {
   onRetry: () => void;
   onClear: () => void;
   onToggleFilters: () => void;
+  departmentHref: (id: string) => string | null;
   onDepartmentChange: (categoryId: string) => void;
   onCategoryChange: (category: string) => void;
   onSearchChange: (value: string) => void;
@@ -61,7 +62,7 @@ export function CatalogSection({
   suggestionsLoading,
   onRetry, onClear,
   onToggleFilters,
-  onDepartmentChange,
+  departmentHref, onDepartmentChange,
   onCategoryChange,
   onSearchChange,
   onSortChange,
@@ -156,24 +157,20 @@ export function CatalogSection({
         <aside className="catalog-sidebar" aria-label="Catalog filters">
           <div className="catalog-sidebar__head" id="department-filter-heading">Departments</div>
           <div className="department-choices" role="group" aria-labelledby="department-filter-heading">
-            <button className="catalog-nav-button" type="button" aria-pressed={allProductsSelected}
-              onClick={() => onDepartmentChange("")}>
-              <span>All products</span>
-            </button>
-            {visibleCategories.map(department => (
-              <div className="catalog-nav-group" key={department.id}>
-                <button
-                  className="catalog-nav-button"
-                  type="button"
-                  aria-pressed={activeWebsiteCategory === department.id}
-                  disabled={Boolean(counts) && !department.availableItemGroups.length}
-                  onClick={() => onDepartmentChange(department.id)}
-                >
-                  <span>{department.label}</span>
-                  <strong>{departmentCounts?.[department.id]?.toLocaleString()}</strong>
-                </button>
-              </div>
-            ))}
+            {[{ id: "", label: "All products" }, ...visibleCategories].map(department => {
+              const href = departmentHref(department.id);
+              const active = department.id ? activeWebsiteCategory === department.id : allProductsSelected;
+              return <a className="catalog-nav-button" key={department.id} href={href || undefined}
+                aria-current={active ? "page" : undefined} aria-disabled={href ? undefined : true}
+                onClick={event => {
+                  if (!href || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                  event.preventDefault();
+                  onDepartmentChange(department.id);
+                }}>
+                <span>{department.label}</span>
+                {department.id && <strong>{departmentCounts?.[department.id]?.toLocaleString()}</strong>}
+              </a>;
+            })}
           </div>
           {categoryChoices.length > 0 && (
             <div className="catalog-sidebar__groups" role="group" aria-label={categoryHeading}>

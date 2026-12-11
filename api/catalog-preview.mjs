@@ -1,9 +1,50 @@
-import { catalogRouteMap, parseCatalogLocation, resolveCatalogSelection } from "../src/lib/catalogNavigation.mjs";
+import { catalogActionPath, catalogRouteMap, parseCatalogLocation, resolveCatalogSelection } from "../src/lib/catalogNavigation.mjs";
 import { selectCatalogPage } from "../src/lib/catalogSelection.mjs";
 import { productPhotoUrl } from "../src/lib/productPhoto.js";
 import { escapeHtml } from "./public-navigation.mjs";
 
 const cardSizes = "(max-width: 680px) 95vw, (max-width: 1100px) 43vw, 24vw";
+
+// Links remain usable while the application or the public index is downloading.
+export function catalogDepartmentMenu(departments, documentPath) {
+  const parsed = documentPath ? parseCatalogLocation(documentPath) : null;
+  const links = [{ id: "", label: "All products" }, ...departments].map(({ id, label }) => {
+    const href = catalogActionPath(null, documentPath || "/catalog", { type: "department", id });
+    const current = parsed && (parsed.categorySlug || "") === id;
+    return '<a class="catalog-nav-button" href="' + escapeHtml(href || "/catalog") + '"' +
+      (current ? ' aria-current="page"' : "") + '>' + escapeHtml(label) + '</a>';
+  });
+  return '<nav class="catalog-preview-menu" aria-label="Departments"><strong>Departments</strong>' + links.join("") + '</nav>';
+}
+
+const firstPages = new WeakMap();
+function departmentPages(index, routes) {
+  const cached = firstPages.get(index);
+  if (cached) return cached;
+  const offers = [];
+  const ids = new Map();
+  const pages = [];
+  const departments = index.departments;
+  for (const department of [{ id: "" }, ...departments]) {
+    const selection = resolveCatalogSelection(routes, "/catalog" + (department.id ? "/" + department.id : ""));
+    if (!selection) continue;
+    const params = new URLSearchParams({ page: "1", pageSize: "12" });
+    if (selection.categories) params.set("categories", selection.categories);
+    params.set("sort", department.id ? "featured" : "popular");
+    const path = "/api/catalog/products?" + params;
+    const page = selectCatalogPage(index, path);
+    const items = page.products.map(product => {
+      let offset = ids.get(product);
+      if (offset === undefined) { offset = offers.length; ids.set(product, offset); offers.push(product); }
+      return offset;
+    });
+    pages.push({ path, total: page.total, items });
+  }
+  const groups = index.groups.map(({ name, parent, isGroup, itemCount }) => ({ name, parent, isGroup, itemCount }));
+  const starters = { offers, pages, groups, departments, departmentCounts: index.departmentCounts };
+  firstPages.set(index, starters);
+  return starters;
+}
 
 // This fragment receives only the public document path. Never forward a visitor's cookies or account headers.
 export async function catalogPreview(documentPath, getRoutes, loadPage, readIndex) {
@@ -11,11 +52,9 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
   const parsed = parseCatalogLocation(documentPath);
   if (!parsed?.validQuery) return "";
   const q = parsed.search.trim();
-  const snapshot = q ? await readIndex() : null;
-  let routes = null;
-  if (parsed.categorySlug) {
-    routes = snapshot ? catalogRouteMap(snapshot.index.groups, snapshot.index.departments) : await getRoutes();
-  }
+  const snapshot = readIndex ? await readIndex().catch(() => null) : null;
+  if (q && !snapshot) return "";
+  const routes = snapshot ? catalogRouteMap(snapshot.index.groups, snapshot.index.departments) : parsed.categorySlug ? await getRoutes() : null;
   const route = resolveCatalogSelection(routes, documentPath);
   if (!route) return "";
   const sort = parsed.sort || (q || route.category || route.departmentId ? "featured" : "popular");
@@ -31,7 +70,8 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
     ? { result: selectCatalogPage(snapshot.index, apiPath), expiresAt: snapshot.expiresAt }
     : await loadPage(Object.fromEntries(params));
   if (!result || !Array.isArray(result.products) || !Number.isSafeInteger(result.total) || result.total < 0 || expiresAt <= Date.now()) return "";
-  const seed = { documentPath, apiPath, ...route, result, maxAgeMs: expiresAt - Date.now() };
+  const starters = snapshot ? departmentPages(snapshot.index, routes) : undefined;
+  const seed = { documentPath, apiPath, ...route, result, starters, maxAgeMs: expiresAt - Date.now() };
   const cards = result.products.map((product, index) => {
     const target = "/products/" + encodeURIComponent(product.sku) + "?" + new URLSearchParams({ uom: product.uom });
     const src = productPhotoUrl(product, 480);
@@ -48,6 +88,7 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
   const heading = route.category || route.label || "Commercial catalog";
   const listing = cards ? '<div class="product-grid">' + cards + '</div>'
     : '<p role="status">No matching offers on this catalog page.</p>';
-  return '<main data-catalog-preview class="shell section"><h1>' + escapeHtml(heading) + '</h1>' + listing +
+  const menu = starters ? catalogDepartmentMenu(starters.departments.filter(d => d.itemGroups.length), documentPath) : "";
+  return '<main data-catalog-preview class="shell section"><h1>' + escapeHtml(heading) + '</h1><div class="catalog-preview-layout">' + menu + listing + '</div>' +
     '</main><template id="catalog-initial-data">' + escapeHtml(JSON.stringify(seed)) + '</template>';
 }

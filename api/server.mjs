@@ -737,5 +737,6 @@ installPublicNavigation(app, publishedCatalogSkus, undefined, getCatalogProductB
 startApiPool();
 await assertWebsiteMigrationsApplied();
 app.listen(port, () => {
+  readBrowseSnapshot.startWarmup();
   logEvent("info", "api_started", { port, migrations: websiteMigrationIds() });
 });

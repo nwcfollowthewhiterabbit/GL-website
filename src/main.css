@@ -354,8 +354,7 @@ textarea:focus-visible {
   font-size: 14px;
 }
 
-.nav__links a,
-.nav__catalog-trigger {
+.nav__links a {
   display: inline-flex;
   align-items: center;
   min-height: 36px;
@@ -367,124 +366,12 @@ textarea:focus-visible {
   font-weight: 700;
 }
 
-.nav__links a:hover,
-.nav__catalog-trigger:hover,
-.nav__catalog-trigger[aria-expanded="true"] {
+.nav__links a:hover {
   background: var(--panel-soft);
   color: var(--leaf-dark);
 }
 
-.nav-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  z-index: 35;
-  display: none;
-  max-height: calc(100vh - 118px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 0 14px;
-  transform: translateX(-50%);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(46, 111, 74, 0.28) transparent;
-}
-
-.nav-menu.is-open {
-  display: grid;
-  gap: 14px;
-}
-
-.nav-menu::-webkit-scrollbar {
-  width: 8px;
-}
-
-.nav-menu::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(46, 111, 74, 0.24);
-}
-
-.nav-menu__main {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background:
-    linear-gradient(180deg, var(--panel), var(--cream)),
-    var(--panel);
-  box-shadow: var(--shadow);
-}
-
-.nav-menu__main div {
-  display: grid;
-  gap: 4px;
-}
-
-.nav-menu__main span {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.nav-menu__main strong {
-  color: var(--ink);
-  font-size: 20px;
-}
-
-.nav-menu__departments {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.nav-menu__departments a {
-  display: grid;
-  gap: 8px;
-  min-height: 116px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel-glass-strong);
-  color: var(--ink);
-  box-shadow: 0 10px 24px rgba(23, 35, 27, 0.05);
-}
-
-.nav-menu__departments a:hover {
-  border-color: rgba(46, 111, 74, 0.34);
-  box-shadow: 0 16px 38px rgba(23, 35, 27, 0.1);
-}
-
-.nav-menu__departments span {
-  font-size: 16px;
-  font-weight: 900;
-}
-
-.nav-menu__departments small {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.nav-menu__links {
-  display: none;
-  gap: 8px;
-}
-
-.nav-menu__links a,
-.nav-menu__links button {
-  display: flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--ink);
-  font-weight: 800;
-}
+.nav__menu-toggle { display: none; }
 
 .icon-button,
 .primary-button,
@@ -973,6 +860,29 @@ textarea:focus-visible {
   box-shadow: 0 12px 26px rgba(21, 59, 40, 0.16);
 }
 
+#root:has(> [data-catalog-fallback]) { display: flex; flex-direction: column; }
+[data-catalog-fallback] { order: -1; }
+[data-catalog-preview]:has(.catalog-preview-menu) ~ [data-catalog-fallback] {
+  display: none;
+}
+
+@media (min-width: 901px) {
+  .catalog-preview-layout:has(> .catalog-preview-menu) {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+}
+.catalog-preview-menu { display: grid; gap: 4px; padding: 12px; }
+.catalog-nav-button { text-decoration: none; }
+.catalog-nav-button[aria-disabled="true"] { opacity: .55; }
+
+@media (max-width: 900px) {
+  .catalog-preview-menu { display: flex; align-items: center; overflow-x: auto; }
+  .catalog-preview-menu > * { width: auto; flex: none; }
+}
+
 .catalog-layout {
   position: relative;
   display: grid;
@@ -1058,7 +968,7 @@ textarea:focus-visible {
   }
 }
 
-.catalog-nav-button[aria-pressed="true"],
+.catalog-nav-button[aria-current="page"],
 .catalog-subcategory[aria-pressed="true"] {
   background: var(--leaf-action);
   border-color: var(--leaf-action);
@@ -3848,10 +3758,6 @@ textarea:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .nav-menu__departments {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .catalog-layout {
     grid-template-columns: 1fr;
   }
@@ -3980,14 +3886,35 @@ textarea:focus-visible {
     font-size: 38px;
   }
 
-  .nav__links > a {
-    display: none;
+  .nav__menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font-weight: 700;
   }
 
-  .nav-menu__links {
+  .nav__links { display: none; }
+  .nav__links[data-open="true"] {
+    position: absolute;
+    top: 100%;
+    right: max(12px, calc((100% - 1180px) / 2));
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    min-width: 170px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
   }
+
+  .nav__links a { min-height: 44px; }
+
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4015,12 +3942,6 @@ textarea:focus-visible {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
-  }
-
-  .nav__catalog-trigger {
-    min-height: 42px;
-    border: 1px solid var(--line);
-    background: var(--panel);
   }
 
   .nav__actions {
@@ -4232,7 +4153,6 @@ textarea:focus-visible {
   .account-lookup,
   .filter-panel,
   .product-grid,
-  .nav-menu__departments,
   .erp-grid,
   .diagnostic-grid,
   .brand-strip,
@@ -4245,39 +4165,6 @@ textarea:focus-visible {
   }
 
 
-
-  .nav-menu__main {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .nav-menu {
-    top: calc(100% + 6px);
-    max-height: calc(100vh - 184px);
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--panel);
-    box-shadow: var(--shadow);
-  }
-
-  .nav-menu__departments {
-    gap: 4px;
-  }
-
-  .nav-menu__departments a {
-    min-height: 42px;
-    align-content: center;
-    padding: 8px 12px;
-  }
-
-  .nav-menu__departments small {
-    display: none;
-  }
-
-  .nav-menu__links {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 
   .final-cta h2 {
     font-size: 30px;

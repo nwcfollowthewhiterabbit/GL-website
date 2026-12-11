@@ -3,17 +3,17 @@ import express from "express";
 import { assembleBrowseIndex, browseIndexResponse, createBrowseSnapshot } from "../api/browse-index.mjs";
 
 const product = (sku, uom, category) => ({ sku, uom, category, name: sku, quantity: 3, availability: "available" });
-const products = [product("CUP", "Each", "Mugs"), product("CUP", "Case", "Mugs"), product("PAN", "Each", "Pans")];
-const orders = { featured: [2, 1, 0], name_asc: [0, 1, 2], name_desc: [2, 0, 1] };
-const allGroups = [["Kitchen", null], ["Mugs", "Kitchen"], ["Pans", "Kitchen"]].map(([name, parent]) =>
-  ({ name, parent, itemCount: 3, showOnStorefront: true }));
+const products = [product("CUP", "Each", "Mugs"), product("CUP", "Case", "Mugs"), product("PAN", "Each", "Pans"), product("BOARD", "Each", "Kitchen")];
+const orders = { featured: [2, 1, 0, 3], name_asc: [3, 0, 1, 2], name_desc: [2, 0, 1, 3] };
+const allGroups = [["Kitchen", null], ["Mugs", "Kitchen"], ["Pans", "Kitchen"], ["Empty", null]].map(([name, parent]) =>
+  ({ name, parent, showOnStorefront: true }));
 const fixture = assembleBrowseIndex({ products, orders }, allGroups,
   [{ id: "table", label: "Tableware", itemGroups: ["Mugs", "Mugs", "missing"] }]);
 assert.deepEqual(fixture.departments[0].itemGroups, ["Mugs"]);
 assert.deepEqual(fixture.departmentCounts, { table: 2 });
-assert.deepEqual(fixture.groupCounts, { Kitchen: 3, Mugs: 2, Pans: 1 });
-assert.deepEqual(fixture.groupMembers.Kitchen, ["Mugs", "Pans"]);
-assert.equal(fixture.products.length, 3);
+assert.deepEqual(fixture.groupCounts, { Kitchen: 4, Mugs: 2, Pans: 1 });
+assert.deepEqual(fixture.groupMembers.Kitchen, ["Mugs", "Pans", "Kitchen"]);
+assert.equal(fixture.products.length, 4);
 
 let clock = 0;
 let loads = 0;
@@ -75,4 +75,38 @@ try {
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
 }
-console.log("Catalog index counts, shared rebuilds, content validators and failure recovery passed.");
+// A first visitor can read the verified snapshot while the API refreshes it.
+let tick = 0;
+let alarm;
+let fulfill;
+let reject;
+let revisions = 0;
+const warm = createBrowseSnapshot(() => {
+  revisions++;
+  return new Promise((yes, no) => { fulfill = yes; reject = no; });
+}, () => tick, { continuous: true, schedule(fn, ms) { alarm = { fn, at: tick + ms }; return alarm; } });
+async function fire() {
+  tick = alarm.at;
+  const { fn } = alarm;
+  alarm = undefined;
+  fn();
+  await new Promise(resolve => setImmediate(resolve));
+}
+warm.startWarmup();
+await fire();
+const firstWarm = warm();
+fulfill(fixture);
+const original = await firstWarm;
+await fire();
+assert.equal(revisions, 2);
+assert.equal(await warm(), original);
+reject(new Error("erp_offline"));
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(await warm(), original);
+tick = original.expiresAt;
+await assert.rejects(warm(), /retry_later/);
+await fire();
+const recovered = warm();
+fulfill({ ...fixture, products: [] });
+assert.notEqual((await recovered).etag, original.etag);
+console.log("Catalog index counts, shared rebuilds, prewarming, content validators and failure recovery passed.");

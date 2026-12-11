@@ -43,6 +43,18 @@ export async function getCategoryRule(category) {
 
 export const getCategoryRules = cachePublicRead(loadCategoryRules, 60_000);
 
+// The browse snapshot already owns every published selling unit. Only the
+// hierarchy and display rules need to be read from ERP for that snapshot.
+export async function getBrowseGroupMetadata() {
+  const fields = await availableCustomFields("Item Group", CATEGORY_RULE_FIELDS);
+  const columns = Object.keys(fields).map(field => `, \`${field}\``).join("");
+  const [rows] = await getErpPool().query(
+    `SELECT name, parent_item_group AS parent, is_group${columns} FROM \`tabItem Group\`
+     ORDER BY ${fields.website_sort_order ? "IFNULL(website_sort_order, 0)," : ""} lft`
+  );
+  return rows.map(normalizeCategoryRule);
+}
+
 async function loadCategoryRules() {
   const publication = await getCatalogPublicationSql();
   const fields = await availableCustomFields("Item Group", CATEGORY_RULE_FIELDS);
