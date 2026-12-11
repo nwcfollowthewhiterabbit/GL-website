@@ -18,6 +18,7 @@ assert.match(robotsText(production), /Disallow: \/api\//);
 assert.match(robotsText(production), /Sitemap: https:\/\/greenleafpacific\.com\/sitemap.xml/);
 assert.doesNotMatch(robotsText(production), /Disallow: \/\n/);
 assert.doesNotMatch(sitemapXml(production), /testing\./);
+assert.match(sitemapXml(production), /<loc>https:\/\/greenleafpacific\.com\/<\/loc>/);
 const nginx = await readFile(new URL("../nginx.conf", import.meta.url), "utf8");
 assert.match(nginxForProfile(nginx, production), /default "index, follow"/);
 assert.match(nginxForProfile(nginx, testing), /default "noindex, nofollow, noarchive"/);

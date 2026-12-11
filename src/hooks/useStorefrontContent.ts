@@ -51,7 +51,7 @@ export function useStorefrontContent(catalogVisible: boolean) {
     websiteManufacturers as WebsiteManufacturer[]
   );
   const [customerCorner, setCustomerCorner] = useState<CustomerCornerSettings>(fallbackCustomerCornerSettings);
-  const [recommendedProducts, setRecommendedProducts] = useState<CatalogProduct[]>([]);
+  const [featured, setFeatured] = useState<{ source: string; products: CatalogProduct[] } | null>(null);
   const [sources, setSources] = useState<StorefrontContentSources>(initialSources);
 
   useEffect(() => {
@@ -117,8 +117,8 @@ export function useStorefrontContent(catalogVisible: boolean) {
   useEffect(() => {
     if (!catalogVisible) return;
     let active = true;
-    fetchFeaturedCatalogProducts(8).then((products) => {
-      if (active) setRecommendedProducts(products);
+    fetchFeaturedCatalogProducts(8).then((result) => {
+      if (active) setFeatured(result);
     }).catch(() => {});
     return () => { active = false; };
   }, [catalogVisible]);
@@ -136,7 +136,8 @@ export function useStorefrontContent(catalogVisible: boolean) {
     catalogs,
     manufacturers,
     customerCorner,
-    recommendedProducts,
+    recommendedProducts: featured?.products || [],
+    homeProducts: featured?.source === "erp_website_featured_product" ? featured.products.slice(0, 4) : [],
     sources
   };
 }

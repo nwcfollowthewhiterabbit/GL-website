@@ -88,8 +88,7 @@ export async function fetchRelatedCatalogProducts(sku: string, limit = 4) {
 
 export async function fetchFeaturedCatalogProducts(limit = 8) {
   const search = new URLSearchParams({ limit: String(limit) });
-  const data = await getJson<{ source: string; products: CatalogProduct[] }>(`/api/catalog/featured?${search.toString()}`);
-  return data.products || [];
+  return getJson<{ source: string; products: CatalogProduct[] }>(`/api/catalog/featured?${search.toString()}`);
 }
 
 export async function fetchItemGroups() {

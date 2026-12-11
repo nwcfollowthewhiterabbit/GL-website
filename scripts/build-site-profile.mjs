@@ -10,9 +10,11 @@ const indexedShell = shell.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/
 const returnShell = indexedShell.replace(`<meta name="robots" content="${profile.robots}">`,
   '<meta name="robots" content="noindex, nofollow, noarchive">')
   .replace("<head>", '<head><meta name="referrer" content="no-referrer">');
+await mkdir("dist/home", { recursive: true });
 await mkdir("dist/payment", { recursive: true });
 await mkdir("dist/catalog", { recursive: true });
 await Promise.all([
+  writeFile("dist/home/index.html", indexedShell.replace("</head>", `<link rel="canonical" href="${profile.publicSiteUrl}/"></head>`)),
   writeFile("dist/payment/index.html", returnShell),
   writeFile("dist/catalog/index.html", indexedShell.replace("</head>", `<link rel="canonical" href="${profile.publicSiteUrl}/catalog"></head>`)),
   writeFile("dist/index.html", indexedShell),

@@ -1,5 +1,5 @@
 export type StorefrontRoute =
-  | { view: "catalog"; categorySlug?: string; itemGroupSlug?: string; search?: string }
+  | { view: "catalog"; home?: true; categorySlug?: string; itemGroupSlug?: string; search?: string }
   | { view: "product"; sku: string; uom?: string }
   | { view: "wood"; id: string; category: string; search: string }
   | { view: "account" }
@@ -104,6 +104,7 @@ export function parseStorefrontRoute(pathname = window.location.pathname, search
 
   if (path !== "/" && path !== "/catalog") return { view: "not-found" };
 
+  if (path === "/" && !searchTerm) return { view: "catalog", home: true };
   return { view: "catalog", search: searchTerm };
 }
 

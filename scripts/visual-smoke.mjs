@@ -910,6 +910,29 @@ async function main() {
     });
     assert(mobileDepartments.result.result.value, "All storefront departments must be reachable in the mobile menu");
 
+    await page.send("Page.navigate", { url: `${baseUrl}/` });
+    await waitForSelector(page.send, ".home-furniture");
+    const selection = await fetch(`${baseUrl}/api/catalog/featured?limit=8`).then(response => response.json());
+    const expected = selection.source === "erp_website_featured_product" ? selection.products.slice(0, 4) : [];
+    if (expected.length) await waitForSelector(page.send, ".home-product");
+    const home = await page.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const feature = document.querySelector(".hero + .home-collection");
+        return {
+          skus: [...feature.querySelectorAll(".home-product")].map(link => decodeURIComponent(new URL(link.href).pathname.slice("/products/".length))),
+          furniture: feature.querySelector(".home-furniture").getAttribute("href"),
+          beforeCatalog: Boolean(feature.compareDocumentPosition(document.querySelector("#catalog")) & Node.DOCUMENT_POSITION_FOLLOWING),
+          repeated: Boolean(document.querySelector(".recommended-section"))
+        };
+      })()`
+    });
+    const layout = home.result.result.value;
+    assert(layout.beforeCatalog && !layout.repeated && layout.furniture === "/wooden-furniture",
+      "Homepage must place its selection and furniture collection between the banner and catalog");
+    assert(JSON.stringify(layout.skus) === JSON.stringify(expected.map(item => item.sku)),
+      "Homepage must use the ordered ERP selection");
+
     assert(page.runtimeErrors.length === 0, `Browser runtime errors: ${page.runtimeErrors.join(" | ")}`);
 
     page.close();

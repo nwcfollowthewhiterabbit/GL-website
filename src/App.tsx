@@ -6,6 +6,7 @@ import { PaymentReturn } from "./components/InvoicePayment";
 import { AccountPage } from "./components/AccountPage";
 import { CatalogServiceBand } from "./components/CatalogServiceBand";
 import { CatalogSection } from "./components/CatalogSection";
+import { HomeCollection } from "./components/HomeCollection";
 import { HeroSection } from "./components/HeroSection";
 import { HowWeOperatePage } from "./components/HowWeOperatePage";
 import { LegacyContentSection } from "./components/LegacyContentSection";
@@ -192,7 +193,7 @@ export function App({ initialRoute }: AppProps = {}) {
           canonical.rel = "canonical";
           document.head.append(canonical);
         }
-        const path = route.view === "about" ? "/about-us" : route.view === "policy" ? "/" + route.policy : location.pathname.replace(/\/+$/, "") || "/catalog";
+        const path = route.view === "about" ? "/about-us" : route.view === "policy" ? "/" + route.policy : location.pathname.replace(/\/+$/, "") || "/";
         const url = new URL(path, origin);
         if (route.view === "wood" && route.id) url.searchParams.set("id", route.id);
         canonical.href = url.href;
@@ -632,6 +633,9 @@ export function App({ initialRoute }: AppProps = {}) {
       {route.view === "catalog" ? (
         <HeroSection banners={storefront.banners} />
       ) : null}
+      {route.view === "catalog" && route.home && (
+        <HomeCollection products={storefront.homeProducts} />
+      )}
       {route.view === "policy" ? (
         <PolicyPage policy={route.policy} />
       ) : route.view === "how-we-operate" ? (
@@ -720,7 +724,7 @@ export function App({ initialRoute }: AppProps = {}) {
           <CatalogServiceBand onOpenQuote={() => setQuoteOpen(true)} />
         </>
       )}
-      {route.view === "catalog" ? (
+      {route.view === "catalog" && !route.home ? (
         <RecommendedProductsSection products={storefront.recommendedProducts} onSelectProduct={openProductPreview} />
       ) : null}
       {route.view === "catalog" ? <LegacyContentSection manufacturers={storefront.manufacturers} /> : null}

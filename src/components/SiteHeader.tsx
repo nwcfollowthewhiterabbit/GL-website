@@ -67,7 +67,7 @@ export function SiteHeader({ departments, quoteCount, theme, onToggleTheme, onOp
 
       <nav className="nav" ref={navRef}>
         <div className="shell nav__inner">
-          <a className="brand" href="/catalog">
+          <a className="brand" href="/" aria-label="Green Leaf Pacific home">
             <span className="brand__mark brand__mark--image">
               <img src={legacyBrand.logo} alt="" />
             </span>

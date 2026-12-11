@@ -141,6 +141,12 @@ after reviewing your quotation. The website does not request card details.
 Send the page, document reference, time, expected result, actual result and a
 screenshot without passwords, cookies or card details to Green Leaf support.
 
+## Homepage selection
+
+Open any featured product below the homepage banner to see its selling unit and request a quote. Choose **Wooden furniture made to order** to browse the separate collection.
+
+In ERP, use **Website Featured Product** to enable items and set their sort order. The homepage shows up to four published selections in that order.
+
 ## Website Control Center in ERP
 
 Open **Website Control Center** from ERP to maintain menu sections, homepage

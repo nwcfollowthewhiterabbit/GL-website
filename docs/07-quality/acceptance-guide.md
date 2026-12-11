@@ -14,6 +14,7 @@
 3. Basket validates required customer fields and SKU lines.
 4. Successful request returns one ERP Quotation reference.
 5. Repeat with the same idempotency marker does not create a duplicate.
+6. On the homepage, compare the four links beneath the banner to the ordered ERP selections. Open a product and confirm its selling unit, then open the separate made-to-order furniture collection. An empty selection leaves the collection link available. The catalog and search retain their ordinary layout.
 
 ## Customer account
 
