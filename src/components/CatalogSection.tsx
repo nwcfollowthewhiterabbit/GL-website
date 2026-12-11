@@ -1,5 +1,5 @@
 import { ProductPhoto } from "./ProductPhoto";
-import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Clock3, Layers3, Search, ShoppingCart, X } from "lucide-react";
 import { availabilityLabel, availabilityTone, plainTextDescription, offerKey, sellingUnitLabel, productPlaceholder, purchaseFlowLabel } from "../lib/catalog";
 import { fetchWoodCollection } from "../lib/api";
@@ -7,7 +7,6 @@ import { searchWood, woodPath } from "../lib/wood";
 import type { WoodProduct, CatalogFacets, CatalogProduct, CatalogReference, CatalogSuggestion, ItemGroup, WebsiteCategory } from "../types";
 
 type WebsiteCategoryView = WebsiteCategory & {
-  itemCount: number;
   availableItemGroups: string[];
 };
 
@@ -15,7 +14,7 @@ type CatalogSectionProps = {
   reference: CatalogReference | null;
   catalogState: "loading" | "ready" | "unavailable";
   products: CatalogProduct[];
-  itemGroups: ItemGroup[];
+  counts: { departmentCounts: Record<string, number>; groupCounts: Record<string, number> } | null;
   visibleCategories: WebsiteCategoryView[];
   topFacetGroups: ItemGroup[];
   activeCategory: string;
@@ -31,9 +30,6 @@ type CatalogSectionProps = {
   suggestionsLoading: boolean;
   onRetry: () => void;
   onClear: () => void;
-  onDepartmentIntent: (id: string) => void;
-  onCategoryIntent: (name: string) => void;
-  onPageIntent: (page: number) => void;
   onToggleFilters: () => void;
   onDepartmentChange: (categoryId: string) => void;
   onCategoryChange: (category: string) => void;
@@ -50,7 +46,7 @@ export function CatalogSection({
   reference,
   catalogState,
   products,
-  itemGroups,
+  counts,
   visibleCategories,
   topFacetGroups,
   activeCategory,
@@ -64,7 +60,7 @@ export function CatalogSection({
   catalogFacets,
   searchSuggestions: standardSuggestions,
   suggestionsLoading,
-  onRetry, onClear, onDepartmentIntent, onCategoryIntent, onPageIntent,
+  onRetry, onClear,
   onToggleFilters,
   onDepartmentChange,
   onCategoryChange,
@@ -101,32 +97,15 @@ export function CatalogSection({
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const activeDepartment = visibleCategories.find((category) => category.id === activeWebsiteCategory);
-  const activeLabel = activeCategory || activeDepartment?.label || "All products";
   const hasActiveFilters = Boolean(activeCategory || activeWebsiteCategory || searchTerm || sort !== "popular");
   const changing = catalogState !== "ready";
   const activeItemGroupNames = new Set(activeDepartment?.availableItemGroups || []);
-  const itemGroupByName = new Map(itemGroups.map((group) => [group.name, group]));
-  const sidebarGroups = activeDepartment
-    ? activeDepartment.availableItemGroups
-        .map((name) => itemGroupByName.get(name))
-        .filter((group): group is ItemGroup => Boolean(group))
-        .sort((a, b) => b.itemCount - a.itemCount)
-    : topFacetGroups.slice(0, 18);
-  const subcategoryButtons = activeDepartment ? (
-    <div className="catalog-nav-subcategories" aria-label={`${activeDepartment.label} subcategories`}>
-      {sidebarGroups.map((group) => (
-        <button
-          className={`catalog-subcategory ${activeCategory === group.name ? "is-active" : ""}`}
-          key={group.name}
-          {...intent(() => onCategoryIntent(group.name))}
-          onClick={() => onCategoryChange(group.name)}
-        >
-          <span>{group.name}</span>
-          <strong>{group.itemCount.toLocaleString()}</strong>
-        </button>
-      ))}
-    </div>
-  ) : null;
+  const groupNames = activeDepartment?.availableItemGroups ?? topFacetGroups.slice(0, 18).map(group => group.name);
+  const categoryChoices = activeCategory && !groupNames.includes(activeCategory) ? [activeCategory, ...groupNames] : groupNames;
+  const categoryHeading = activeDepartment ? `Categories in ${activeDepartment.label}` : "Product categories";
+  // Counts cover a whole filter. Search results have their own exact total.
+  const departmentCounts = searching ? undefined : counts?.departmentCounts;
+  const groupCounts = searching ? undefined : counts?.groupCounts;
   const shouldShowSuggestions = suggestionsOpen && searchTerm.trim().length >= 1 && catalogState !== "unavailable";
   const pageWindow = paginationWindow(page, totalPages);
 
@@ -140,14 +119,19 @@ export function CatalogSection({
     onSelectSuggestion(suggestion);
   }
 
-  function intent(callback: () => void) {
-    return {
-      onPointerMove: (event: PointerEvent<HTMLButtonElement>) => {
-        if (event.pointerType === "mouse" && (event.movementX || event.movementY)) callback();
-      },
-      onFocus: callback,
-      onPointerDown: callback
-    };
+  function categoryButtons(className: string) {
+    return ["", ...categoryChoices].map(name => (
+      <button
+        key={name}
+        type="button"
+        className={className}
+        aria-pressed={activeCategory === name}
+        onClick={() => onCategoryChange(name)}
+      >
+        <span>{name || "All categories"}</span>
+        {name && <strong>{groupCounts?.[name]?.toLocaleString()}</strong>}
+      </button>
+    ));
   }
 
   return (
@@ -161,48 +145,33 @@ export function CatalogSection({
       </div>
 
       <div className="catalog-layout">
-        <aside
-          className="catalog-sidebar"
-          aria-label="Catalog navigation"
-        >
-          <div className="catalog-sidebar__head">
-            <span>Departments</span>
-            <strong>{activeLabel}</strong>
-          </div>
-          <button className={`catalog-nav-button ${!activeCategory && !activeWebsiteCategory ? "is-active" : ""}`} {...intent(() => onDepartmentIntent(""))} onClick={() => onDepartmentChange("")}>
-            <span>All products</span>
-            <ChevronRight size={16} />
-          </button>
-          {visibleCategories.map((category) => (
-            <div className="catalog-nav-group" key={category.id}>
-              <button
-                className={`catalog-nav-button ${activeWebsiteCategory === category.id ? "is-active" : ""}`}
-                {...intent(() => onDepartmentIntent(category.id))}
-                onClick={() => onDepartmentChange(category.id)}
-              >
-                <span>{category.label}</span>
-                {itemGroups.length > 0 && <strong>{category.itemCount.toLocaleString()}</strong>}
-              </button>
-              {activeWebsiteCategory === category.id ? subcategoryButtons : null}
-            </div>
-          ))}
-
-          {!activeDepartment ? (
-            <div className="catalog-sidebar__groups">
-              <span>Popular categories</span>
-              {sidebarGroups.map((group) => (
+        <aside className="catalog-sidebar" aria-label="Catalog filters">
+          <div className="catalog-sidebar__head" id="department-filter-heading">Departments</div>
+          <div className="department-choices" role="group" aria-labelledby="department-filter-heading">
+            <button className="catalog-nav-button" type="button" aria-pressed={!activeWebsiteCategory && !activeCategory}
+              onClick={() => onDepartmentChange("")}>
+              <span>All products</span>
+            </button>
+            {visibleCategories.map(department => (
+              <div className="catalog-nav-group" key={department.id}>
                 <button
-                  className={`catalog-subcategory ${activeCategory === group.name ? "is-active" : ""}`}
-                  key={group.name}
-                  {...intent(() => onCategoryIntent(group.name))}
-                  onClick={() => onCategoryChange(group.name)}
+                  className="catalog-nav-button"
+                  type="button"
+                  aria-pressed={activeWebsiteCategory === department.id}
+                  onClick={() => onDepartmentChange(department.id)}
                 >
-                  <span>{group.name}</span>
-                  <strong>{group.itemCount.toLocaleString()}</strong>
+                  <span>{department.label}</span>
+                  <strong>{departmentCounts?.[department.id]?.toLocaleString()}</strong>
                 </button>
-              ))}
+              </div>
+            ))}
+          </div>
+          {categoryChoices.length > 0 && (
+            <div className="catalog-sidebar__groups" role="group" aria-label={categoryHeading}>
+              <span>{categoryHeading}</span>
+              {categoryButtons("catalog-subcategory")}
             </div>
-          ) : null}
+          )}
         </aside>
 
         <div className="catalog-main">
@@ -299,19 +268,9 @@ export function CatalogSection({
                     <option key={department.id} value={department.id}>{department.label}</option>
                   ))}
                 </select>
-                <span className="filter-panel__label">Product categories</span>
-                <div className="facet-chip-row">
-                  {(activeDepartment ? sidebarGroups : topFacetGroups.slice(0, 24)).map((group) => (
-                    <button
-                      className={`facet-chip ${activeCategory === group.name ? "is-active" : ""}`}
-                      key={group.name}
-                      {...intent(() => onCategoryIntent(group.name))}
-                      onClick={() => onCategoryChange(group.name)}
-                    >
-                      <span>{group.name}</span>
-                      <strong>{group.itemCount.toLocaleString()}</strong>
-                    </button>
-                  ))}
+                <span className="filter-panel__label">{categoryHeading}</span>
+                <div className="facet-chip-row" role="group" aria-label={categoryHeading}>
+                  {categoryButtons("facet-chip")}
                 </div>
               </div>
               <div className="filter-panel__section filter-panel__section--rules">
@@ -332,6 +291,11 @@ export function CatalogSection({
               </a>
             ))}</div>
           </section>}
+          {catalogState === "ready" && (
+            <p className="catalog-result-count" role="status">
+              {activeCategory || activeDepartment?.label || "All products"} · {productCount.toLocaleString()} {productCount === 1 ? "result" : "results"}
+            </p>
+          )}
           {reference && products.length > 0 && (
             <div className="catalog-empty">
               <strong>{reference.name}</strong>
@@ -412,7 +376,7 @@ export function CatalogSection({
           )}
 
           {catalogState === "ready" && productCount > 0 && <div className="pagination">
-            <button className="pagination__arrow" {...intent(() => { if (page > 1) onPageIntent(page - 1); })} disabled={page <= 1} onClick={() => onPageChange(Math.max(1, page - 1))} aria-label="Previous page">
+            <button className="pagination__arrow" disabled={page <= 1} onClick={() => onPageChange(Math.max(1, page - 1))} aria-label="Previous page">
               Prev
             </button>
             <div className="pagination__pages" aria-label="Catalog pages">
@@ -424,7 +388,6 @@ export function CatalogSection({
                     type="button"
                     className={`pagination__page ${item === page ? "is-active" : ""}`}
                     key={item}
-                    {...intent(() => onPageIntent(item))}
                     onClick={() => onPageChange(item)}
                     aria-current={item === page ? "page" : undefined}
                   >
@@ -436,7 +399,7 @@ export function CatalogSection({
             <span className="pagination__summary">
               Page {page} of {totalPages.toLocaleString()}
             </span>
-            <button className="pagination__arrow" {...intent(() => { if (page < totalPages) onPageIntent(page + 1); })} disabled={page >= totalPages} onClick={() => onPageChange(page + 1)} aria-label="Next page">
+            <button className="pagination__arrow" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)} aria-label="Next page">
               Next
             </button>
           </div>}

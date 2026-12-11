@@ -75,7 +75,7 @@ export async function getWebsiteDepartments() {
       label: department.label || department.name,
       description: department.description || "",
       featured: Boolean(Number(department.featured || 0)),
-      itemGroups: itemGroupsByParent.get(department.name) || []
+      itemGroups: [...new Set(itemGroupsByParent.get(department.name) || [])]
     }))
   };
 }

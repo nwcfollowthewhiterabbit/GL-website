@@ -20,6 +20,7 @@ import {
   getCatalogSuggestions,
   getFeaturedCatalogProducts
 } from "./catalog-service.mjs";
+import { browseIndexResponse } from "./browse-index.mjs";
 import { catalogPreview } from "./catalog-preview.mjs";
 import { findCatalogReference, getCatalogRoutes, installPublicNavigation } from "./public-navigation.mjs";
 import { pingErpDb, startApiPool } from "./erpnext-db.mjs";
@@ -199,6 +200,8 @@ app.get("/api/catalog/summary", async (_req, res) => {
     serviceFailure(res, "erpnext_catalog_unavailable", error);
   }
 });
+
+app.get("/api/catalog/browse-index", browseIndexResponse());
 
 async function catalogPage(query) {
   const snapshot = await getCatalogPageSnapshot(query);

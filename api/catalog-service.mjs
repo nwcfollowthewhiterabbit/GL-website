@@ -219,9 +219,14 @@ export async function isPublishedProductImage(filename) {
   return false;
 }
 
-async function loadCatalogProducts(options, includeTotal = true, imagePath = null) {
+// Only the internal index builder can request a full snapshot. Public paging parameters remain bounded.
+export function getBrowseOffers() {
+  return loadCatalogProducts({ sort: "popular" }, true, null, true);
+}
+
+async function loadCatalogProducts(options, includeTotal = true, imagePath = null, browseIndex = false) {
   const page = normalizePage(options.page, 1, 1000);
-  const pageSize = normalizePage(options.pageSize, 24, 100);
+  const pageSize = browseIndex ? 20000 : normalizePage(options.pageSize, 24, 100);
   const offset = (page - 1) * pageSize;
   const q = String(options.q || "").trim().slice(0, 100);
   const category = String(options.category || "").trim().slice(0, 140);
@@ -290,10 +295,18 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
   const read = options.exactSku
     ? (sql, values) => getErpPool().execute(sql, values)
     : (sql, values) => readCatalog(sql, values, { share: !imagePath });
+  const sortField = hasItemFields.website_sort_order ? "IFNULL(i.website_sort_order, 0)" : "0";
+  const tieBreak = "i.name, (price.uom = i.sales_uom) DESC, price.uom";
+  const indexSorts = ["featured", "name_asc", "name_desc"];
+  const ranks = browseIndex ? indexSorts.map(order => {
+    const ordering = catalogOrderBy(order).replace("website_sort_order", sortField);
+    return `ROW_NUMBER() OVER (ORDER BY ${ordering}, ${tieBreak}) AS rank_${order},`;
+  }).join("\n") : "";
   const [rows] = await read(
     `
       SELECT
         ${includeTotal ? "COUNT(*) OVER () AS offer_count," : ""}
+        ${ranks}
         i.name AS sku,
         i.item_name AS name,
         i.item_group AS category,
@@ -303,7 +316,7 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
         (${publication.primaryReady}) AS primary_description_ready,
         IFNULL(stock.free_qty, 0) AS available_quantity, price.conversion_factor,
         ${hasItemFields.website_stock_display_override ? "i.website_stock_display_override" : "NULL"} AS stock_display_override,
-        ${hasItemFields.website_sort_order ? "IFNULL(i.website_sort_order, 0)" : "0"} AS website_sort_order,
+        ${sortField} AS website_sort_order,
         CASE
           WHEN IFNULL(price.price_list_rate, 0) <= 0 THEN 'hidden_no_price'
           WHEN IFNULL(stock.free_qty, 0) < price.conversion_factor * GREATEST(1, price.packing_unit) THEN 'special_order'
@@ -312,7 +325,7 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
       ${base}
       ${sort === "popular" ? "LEFT JOIN gl_storefront_purchase_frequency_90d frequency ON frequency.item_code = i.name" : ""}
       WHERE ${where.sql}
-      ORDER BY ${catalogOrderBy(sort)}, i.name, (price.uom = i.sales_uom) DESC, price.uom
+      ORDER BY ${catalogOrderBy(sort)}, ${tieBreak}
       LIMIT :limit OFFSET :offset
     `,
     params
@@ -332,13 +345,22 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
     total = Number(countRows[0]?.total || 0);
   }
 
+  if (browseIndex && rows.length !== total) throw new Error("public_catalog_index_capacity");
+  const orders = browseIndex ? Object.fromEntries(indexSorts.map(sort => {
+    const ordered = new Array(total);
+    rows.forEach((row, index) => { ordered[Number(row["rank_" + sort]) - 1] = index; });
+    return [sort, ordered];
+  })) : undefined;
+
   return {
     page,
     pageSize,
     ...(includeTotal ? { total } : {}),
     categoryRule,
+    ...(browseIndex ? { orders } : {}),
     products: rows.map((row) => {
       return {
+        ...(browseIndex && row.stock_display_override ? { stockDisplayOverride: row.stock_display_override } : {}),
         stockDisplay: row.stock_display_override || categoryRule.stockDisplay,
         sku: row.sku,
         name: withoutEmbeddedPrices(displayItemName(row.sku, sellingName(row.name || row.sku, row.sales_uom, row.uom))) || row.sku,

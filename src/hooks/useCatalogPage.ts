@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { loadCatalogBrowseIndex, selectCatalogPage, type CatalogBrowseIndex } from "../lib/catalogBrowse";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchCatalogProducts } from "../lib/api";
 import type { CatalogProductsResponse } from "../types";
 
@@ -33,68 +34,90 @@ export function readCatalogSeed(): CatalogSeed | null {
   }
 }
 
-// Only the most recent intent can supply a completed result to a subsequent click.
-// Each later visit reads from the API again. An active request can be joined.
-export function useCatalogPage(path: string, seed: CatalogSeed | null, waitForTyping: boolean, attempt: number) {
-  const [displayed, setDisplayed] = useState<CatalogPage | null>(seed);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [confirmed, setConfirmed] = useState(() => seed && seed.expires > performance.now() ? seed.path : "");
-  const initial = useRef(seed);
-  const pending = useRef(new Map<string, Promise<CatalogProductsResponse>>());
-  const intent = useRef<{
-    path: string; promise: Promise<CatalogProductsResponse>; started: number; data?: CatalogProductsResponse;
-  } | null>(null);
 
-  function request(url: string) {
-    const existing = pending.current.get(url);
-    if (existing) return existing;
-    const promise = fetchCatalogProducts(url).finally(() => pending.current.delete(url));
-    pending.current.set(url, promise);
-    return promise;
-  }
-
-  function prefetch(url: string) {
-    if (!url || url === path) return;
-    const previous = intent.current;
-    if (previous?.path === url && performance.now() - previous.started < 1500) return;
-    const promise = request(url);
-    const entry = { path: url, promise, started: performance.now() };
-    intent.current = entry;
-    void promise.then(data => {
-      if (intent.current === entry) intent.current.data = data;
-    }, () => { if (intent.current === entry) intent.current = null; });
-  }
-
+export function useCatalogBrowseIndex(visible: boolean, attempt: number) {
+  const [index, setIndex] = useState<CatalogBrowseIndex | null>(null);
+  const [error, setError] = useState(false);
   useEffect(() => {
-    setFailed(null);
-    const first = initial.current;
-    initial.current = null;
-    if (first?.path === path && performance.now() < first.expires) return;
-    setConfirmed("");
-    if (!path) return;
+    if (!visible) return;
+    let active = true;
+    let timer: number | undefined;
+    async function refresh() {
+      window.clearTimeout(timer);
+      if (document.visibilityState === "hidden") return;
+      let delay = 15_000;
+      try {
+        const snapshot = await loadCatalogBrowseIndex();
+        if (!active) return;
+        setIndex(snapshot.index);
+        setError(false);
+        delay = Math.max(1000, snapshot.expires - performance.now());
+      } catch {
+        if (active) setError(true);
+      }
+      if (active && !document.hidden) {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(refresh, delay);
+      }
+    }
+    void refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("online", refresh);
+    };
+  }, [visible, attempt]);
+  return { index, error };
+}
+
+export function useCatalogPage(path: string, seed: CatalogSeed | null, waitForTyping: boolean, attempt: number,
+  browse: ReturnType<typeof useCatalogBrowseIndex>) {
+  const [lastPage, setLastPage] = useState<CatalogPage | null>(seed);
+  const [failed, setFailed] = useState("");
+  const { index, error } = browse;
+  const local = useMemo(() => index && !error ? selectCatalogPage(index, path) : null, [index, error, path]);
+  const [remote, setRemote] = useState<CatalogPage | null>(null);
+  const search = Boolean(path && new URLSearchParams(path.split("?")[1]).get("q"));
+  const initialPageRequested = useRef(Boolean(seed));
+  const [initialPath, setInitialPath] = useState("");
+  useEffect(() => {
+    if (!path || index || search || error || initialPageRequested.current) return;
+    // A slow index must not hold up the first twelve cards when HTML had no preview.
+    const timer = window.setTimeout(() => {
+      initialPageRequested.current = true;
+      setInitialPath(path);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [path, index, search, error]);
+  const needsRemote = Boolean(path && (search || error || (!index && path === initialPath)));
+  useEffect(() => {
+    if (!needsRemote) return;
+    setRemote(null);
+    setFailed("");
     let current = true;
+    let timer: number | undefined;
     const load = () => {
-      const prepared = intent.current;
-      intent.current = null;
-      const response = prepared?.path === path && performance.now() - prepared.started < 1500
-        ? prepared.promise : request(path);
-      response.then(data => {
-        if (!current) return;
-        setDisplayed({ path, data });
-        setConfirmed(path);
+      fetchCatalogProducts(path).then(data => {
+        if (current) setRemote({ path, data });
       }, () => { if (current) setFailed(path); });
     };
-    let timer: number | undefined;
-    if (waitForTyping && !first) timer = window.setTimeout(load, 100);
+    // Keep the server-rendered results throughout the first search.
+    if (waitForTyping) timer = window.setTimeout(load, 100);
     else load();
     return () => { current = false; window.clearTimeout(timer); };
-  }, [path, waitForTyping, attempt]);
+  }, [path, needsRemote, waitForTyping, attempt]);
 
-  const prepared = intent.current;
-  if (prepared?.data && prepared.path === path && performance.now() - prepared.started < 1500) {
-    return { displayed: { path, data: prepared.data }, state: "ready", prefetch } as const;
-  }
-  const state = path && confirmed === path && displayed?.path === path ? "ready"
-    : path && failed === path ? "unavailable" : "loading";
-  return { displayed, state, prefetch } as const;
+  const page = useMemo(() => local ? { path, data: local }
+    : needsRemote && remote?.path === path ? remote : null, [local, path, needsRemote, remote]);
+  useEffect(() => { if (page) setLastPage(page); }, [page]);
+  const first = seed?.path === path && lastPage === seed && performance.now() < seed.expires ? seed : null;
+  const state = page || (first && !(needsRemote && failed === path)) ? "ready"
+    : needsRemote && failed === path ? "unavailable" : "loading";
+  const counts = index ? { groupCounts: index.groupCounts, departmentCounts: index.departmentCounts } : null;
+  return { displayed: page || first || lastPage, state, counts } as const;
 }

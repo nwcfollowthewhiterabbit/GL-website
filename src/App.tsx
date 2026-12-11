@@ -18,10 +18,10 @@ import { RecommendedProductsSection } from "./components/RecommendedProductsSect
 import { ServiceContactSection } from "./components/ServiceContactSection";
 import { SiteFooter } from "./components/SiteFooter";
 import { SiteHeader } from "./components/SiteHeader";
-import { matchedItemGroups, websiteCategoryCount } from "./data/websiteCategories";
+import { matchedItemGroups } from "./data/websiteCategories";
 import { useCustomerAccount } from "./hooks/useCustomerAccount";
 import { useStorefrontContent } from "./hooks/useStorefrontContent";
-import { type CatalogSeed, useCatalogPage } from "./hooks/useCatalogPage";
+import { type CatalogSeed, useCatalogBrowseIndex, useCatalogPage } from "./hooks/useCatalogPage";
 import { useRouteScroll } from "./hooks/useRouteScroll";
 import { useTheme } from "./hooks/useTheme";
 import {
@@ -127,7 +127,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const [deliveryLocation, setDeliveryLocation] = useState("");
   const [fijiConfirmed, setFijiConfirmed] = useState(false);
   const [quoteNotes, setQuoteNotes] = useState("");
-  const [itemGroups, setItemGroups] = useState<ItemGroup[]>([]);
+  const [fallbackGroups, setItemGroups] = useState<ItemGroup[]>([]);
   const [route, setRoute] = useState<StorefrontRoute>(() => initialRoute || parseStorefrontRoute());
   const catalogVisible = route.view === "catalog";
   const catalogRoute = route.view === "catalog" ? route : null;
@@ -150,7 +150,9 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const storefront = useStorefrontContent(catalogVisible, route.view === "catalog" && !!route.home);
   const account = useCustomerAccount(route.view === "account");
   const { theme, toggleTheme } = useTheme();
-  const websiteNavigationCategories = storefront.departments;
+  const browse = useCatalogBrowseIndex(catalogVisible, catalogAttempt);
+  const itemGroups = browse.index?.groups ?? fallbackGroups;
+  const websiteNavigationCategories = browse.index?.departments ?? storefront.departments;
 
   useEffect(() => {
     window.history.scrollRestoration = "manual";
@@ -203,7 +205,9 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const department = websiteNavigationCategories.find(entry => entry.id === slug);
   const departmentId = department?.id || (seedMatchesDocument ? seed.departmentId : "");
   const groupSlug = departmentId ? catalogRoute?.itemGroupSlug : slug;
-  const groupNames = department ? matchedItemGroups(department, itemGroups) : itemGroups.map(group => group.name);
+  const groupNames = department
+    ? itemGroups.length ? matchedItemGroups(department, itemGroups) : department.itemGroups
+    : itemGroups.length ? itemGroups.map(group => group.name) : websiteNavigationCategories.flatMap(entry => entry.itemGroups);
   const activeCategory = findCategoryBySlug(groupNames, groupSlug) || (seedMatchesDocument ? seed.category : "");
   const activeWebsiteCategory = departmentId;
   const departmentGroups = department && itemGroups.length ? matchedItemGroups(department, itemGroups).join(",")
@@ -212,14 +216,11 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const invalidCategory = unresolved && (facetsFailed || itemGroups.length > 0);
   const catalogSort = sortOverride || (slug || searchTerm.trim() ? "featured" : "popular");
 
-  function listPath(category: string, categories: string, requestedPage: number, filtered: boolean) {
-    return catalogProductsPath({
-      page: requestedPage, pageSize: PAGE_SIZE, q: searchTerm.trim(), category,
-      categories: category ? "" : categories, sort: sortOverride || (filtered || searchTerm.trim() ? "featured" : "popular")
-    });
-  }
-  const requestedList = catalogVisible && !unresolved ? listPath(activeCategory, departmentGroups, page, Boolean(slug)) : "";
-  const catalog = useCatalogPage(requestedList, seed, Boolean(searchTerm.trim()), catalogAttempt);
+  const requestedList = catalogVisible && !unresolved ? catalogProductsPath({
+    page, pageSize: PAGE_SIZE, q: searchTerm.trim(), category: activeCategory,
+    categories: activeCategory ? "" : departmentGroups, sort: catalogSort
+  }) : "";
+  const catalog = useCatalogPage(requestedList, seed, Boolean(searchTerm.trim()), catalogAttempt, browse);
   const products = catalog.displayed?.data.products || [];
   const catalogState = invalidCategory ? "unavailable" : catalog.state;
   const lastCatalogPath = useRef("/catalog");
@@ -346,21 +347,13 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const visibleCategories = useMemo(() => {
     return websiteNavigationCategories.map((category) => ({
       ...category,
-      itemCount: websiteCategoryCount(category, itemGroups),
-      availableItemGroups: matchedItemGroups(category, itemGroups)
+      availableItemGroups: itemGroups.length ? matchedItemGroups(category, itemGroups) : category.itemGroups
     }));
   }, [itemGroups, websiteNavigationCategories]);
 
-  const topFacetGroups = useMemo(() => {
-    const activeDepartment = websiteNavigationCategories.find((category) => category.id === activeWebsiteCategory);
-    if (activeDepartment) {
-      const allowed = new Set(matchedItemGroups(activeDepartment, itemGroups));
-      return itemGroups
-        .filter((group) => allowed.has(group.name) && group.itemCount > 0)
-        .sort((a, b) => b.itemCount - a.itemCount);
-    }
-    return itemGroups.filter((group) => !group.isGroup && group.itemCount > 0).sort((a, b) => b.itemCount - a.itemCount);
-  }, [activeWebsiteCategory, itemGroups, websiteNavigationCategories]);
+  const topFacetGroups = useMemo(() => itemGroups
+    .filter(group => !group.isGroup && group.itemCount > 0)
+    .sort((a, b) => b.itemCount - a.itemCount), [itemGroups]);
 
   const productCount = catalog.displayed?.data.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(productCount / PAGE_SIZE));
@@ -382,7 +375,9 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
     if (search) params.set("q", search);
     if (sort) params.set("sort", sort);
     if (nextPage > 1) params.set("page", String(nextPage));
-    const path = pathname + (params.size ? "?" + params : "") + "#catalog";
+    const fragment = catalogRoute?.home && pathname !== "/" ? "#catalog" : location.hash === "#catalog" ? "#catalog" : "";
+    const path = pathname + (params.size ? "?" + params : "") + fragment;
+    if (path === location.pathname + location.search + location.hash) return;
     if (replace) {
       window.history.replaceState({}, "", path);
       setRoute(parseStorefrontRoute(path, ""));
@@ -393,9 +388,12 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
     return department?.itemGroups.includes(category) ? departmentCategoryPath(department.id, category) : catalogPath(category);
   }
   function setCategory(category: string, search = searchTerm) {
-    changeCatalog(categoryPath(category), search, sortOverride);
+    if (category === activeCategory && search === searchTerm) return;
+    const path = !category && department ? "/catalog/" + department.id : categoryPath(category);
+    changeCatalog(path, search, sortOverride);
   }
   function setDepartment(id: string, search = searchTerm) {
+    if (id === activeWebsiteCategory && !activeCategory && search === searchTerm) return;
     changeCatalog(id ? "/catalog/" + id : "/catalog", search, sortOverride);
   }
   const currentCatalogPath = catalogRoute?.categorySlug
@@ -408,11 +406,6 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   }
   function setPage(value: number) {
     changeCatalog(currentCatalogPath, searchTerm, sortOverride, value);
-  }
-  function prefetchDepartment(id: string) {
-    const next = websiteNavigationCategories.find(entry => entry.id === id);
-    const categories = next ? matchedItemGroups(next, itemGroups).join(",") : "";
-    if (!id || categories) catalog.prefetch(listPath("", categories, 1, Boolean(id)));
   }
   function openProductPreview(product: CatalogProduct) {
     setPreviewProduct(product);
@@ -652,7 +645,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
             reference={catalogState === "ready" ? catalog.displayed?.data.reference || null : null}
             catalogState={catalogState}
             products={products}
-            itemGroups={itemGroups}
+            counts={catalog.counts}
             visibleCategories={visibleCategories}
             topFacetGroups={topFacetGroups}
             activeCategory={activeCategory}
@@ -668,9 +661,6 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
             suggestionsLoading={catalogSuggestionsLoading}
             onRetry={() => setCatalogAttempt(previous => previous + 1)}
             onClear={() => changeCatalog("/catalog", "", "")}
-            onDepartmentIntent={prefetchDepartment}
-            onCategoryIntent={name => catalog.prefetch(listPath(name, "", 1, true))}
-            onPageIntent={value => catalog.prefetch(listPath(activeCategory, departmentGroups, value, Boolean(slug)))}
             onToggleFilters={() => setFiltersOpen((value) => !value)}
             onDepartmentChange={setDepartment}
             onCategoryChange={setCategory}

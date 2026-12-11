@@ -4,7 +4,9 @@ import type { StorefrontRoute } from "../lib/routes";
 const catalogSections = new Set(["catalog", "brands", "service", "contact"]);
 
 export function useRouteScroll(route: StorefrontRoute) {
-  const scrollRoute = route.view + (typeof location === "undefined" ? "" : location.pathname);
+  // Applying a catalog filter updates its URL in place. Keep the pressed control and its viewport position.
+  const scrollRoute = route.view === "catalog" ? (route.home ? "home" : "catalog")
+    : route.view + (typeof location === "undefined" ? "" : location.pathname);
   useLayoutEffect(() => {
     let stopTracking: (() => void) | undefined;
 

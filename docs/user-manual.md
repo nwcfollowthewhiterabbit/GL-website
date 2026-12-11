@@ -45,6 +45,8 @@ Search the catalog by its full item code. Some products open a sales enquiry pag
 
 When you switch departments, search or change pages, the previous results can stay on screen briefly. The status above the cards identifies them until the new results arrive. The address bar keeps your selected filters, sort order and page, so you can return to the same view with the browser’s Back button.
 
+Choose a department to filter the offers, then choose an item group below the department list to narrow the results. **All products** clears the department and group selection. The numbers count published offers by selling unit. Department changes, sorting and pagination use the catalog already loaded in the browser. While the catalog is open, the site checks for updates. Text search also checks ERP references.
+
 **All products** starts with **Most purchased**. Products appearing on more posted sales invoices in the past 90 full Fiji calendar days come first. Each invoice counts once per item, including when the buyer orders multiple packs. You can also choose **Catalog order** or sort by name.
 
 The **Brands**, **Service** and **Contact** links open their sections of the catalog from any page.

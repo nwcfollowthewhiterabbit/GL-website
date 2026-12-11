@@ -15,8 +15,3 @@ export function matchedItemGroups(category: WebsiteCategory, itemGroups: ItemGro
   const available = itemGroupMap(itemGroups);
   return category.itemGroups.filter((name) => available.has(name));
 }
-
-export function websiteCategoryCount(category: WebsiteCategory, itemGroups: ItemGroup[]) {
-  const available = itemGroupMap(itemGroups);
-  return category.itemGroups.reduce((sum, name) => sum + (available.get(name)?.itemCount || 0), 0);
-}
