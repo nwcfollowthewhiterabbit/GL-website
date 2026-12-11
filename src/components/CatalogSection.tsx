@@ -127,7 +127,7 @@ export function CatalogSection({
       ))}
     </div>
   ) : null;
-  const shouldShowSuggestions = suggestionsOpen && searchTerm.trim().length >= 1;
+  const shouldShowSuggestions = suggestionsOpen && searchTerm.trim().length >= 1 && catalogState !== "unavailable";
   const pageWindow = paginationWindow(page, totalPages);
 
   useEffect(() => {
@@ -207,7 +207,9 @@ export function CatalogSection({
 
         <div className="catalog-main">
           <div className="catalog-tools">
-            <div className="search-shell">
+            <div className="search-shell" onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setSuggestionsOpen(false);
+            }}>
               <label className="search">
                 <Search size={18} />
                 <input
