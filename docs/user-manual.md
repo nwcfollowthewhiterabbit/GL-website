@@ -1,5 +1,11 @@
 # Green Leaf Pacific Website User Guide
 
+## Matching products
+
+Product pages and catalog previews show up to four **Pairs well with** suggestions. Select a suggestion to view its product details and selling unit.
+
+Staff can edit the pairs in [Website Related Product](https://erp.greenleafpacific.com/desk/website-related-product). **Source SKU** is the product the buyer is viewing. **Related SKU** is its complement. Enable the row and use **Sort Order** to set its position. Add a reverse row to display the pair in both directions. Each item must have a current published offer.
+
 ## Paying for a quotation and requesting a return
 
 Open [Payment security](https://testing.greenleafpacific.com/payment-security) before paying. Check the confirmed FJD total, payment method, deposit and due dates with sales. Keep card details and security codes private. Call the showroom to verify any change in payment instructions.

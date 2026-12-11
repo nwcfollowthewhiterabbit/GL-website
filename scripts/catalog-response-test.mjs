@@ -2,7 +2,7 @@ import { catalogProductImage } from "../api/catalog-product-media.mjs";
 import { withoutEmbeddedPrices } from "../api/catalog-verified-content.mjs";
 import { getAccountQuotationDetail } from "../api/account-service.mjs";
 import assert from "node:assert/strict";
-import { isPublishedProductImage, getCatalogProducts, getVisibleItemReference, getCatalogFacetInfo, getPublishedCatalogSkus } from "../api/catalog-service.mjs";
+import { isPublishedProductImage, getCatalogProducts, getRelatedCatalogProducts, getVisibleItemReference, getCatalogFacetInfo, getPublishedCatalogSkus } from "../api/catalog-service.mjs";
 import { hasCustomField, getErpPool } from "../api/erpnext-db.mjs";
 import { normalizeCategoryRule } from "../api/storefront-rules.mjs";
 
@@ -47,7 +47,17 @@ pool.execute = async (sql, params) => {
   }
   if (sql.includes("FROM `tabCustom Field`")) return [[{ name: params.fieldname }]];
   if (sql.includes("INFORMATION_SCHEMA.COLUMNS")) return [[{ COLUMN_NAME: "description" }]];
+  if (params.tableName === "gl_storefront_related_product") return [[{ TABLE_NAME: params.tableName }]];
+  if (sql.includes("FROM gl_storefront_related_product")) {
+    assert.match(sql, /source_sku = :sku AND related_sku <> source_sku/);
+    assert.match(sql, /GROUP BY related_sku\s+ORDER BY MIN\(sort_order\), related_sku/);
+    return [params.sku === "SET-FORK" ? [
+      { related_sku: "UNPUBLISHED" }, { related_sku: "SET-SPOON" }, { related_sku: "SET-KNIFE" }
+    ] : []];
+  }
   if (sql.includes("AS offer_count")) {
+    if (params?.exactSku === "UNPUBLISHED") return [[]];
+    if (params?.exactSku?.startsWith("SET-")) return [[{ ...row, sku: params.exactSku, offer_count: 2 }]];
     lookups.push({ sql, params });
     return [[row]];
   }
@@ -73,6 +83,10 @@ pool.execute = async (sql, params) => {
   throw new Error("Unexpected catalog lookup");
 };
 try {
+  assert.equal(await getRelatedCatalogProducts("UNPUBLISHED"), null);
+  assert.deepEqual(await getRelatedCatalogProducts("SET-EMPTY"), []);
+  assert.deepEqual((await getRelatedCatalogProducts("SET-FORK", 1)).map(item => item.sku), ["SET-SPOON"]);
+  assert.deepEqual((await getRelatedCatalogProducts("SET-FORK")).map(item => item.sku), ["SET-SPOON", "SET-KNIFE"]);
   await assert.rejects(hasCustomField("Item", "retry"), /temporary/);
   assert.deepEqual(await Promise.all([hasCustomField("Item", "retry"), hasCustomField("Item", "retry")]), [true, true]);
   assert.equal(metadata, 2);

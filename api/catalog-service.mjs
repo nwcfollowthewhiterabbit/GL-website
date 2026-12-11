@@ -467,6 +467,30 @@ export async function getCatalogProductBySku(sku, uom = "") {
   return result.products.length ? { ...result.products[0], sellingUnitCount: result.total } : null;
 }
 
+// Relations are directional. A public link must resolve to a current catalog offer
+// for both SKUs. Different selling units of a target share one recommendation.
+export async function getRelatedCatalogProducts(sku, limit = 4) {
+  const source = await getCatalogProductBySku(sku);
+  if (!source) return null;
+  if (!(await tableExists("gl_storefront_related_product"))) return [];
+
+  const [rows] = await readCatalog(
+    `SELECT related_sku FROM gl_storefront_related_product
+     WHERE source_sku = :sku AND related_sku <> source_sku
+     GROUP BY related_sku
+     ORDER BY MIN(sort_order), related_sku`,
+    { sku: source.sku }
+  );
+  const max = normalizePage(limit, 4, 12);
+  const products = [];
+  for (const { related_sku } of rows) {
+    const offer = await getCatalogProductBySku(related_sku);
+    if (offer) products.push(offer);
+    if (products.length === max) break;
+  }
+  return products;
+}
+
 export async function getPublishedCatalogSkus() {
   const [base, publication, hasItemFields, hasGroupFields] = await Promise.all([
     itemBaseSql({ stock: false }), getCatalogPublicationSql(),

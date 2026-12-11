@@ -31,8 +31,7 @@ import {
   fetchCatalogFacets,
   fetchCatalogProducts,
   fetchCatalogSuggestions,
-  fetchItemGroups,
-  fetchRelatedCatalogProducts
+  fetchItemGroups
 } from "./lib/api";
 import { catalogPath, departmentCategoryPath, findCategoryBySlug, parseStorefrontRoute, productPath, type StorefrontRoute } from "./lib/routes";
 import { isWoodSelection } from "./lib/wood";
@@ -144,7 +143,6 @@ export function App({ initialRoute }: AppProps = {}) {
   const [previewProduct, setPreviewProduct] = useState<CatalogProduct | null>(null);
   const [productLoading, setProductLoading] = useState(false);
   const [productUnavailable, setProductUnavailable] = useState(false);
-  const [relatedProducts, setRelatedProducts] = useState<CatalogProduct[]>([]);
   const [catalogFacets, setCatalogFacets] = useState<CatalogFacets | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [catalogSuggestions, setCatalogSuggestions] = useState<CatalogSuggestion[]>([]);
@@ -328,22 +326,17 @@ export function App({ initialRoute }: AppProps = {}) {
   useEffect(() => {
     if (route.view !== "product") {
       setProductLoading(false);
-      setRelatedProducts([]);
       return;
     }
 
     let ignore = false;
     setProductLoading(true);
     setProductUnavailable(false);
-    setRelatedProducts([]);
     fetchCatalogProduct(route.sku, route.uom)
       .then((product) => {
         if (ignore) return;
         setActiveProduct(product);
         setProductLoading(false);
-        fetchRelatedCatalogProducts(product.sku, 4)
-          .then((related) => { if (!ignore) setRelatedProducts(related); })
-          .catch(() => { /* Related products are optional. */ });
       })
       .catch((error) => {
         if (ignore) return;
@@ -685,7 +678,6 @@ export function App({ initialRoute }: AppProps = {}) {
           product={activeProduct}
           isLoading={productLoading}
           unavailable={productUnavailable}
-          relatedProducts={relatedProducts}
           onBackToCatalog={backToCatalog}
           onAddToQuote={addToQuote}
           onSelectRelated={openProductPage}
@@ -733,7 +725,7 @@ export function App({ initialRoute }: AppProps = {}) {
         <ServiceContactSection onOpenQuote={() => setQuoteOpen(true)} />
       )}
       <SiteFooter departments={websiteNavigationCategories} />
-      <ProductModal product={previewProduct} onClose={() => setPreviewProduct(null)} onAddToQuote={addToQuote} />
+      <ProductModal product={previewProduct} onClose={() => setPreviewProduct(null)} onAddToQuote={addToQuote} onSelectRelated={openProductPage} />
       <QuoteDrawer
         isOpen={quoteOpen}
         isAuthenticated={Boolean(account.session)}

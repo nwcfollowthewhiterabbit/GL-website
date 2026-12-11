@@ -1,9 +1,10 @@
+import { RelatedProducts } from "./RelatedProducts";
 import { ArrowLeft, CheckCircle2, Clock3, PackageCheck, Ruler, ShoppingCart, Tag } from "lucide-react";
 import {
   availabilityLabel,
   availabilityTone,
   plainTextDescription,
-  offerKey, orderStep, sellingUnitLabel,
+  orderStep, sellingUnitLabel,
   productImage,
   productPlaceholder,
   productSpecs
@@ -14,7 +15,6 @@ type ProductDetailPageProps = {
   product: CatalogProduct | null;
   isLoading: boolean;
   unavailable: boolean;
-  relatedProducts: CatalogProduct[];
   onBackToCatalog: () => void;
   onAddToQuote: (product: CatalogProduct) => void;
   onSelectRelated: (product: CatalogProduct) => void;
@@ -24,7 +24,6 @@ export function ProductDetailPage({
   product,
   isLoading,
   unavailable,
-  relatedProducts,
   onBackToCatalog,
   onAddToQuote,
   onSelectRelated
@@ -107,35 +106,7 @@ export function ProductDetailPage({
             </aside>
           </div>
 
-          <div className="related-products">
-            <div className="section-heading">
-              <div>
-                <h2>Related items</h2>
-                <p>Explore more products in this category.</p>
-              </div>
-            </div>
-            {relatedProducts.length ? (
-              <div className="related-products__grid">
-                {relatedProducts.map((item) => (
-                  <button className="related-product" key={offerKey(item)} onClick={() => onSelectRelated(item)}>
-                    <img
-                      src={productImage(item)}
-                      alt=""
-                      onError={(event) => {
-                        event.currentTarget.src = productPlaceholder;
-                      }}
-                    />
-                    <span>{item.name}</span>
-                    <strong>{sellingUnitLabel(item)}</strong>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="empty-state">
-                <PackageCheck size={18} /> Browse the catalog to find more products.
-              </p>
-            )}
-          </div>
+          <RelatedProducts key={product.sku} sku={product.sku} onSelect={onSelectRelated} />
         </>
       ) : (
         <div className="product-page__empty">{unavailable ? "Product details are temporarily unavailable. Please reload this page to try again." : "This product could not be found in the catalog."}</div>

@@ -1,3 +1,4 @@
+import { RelatedProducts } from "./RelatedProducts";
 import { X } from "lucide-react";
 import { useModalFocus } from "../hooks/useModalFocus";
 import { availabilityLabel, orderStep, plainTextDescription, productImage } from "../lib/catalog";
@@ -7,9 +8,10 @@ type ProductModalProps = {
   product: CatalogProduct | null;
   onClose: () => void;
   onAddToQuote: (product: CatalogProduct) => void;
+  onSelectRelated: (product: CatalogProduct) => void;
 };
 
-export function ProductModal({ product, onClose, onAddToQuote }: ProductModalProps) {
+export function ProductModal({ product, onClose, onAddToQuote, onSelectRelated }: ProductModalProps) {
   const { dialogRef, closeButtonRef } = useModalFocus(Boolean(product), onClose);
   if (!product) return null;
 
@@ -45,6 +47,7 @@ export function ProductModal({ product, onClose, onAddToQuote }: ProductModalPro
           <button className="quote-button" onClick={() => { onClose(); onAddToQuote(product); }}>
             Add to basket
           </button>
+          <RelatedProducts key={product.sku} sku={product.sku} onSelect={(item) => { onClose(); onSelectRelated(item); }} />
         </div>
       </article>
     </div>

@@ -14,6 +14,7 @@ import {
   getCatalogItemGroups,
   getCatalogQualityReport,
   getCatalogProductBySku,
+  getRelatedCatalogProducts,
   getCatalogProducts,
   getCatalogSuggestions,
   getFeaturedCatalogProducts
@@ -338,19 +339,12 @@ app.get("/api/catalog/related", async (req, res) => {
       return;
     }
 
-    const product = await getCatalogProductBySku(sku);
-    if (!product) {
+    const products = await getRelatedCatalogProducts(sku, limit);
+    if (!products) {
       res.status(404).json({ error: "product_not_found" });
       return;
     }
-
-    const result = await getCatalogProducts({
-      category: product.category,
-      pageSize: limit + 1
-    }, { includeTotal: false });
-    res.json({
-      products: result.products.filter((item) => item.sku !== sku).slice(0, limit)
-    });
+    res.json({ products });
   } catch (error) {
     serviceFailure(res, "erpnext_related_products_unavailable", error);
   }
