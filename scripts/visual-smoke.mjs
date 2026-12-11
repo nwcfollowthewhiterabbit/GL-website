@@ -235,15 +235,17 @@ async function main() {
         const categories = controls.querySelector(".catalog-filter-button").getBoundingClientRect();
         return {
           aligned: sort.width > 0 && categories.width > 0 && (sort.right <= categories.left || sort.bottom <= categories.top),
+          selectedSort: select.value,
           sortOptions: Array.from(select.options, option => option.value),
           inputCount: controls.querySelectorAll("input").length
         };
       })()`
     });
     const tabletFilters = filtersFit.result.result.value;
+    assert(tabletFilters.selectedSort === "popular", "All products must start with the most frequently purchased offers");
     assert(tabletFilters.aligned, "Tablet sorting and category controls overlap");
-    assert(tabletFilters.sortOptions.join(",") === "featured,name_asc,name_desc" && tabletFilters.inputCount === 1,
-      "Catalog controls must only offer product search, categories and name/featured sorting");
+    assert(tabletFilters.sortOptions.join(",") === "popular,featured,name_asc,name_desc" && tabletFilters.inputCount === 1,
+      "Catalog controls must only offer product search, categories and purchase frequency, catalog or name sorting");
     const desktop = await captureViewport(page.send, "catalog-desktop", {
       width: 1440,
       height: 1200,

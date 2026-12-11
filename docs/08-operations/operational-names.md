@@ -21,6 +21,10 @@
 | Protected metrics | `/api/admin/metrics` |
 | GitHub workflows | `CI`, `Release readiness` |
 
+## Catalog purchase frequency
+
+Перед запуском API на новой базе ERP установить и проверить представление по инструкции `ops/erp/storefront-popularity-20261211/README.md` репозитория эксплуатации. Учётной записи чтения каталога нужен SELECT на `gl_storefront_purchase_frequency_90d`. В представлении одна запись на SKU с числом покупок. Товары, отсутствующие в представлении, получают нулевой вес.
+
 ## Read-only checks
 
 ```bash

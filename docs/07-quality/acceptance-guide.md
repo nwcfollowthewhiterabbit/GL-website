@@ -9,6 +9,8 @@
 
 ## Catalog and basket
 
+In **All products**, verify the initial **Most purchased** order across the first two pages against the ERP purchase frequencies. Products without purchases remain visible below positive counts. Check a name sort, a department, an exact SKU search, and the homepage selection after switching.
+
 1. Catalog routes load without overflow or broken primary images.
 2. Search/filter returns ERP-backed products.
 3. Basket validates required customer fields and SKU lines.

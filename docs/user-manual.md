@@ -37,6 +37,8 @@ Search the catalog by its full item code. Some products open a sales enquiry pag
 3. Open a product to view its SKU, availability and selling unit.
 4. Add products to your **Quote basket**. You can browse and build a basket before signing in.
 
+**All products** starts with **Most purchased**. Products appearing on more posted sales invoices in the past 90 full Fiji calendar days come first. Each invoice counts once per item, including when the buyer orders multiple packs. You can also choose **Catalog order** or sort by name.
+
 The **Brands**, **Service** and **Contact** links open their sections of the catalog from any page.
 
 In the **Details** preview, use Tab to move between actions. Press Escape to close it and return to the product.

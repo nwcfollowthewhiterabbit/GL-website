@@ -97,7 +97,7 @@ export function CatalogSection({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const activeDepartment = visibleCategories.find((category) => category.id === activeWebsiteCategory);
   const activeLabel = activeCategory || activeDepartment?.label || "All products";
-  const hasActiveFilters = Boolean(activeCategory || activeWebsiteCategory || searchTerm || sort !== "featured");
+  const hasActiveFilters = Boolean(activeCategory || activeWebsiteCategory || searchTerm || sort !== "popular");
   const activeItemGroupNames = new Set(activeDepartment?.availableItemGroups || []);
   const itemGroupByName = new Map(itemGroups.map((group) => [group.name, group]));
   const sidebarGroups = activeDepartment
@@ -135,7 +135,7 @@ export function CatalogSection({
 
   function clearFilters() {
     onSearchChange("");
-    onSortChange("featured");
+    onSortChange("");
     onDepartmentChange("");
   }
 
@@ -251,7 +251,8 @@ export function CatalogSection({
               <label>
                 <span>Sort</span>
                 <select value={sort} onChange={(event) => onSortChange(event.target.value)}>
-                  <option value="featured">Featured first</option>
+                  <option value="popular">Most purchased</option>
+                  <option value="featured">Catalog order</option>
                   <option value="name_asc">Name A-Z</option>
                   <option value="name_desc">Name Z-A</option>
                 </select>

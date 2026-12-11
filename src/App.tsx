@@ -135,9 +135,10 @@ export function App({ initialRoute }: AppProps = {}) {
   const catalogVisible = route.view === "catalog";
   const [searchTerm, setSearchTerm] = useState(route.view === "catalog" ? route.search || "" : "");
   const [searchFocused, setSearchFocused] = useState(false);
-  const [catalogSort, setCatalogSort] = useState("featured");
+  const [sortOverride, setSortOverride] = useState("");
   const [activeCategory, setActiveCategory] = useState("");
   const [activeWebsiteCategory, setActiveWebsiteCategory] = useState("");
+  const catalogSort = sortOverride || (activeCategory || activeWebsiteCategory || searchTerm.trim() ? "featured" : "popular");
   const [page, setPage] = useState(1);
   const [activeProduct, setActiveProduct] = useState<CatalogProduct | null>(null);
   const [previewProduct, setPreviewProduct] = useState<CatalogProduct | null>(null);
@@ -447,7 +448,7 @@ export function App({ initialRoute }: AppProps = {}) {
   }
 
   function setSort(value: string) {
-    setCatalogSort(value);
+    setSortOverride(value);
     setPage(1);
   }
 

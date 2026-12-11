@@ -88,6 +88,22 @@ try {
   const results = await Promise.all(Array.from({ length: 7 }, () => getCatalogProducts({ q: "parallel" })));
   assert.equal(lookups.length, 3);
   for (const result of results) assert.deepEqual(result, standard);
+  const allProducts = await getCatalogProducts({ pageSize: 12 });
+  const popularSql = lookups.at(-1).sql;
+  assert.match(popularSql, /LEFT JOIN gl_storefront_purchase_frequency_90d frequency ON frequency.item_code = i.name/);
+  assert.match(popularSql, /ORDER BY COALESCE\(frequency.purchase_count, 0\) DESC,[^\n]+i.name,[^\n]+price.uom\s+LIMIT :limit OFFSET :offset/);
+  assert.doesNotMatch(popularSql, /tabSales Invoice/);
+  assert.doesNotMatch(JSON.stringify(allProducts), /purchase_count|purchaseCount/);
+  const cachedQueries = lookups.length;
+  assert.deepEqual(await getCatalogProducts({ pageSize: 12, sort: "popular" }), allProducts);
+  assert.equal(lookups.length, cachedQueries);
+  await getCatalogProducts({ page: 2, pageSize: 12 });
+  assert.equal(lookups.at(-1).sql, popularSql);
+  assert.equal(lookups.at(-1).params.offset, 12);
+  for (const options of [{ sort: "featured" }, { sort: "name_desc" }, { q: "sample" }, { categories: "Cups" }]) {
+    await getCatalogProducts(options);
+    assert.doesNotMatch(lookups.at(-1).sql, /gl_storefront_purchase_frequency/);
+  }
   const engraving = "<p>Local Fijian timber</p><p>Additional 20 FJD/board for logo engraving</p>";
   assert.equal(withoutEmbeddedPrices(engraving, "ART-SB2050RT"),
     "<p>Local Fijian timber</p><p>Logo engraving is available at an additional charge per board.</p>");

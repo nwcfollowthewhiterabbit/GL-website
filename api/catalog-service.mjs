@@ -159,7 +159,7 @@ const firstCatalogPage = cachePublicRead(() => loadCatalogProducts({ pageSize: 2
 export function getCatalogProducts(options = {}, { includeTotal = true } = {}) {
   const pageSize = normalizePage(options.pageSize, 24, 100);
   const firstPage = normalizePage(options.page, 1, 1000) === 1 && pageSize <= 24
-    && (!options.sort || options.sort === "featured")
+    && (!options.sort || options.sort === "popular")
     && !options.q && !options.category && !options.categories && !options.featured
     && !options.exactSku && !options.exactUom;
   if (firstPage) {
@@ -207,7 +207,8 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
     .filter((item) => item !== category);
   const includeHidden = false;
   const includeWeakGroups = false;
-  const sort = String(options.sort || "featured").trim();
+  const allProducts = !q && !category && !categories.length && !featured && !options.exactSku && !imagePath;
+  const sort = String(options.sort || (allProducts ? "popular" : "featured")).trim();
   const categoryRule = await getCategoryRule(category);
   if (category && !includeHidden && !categoryRule.showOnStorefront) {
     return {
@@ -283,6 +284,7 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
           ELSE 'available'
         END AS availability
       ${base}
+      ${sort === "popular" ? "LEFT JOIN gl_storefront_purchase_frequency_90d frequency ON frequency.item_code = i.name" : ""}
       WHERE ${where.sql}
       ORDER BY ${catalogOrderBy(sort)}, i.name, (price.uom = i.sales_uom) DESC, price.uom
       LIMIT :limit OFFSET :offset
@@ -327,13 +329,16 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
 }
 
 function catalogOrderBy(sort) {
+  const catalogOrder = "website_sort_order, CASE WHEN IFNULL(stock.free_qty, 0) > 0 THEN 0 ELSE 1 END, i.modified DESC";
   switch (sort) {
+    case "popular":
+      return "COALESCE(frequency.purchase_count, 0) DESC, " + catalogOrder;
     case "name_asc":
       return "i.item_name ASC, i.name ASC";
     case "name_desc":
       return "i.item_name DESC, i.name DESC";
     default:
-      return "website_sort_order, CASE WHEN IFNULL(stock.free_qty, 0) > 0 THEN 0 ELSE 1 END, i.modified DESC";
+      return catalogOrder;
   }
 }
 
@@ -362,7 +367,7 @@ async function loadFeaturedCatalogProducts(limit) {
   }
 
   const result = await getCatalogProducts({
-    pageSize: normalizePage(limit, 8, 24)
+    sort: "featured", pageSize: normalizePage(limit, 8, 24)
   });
   return { source: hasItemFields.website_featured ? "fallback_catalog_latest" : "fallback_missing_custom_field", products: result.products };
 }
