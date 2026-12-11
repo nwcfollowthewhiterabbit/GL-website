@@ -1,4 +1,4 @@
-import type { CatalogProduct, CatalogProductsResponse, ItemGroup, WebsiteCategory } from "../types";
+import type { CatalogProduct, ItemGroup, WebsiteCategory } from "../types";
 
 export type CatalogBrowseIndex = {
   version: 1;
@@ -84,29 +84,4 @@ export function loadCatalogBrowseIndex() {
   return pending;
 }
 
-export function selectCatalogPage(index: CatalogBrowseIndex, path: string): CatalogProductsResponse | null {
-  if (!path) return null;
-  const query = new URLSearchParams(path.split("?")[1]);
-  if (query.get("q")) return null; // ERP search includes fields outside the public browse index.
-  const page = Math.max(1, Number(query.get("page")) || 1);
-  const pageSize = Math.max(1, Number(query.get("pageSize")) || 12);
-  const category = query.get("category") || "";
-  const categories = query.get("categories") || "";
-  const members = category ? new Set(Object.prototype.hasOwnProperty.call(index.groupMembers, category) ? index.groupMembers[category] : [])
-    : categories ? new Set(categories.split(",").map(value => value.trim())) : null;
-  const rule = category ? index.groups.find(group => group.name === category) : undefined;
-  const sort = query.get("sort") || (members ? "featured" : "popular");
-  const order = sort === "popular" ? null : index.orders[sort === "name_asc" || sort === "name_desc" ? sort : "featured"];
-  const start = (page - 1) * pageSize;
-  const products: CatalogProduct[] = [];
-  let total = 0;
-  for (let i = 0; i < index.products.length; i++) {
-    const product = index.products[order ? order[i] : i];
-    if (members && !members.has(product.category)) continue;
-    if (total >= start && products.length < pageSize) {
-      products.push(rule ? { ...product, stockDisplay: product.stockDisplayOverride || rule.stockDisplay } : product);
-    }
-    total++;
-  }
-  return { page, pageSize, total, products, categoryRule: rule };
-}
+export { selectCatalogPage, selectCatalogSuggestions } from "./catalogSelection.mjs";

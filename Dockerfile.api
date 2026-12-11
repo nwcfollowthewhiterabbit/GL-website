@@ -8,7 +8,7 @@ COPY api ./api
 COPY erpnext ./erpnext
 COPY scripts ./scripts
 COPY src/data ./src/data
-COPY src/lib/documentMoney.js src/lib/productPhoto.js src/lib/catalogNavigation.mjs ./src/lib/
+COPY src/lib/documentMoney.js src/lib/productPhoto.js src/lib/catalogNavigation.mjs src/lib/catalogSelection.mjs src/lib/productDescription.mjs ./src/lib/
 
 ENV NODE_ENV=production
 EXPOSE 3000

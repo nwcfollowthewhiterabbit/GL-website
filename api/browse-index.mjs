@@ -49,7 +49,7 @@ export function createBrowseSnapshot(load, now = Date.now) {
         const body = Buffer.from(JSON.stringify(value));
         const etag = 'W/"' + createHash("sha256").update(body).digest("base64url") + '"';
         if (now() >= expiresAt) throw new Error("catalog_index_expired");
-        current = { body, etag, expiresAt };
+        current = current?.etag === etag ? { ...current, expiresAt } : { index: value, body, etag, expiresAt };
         return current;
       }).catch(error => {
         retryAt = now() + 3000;
@@ -60,8 +60,8 @@ export function createBrowseSnapshot(load, now = Date.now) {
   };
 }
 
-const readIndex = createBrowseSnapshot(loadBrowseIndex);
-export function browseIndexResponse(snapshot = readIndex, now = Date.now) {
+export const readBrowseSnapshot = createBrowseSnapshot(loadBrowseIndex);
+export function browseIndexResponse(snapshot = readBrowseSnapshot, now = Date.now) {
   return async (req, res) => {
     try {
       const { body, etag, expiresAt } = await snapshot();

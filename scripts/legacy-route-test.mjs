@@ -119,6 +119,11 @@ try {
   assert.match(archiveText, /Previous catalog reference GL-105069/);
   assert.match(archiveText, /subject=Availability%20of%20GL-105069/);
   assert.equal((await fetch(base + "/previous-products/0")).status, 404);
+  for (const [spelling, expected] of [["tRaY","Tray"],["fow-a11","FOW-A11"],["win-kfp-123","WIN-KFP-123"]]) {
+    const response = await fetch(base + "/products/" + spelling + "?uom=Each", { redirect: "manual" });
+    assert.equal(response.status,301);
+    assert.equal(response.headers.get("location"),"/products/" + expected + "?uom=Each");
+  }
   const choices = await fetch(base + "/products/FOW-A11");
   const choiceText = await choices.text();
   assert.match(choiceText, /previous-products\/66449/);

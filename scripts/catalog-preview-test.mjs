@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { catalogRouteMap } from "../api/public-navigation.mjs";
+import { createBrowseSnapshot } from "../api/browse-index.mjs";
 import { catalogPreview } from "../api/catalog-preview.mjs";
 
 const names = ["Floor Care", "Soap & Soap", "Not published"];
@@ -11,8 +12,7 @@ const result = { page: 1, total: 1, products: [{ sku: "A&B", name: 'Safe </templ
 for (const [path, expected] of [
   ["/catalog", { sort: "popular" }],
   ["/catalog/housekeeping-cleaning", { sort: "featured", categories: "Floor Care,Soap & Soap" }],
-  ["/catalog/housekeeping-cleaning/floor-care", { sort: "featured", category: "Floor Care" }],
-  ["/catalog/soap-and-soap?q=floor+%26+more&page=2&sort=name_desc", { page: "2", q: "floor & more", sort: "name_desc", category: "Soap & Soap" }]
+  ["/catalog/housekeeping-cleaning/floor-care", { sort: "featured", category: "Floor Care" }]
 ]) {
   const html = await catalogPreview(path, getRoutes, async opts => {
     assert.deepEqual(opts, { page: "1", pageSize: "12", ...expected });
@@ -33,10 +33,33 @@ for (const path of ["/account", "/catalog/not-published", "/catalog/empty", "/ca
   assert.equal(await catalogPreview(path, getRoutes, () => assert.fail("unexpected products read")), "");
 }
 assert.equal(await catalogPreview("/catalog", getRoutes, async () => ({ result, expiresAt: 0 })), "");
-const empty = await catalogPreview("/catalog?q=nothing", getRoutes, async () => ({
-  result: { page: 1, pageSize: 12, total: 0, products: [] }, expiresAt: Date.now() + 1000
+const groups = [{ name: "Floor Care", itemCount: 1 }, { name: "Drinkware", itemCount: 1 }];
+const products = [
+  { sku: "MOP-123", name: "Steam Mop", uom: "Each", image: "/files/mop.jpg", category: "Floor Care", quantity: 2 },
+  { sku: "CUP-234", name: "Steam Cup", uom: "Case", image: "/files/cup.jpg", category: "Drinkware", quantity: 8 }
+];
+const searchIndex = { products, orders: { featured: [1,0], name_desc: [0,1], name_asc: [1,0] },
+  groups, departments: [{ id: "cleaning", label:"Cleaning", itemGroups: ["Floor Care"] }],
+  groupMembers: { "Floor Care":["Floor Care"], Drinkware:["Drinkware"] } };
+let builds=0;
+const readIndex=createBrowseSnapshot(async () => { builds++; return searchIndex; });
+const noSql=() => assert.fail("search documents must not call the standalone SQL search or category loaders");
+const samples=[
+  ["/catalog?q=cup-234",["CUP-234"]],
+  ["/catalog?q=StEaM",["CUP-234","MOP-123"]],
+  ["/catalog/cleaning?q=steam",["MOP-123"]],
+  ["/catalog/cleaning/floor-care?q=cup",[]],
+  ["/catalog?q=steam&page=2",[]],
+  ["/catalog?q=nothing",[]]
+];
+await Promise.all(samples.map(async ([path,skus]) => {
+  const html=await catalogPreview(path,noSql,noSql,readIndex);
+  assert.match(html,/id="catalog-initial-data"/);
+  const encoded=html.match(/<template id="catalog-initial-data">(.+)<\/template>/)[1];
+  const seed=JSON.parse(encoded.replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
+  assert.deepEqual(seed.result.products.map(p=>p.sku),skus,path);
+  if (!skus.length) assert.match(html,/No matching offers/);
 }));
-assert.match(empty, /No matching offers/);
-assert.match(empty, /id="catalog-initial-data"/);
+assert.equal(builds,1,"shared search links join one versioned index build");
 assert.equal(await catalogPreview("/catalog", getRoutes, async () => ({ result: { products: [] }, expiresAt: Date.now() + 1000 })), "");
 console.log("Anonymous catalog HTML and exact route/expiry checks passed.");

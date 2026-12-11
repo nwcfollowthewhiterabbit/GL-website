@@ -20,7 +20,7 @@ import {
   getCatalogSuggestions,
   getFeaturedCatalogProducts
 } from "./catalog-service.mjs";
-import { browseIndexResponse } from "./browse-index.mjs";
+import { browseIndexResponse, readBrowseSnapshot } from "./browse-index.mjs";
 import { catalogPreview } from "./catalog-preview.mjs";
 import { findCatalogReference, getCatalogRoutes, installPublicNavigation } from "./public-navigation.mjs";
 import { pingErpDb, startApiPool } from "./erpnext-db.mjs";
@@ -220,8 +220,9 @@ app.get("/internal/catalog-preview", catalogLimiter, async (req, res) => {
   res.set("Cache-Control", "no-store").type("html");
   let timeout;
   try {
+    const documentPath = req.get("X-Catalog-Document") || "";
     const deadline = new Promise(resolve => { timeout = setTimeout(() => resolve(""), 1800); });
-    const preview = catalogPreview(req.get("X-Catalog-Document"), getCatalogRoutes, catalogPage);
+    const preview = catalogPreview(documentPath, getCatalogRoutes, catalogPage, readBrowseSnapshot);
     res.send(await Promise.race([preview, deadline]));
   } catch {
     res.end();

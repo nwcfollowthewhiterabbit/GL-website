@@ -1,17 +1,23 @@
-import { parseCatalogLocation, resolveCatalogSelection } from "../src/lib/catalogNavigation.mjs";
+import { catalogRouteMap, parseCatalogLocation, resolveCatalogSelection } from "../src/lib/catalogNavigation.mjs";
+import { selectCatalogPage } from "../src/lib/catalogSelection.mjs";
 import { productPhotoUrl } from "../src/lib/productPhoto.js";
 import { escapeHtml } from "./public-navigation.mjs";
 
 const cardSizes = "(max-width: 680px) 95vw, (max-width: 1100px) 43vw, 24vw";
 
 // This fragment receives only the public document path. Never forward a visitor's cookies or account headers.
-export async function catalogPreview(documentPath, getRoutes, loadPage) {
+export async function catalogPreview(documentPath, getRoutes, loadPage, readIndex) {
   if (typeof documentPath !== "string" || documentPath.length > 2048 || !/^\/catalog(?:\/|\?|$)/.test(documentPath)) return "";
   const parsed = parseCatalogLocation(documentPath);
   if (!parsed?.validQuery) return "";
-  const route = resolveCatalogSelection(parsed.categorySlug ? await getRoutes() : null, documentPath);
-  if (!route) return "";
   const q = parsed.search.trim();
+  const snapshot = q ? await readIndex() : null;
+  let routes = null;
+  if (parsed.categorySlug) {
+    routes = snapshot ? catalogRouteMap(snapshot.index.groups, snapshot.index.departments) : await getRoutes();
+  }
+  const route = resolveCatalogSelection(routes, documentPath);
+  if (!route) return "";
   const sort = parsed.sort || (q || route.category || route.departmentId ? "featured" : "popular");
   const page = parsed.page;
   const params = new URLSearchParams({ page: String(page), pageSize: "12" });
@@ -19,9 +25,13 @@ export async function catalogPreview(documentPath, getRoutes, loadPage) {
   if (route.category) params.set("category", route.category);
   if (route.categories) params.set("categories", route.categories);
   params.set("sort", sort);
-  const { result, expiresAt } = await loadPage(Object.fromEntries(params));
-  if (!Array.isArray(result.products) || !Number.isSafeInteger(result.total) || result.total < 0 || expiresAt <= Date.now()) return "";
-  const seed = { documentPath, apiPath: "/api/catalog/products?" + params, ...route, result, maxAgeMs: expiresAt - Date.now() };
+  const apiPath = "/api/catalog/products?" + params;
+  // A shared search URL and an in-place keystroke use the same published names, SKUs and ranking.
+  const { result, expiresAt } = snapshot
+    ? { result: selectCatalogPage(snapshot.index, apiPath), expiresAt: snapshot.expiresAt }
+    : await loadPage(Object.fromEntries(params));
+  if (!result || !Array.isArray(result.products) || !Number.isSafeInteger(result.total) || result.total < 0 || expiresAt <= Date.now()) return "";
+  const seed = { documentPath, apiPath, ...route, result, maxAgeMs: expiresAt - Date.now() };
   const cards = result.products.map((product, index) => {
     const target = "/products/" + encodeURIComponent(product.sku) + "?" + new URLSearchParams({ uom: product.uom });
     const src = productPhotoUrl(product, 480);

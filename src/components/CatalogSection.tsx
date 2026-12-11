@@ -4,15 +4,14 @@ import { ChevronRight, Clock3, Layers3, Search, ShoppingCart, X } from "lucide-r
 import { availabilityLabel, availabilityTone, plainTextDescription, offerKey, sellingUnitLabel, productPlaceholder, purchaseFlowLabel } from "../lib/catalog";
 import { fetchWoodCollection } from "../lib/api";
 import { searchWood, woodPath } from "../lib/wood";
-import type { WoodProduct, CatalogFacets, CatalogProduct, CatalogReference, CatalogSuggestion, ItemGroup, WebsiteCategory } from "../types";
+import type { WoodProduct, CatalogFacets, CatalogProduct, CatalogSuggestion, ItemGroup, WebsiteCategory } from "../types";
 
 type WebsiteCategoryView = WebsiteCategory & {
   availableItemGroups: string[];
 };
 
 type CatalogSectionProps = {
-  reference: CatalogReference | null;
-  catalogState: "loading" | "ready" | "unavailable";
+  catalogState: "loading" | "ready" | "cached" | "unavailable";
   products: CatalogProduct[];
   counts: { departmentCounts: Record<string, number>; groupCounts: Record<string, number> } | null;
   visibleCategories: WebsiteCategoryView[];
@@ -34,7 +33,6 @@ type CatalogSectionProps = {
   onToggleFilters: () => void;
   onDepartmentChange: (categoryId: string) => void;
   onCategoryChange: (category: string) => void;
-  onSearchFocus: () => void;
   onSearchChange: (value: string) => void;
   onSortChange: (value: string) => void;
   onSelectSuggestion: (suggestion: CatalogSuggestion) => void;
@@ -44,7 +42,6 @@ type CatalogSectionProps = {
 };
 
 export function CatalogSection({
-  reference,
   catalogState,
   products,
   counts,
@@ -66,7 +63,6 @@ export function CatalogSection({
   onToggleFilters,
   onDepartmentChange,
   onCategoryChange,
-  onSearchFocus,
   onSearchChange,
   onSortChange,
   onSelectSuggestion,
@@ -76,14 +72,16 @@ export function CatalogSection({
 }: CatalogSectionProps) {
   const [wood, setWood] = useState<WoodProduct[]>([]);
   const searching = Boolean(searchTerm.trim());
+  const [searchActivated, setSearchActivated] = useState(false);
+  const needsFurniture = searchActivated || searching;
   useEffect(() => {
-    if (!searching || wood.length) return;
+    if (!needsFurniture) return;
     let active = true;
     fetchWoodCollection().then(({ products }) => { if (active) setWood(products); }).catch(() => {
       // The ordinary catalog remains usable when the separate collection is offline.
     });
     return () => { active = false; };
-  }, [searching, wood.length]);
+  }, [needsFurniture]);
   const matches = useMemo(() => searching ? searchWood(wood, searchTerm) : [], [wood, searchTerm, searching]);
   const woodSuggestions: CatalogSuggestion[] = matches.slice(0, 3).map((item) => ({
     type: "wood", id: "wood-" + item.id, label: item.name, detail: item.sku, woodPath: woodPath(item.id, "", searchTerm)
@@ -100,7 +98,15 @@ export function CatalogSection({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const activeDepartment = visibleCategories.find((category) => category.id === activeWebsiteCategory);
   const hasActiveFilters = Boolean(activeCategory || activeWebsiteCategory || searchTerm || sort !== "popular");
-  const changing = catalogState !== "ready";
+  const cached = catalogState === "cached";
+  const changing = catalogState === "loading" || catalogState === "unavailable";
+  const code = searchTerm.trim();
+  const currentCode = standardSuggestions.some(item => item.sku?.toLowerCase() === code.toLowerCase());
+  const previousCodeLink = !changing && !activeWebsiteCategory && !activeCategory && page === 1 &&
+    !exactWood && !currentCode && code.length > 0 && code.length <= 100 && !/^\.+$/.test(code) &&
+    (!products.length || !/\s/.test(code))
+    ? <a className="secondary-button" href={`/products/${encodeURIComponent(code)}`}>Look up this item code in the previous catalog</a>
+    : null;
   const activeItemGroupNames = new Set(activeDepartment?.availableItemGroups || []);
   const groupNames = activeDepartment?.availableItemGroups ?? topFacetGroups.slice(0, 18).map(group => group.name);
   const categoryChoices = activeCategory && !groupNames.includes(activeCategory) ? [activeCategory, ...groupNames] : groupNames;
@@ -186,10 +192,11 @@ export function CatalogSection({
                 <Search size={18} />
                 <input
                   ref={searchInputRef}
+                  maxLength={100}
                   placeholder="Search product name, SKU, dimensions"
                   value={searchTerm}
                   onFocus={() => {
-                    onSearchFocus();
+                    setSearchActivated(true);
                     if (searchTerm.trim()) setSuggestionsOpen(true);
                   }}
                   onChange={(event) => {
@@ -294,17 +301,15 @@ export function CatalogSection({
               </a>
             ))}</div>
           </section>}
-          {catalogState === "ready" && (
+          {!changing && (
             <p className="catalog-result-count" role="status">
               {activeCategory || activeDepartment?.label || "All products"} · {productCount.toLocaleString()} {productCount === 1 ? "result" : "results"}
             </p>
           )}
-          {reference && products.length > 0 && (
-            <div className="catalog-empty">
-              <strong>{reference.name}</strong>
-              <a className="secondary-button" href={`/products/${encodeURIComponent(reference.sku)}`}>View {reference.sku}</a>
-            </div>
-          )}
+          {cached && <div className="catalog-update" role="status">
+            <span>Showing saved catalog matches. Availability needs updating.</span>
+            <button type="button" className="secondary-button" onClick={onRetry}>Try again</button>
+          </div>}
           {changing && (
             <div className="catalog-update" role="status" aria-live="polite">
               {catalogState === "unavailable" ? <>
@@ -347,7 +352,7 @@ export function CatalogSection({
                         <button type="button" className="secondary-button" disabled={changing} onClick={() => onSelectProduct(product)}>
                           Details
                         </button>
-                        <button type="button" className="primary-button" disabled={changing} onClick={() => onAddToQuote(product)}>
+                        <button type="button" className="primary-button" disabled={changing || cached} onClick={() => onAddToQuote(product)}>
                           <ShoppingCart size={18} /> Add to basket
                         </button>
                       </div>
@@ -356,16 +361,11 @@ export function CatalogSection({
                 </article>
               ))}
             </div>
-          ) : changing || matches.length ? null : reference ? (
-            <div className="catalog-empty">
-              <strong>{reference.name}</strong>
-              <p>SKU {reference.sku}</p>
-              <a className="secondary-button" href={`/products/${encodeURIComponent(reference.sku)}`}>View product details</a>
-            </div>
-          ) : (
+          ) : changing || matches.length ? null : (
             <div className="catalog-empty">
               <strong>No products found</strong>
               <p>Try another search term or clear the active catalog filters.</p>
+              {previousCodeLink}
               {hasActiveFilters ? (
                 <button
                   type="button"
@@ -378,7 +378,8 @@ export function CatalogSection({
             </div>
           )}
 
-          {catalogState === "ready" && productCount > 0 && <div className="pagination">
+          {products.length > 0 && previousCodeLink}
+          {!changing && productCount > 0 && <div className="pagination">
             <button className="pagination__arrow" disabled={page <= 1} onClick={() => onPageChange(Math.max(1, page - 1))} aria-label="Previous page">
               Prev
             </button>

@@ -34,7 +34,7 @@ A quotation request never starts this process.
 
 ## Find a product from the previous catalog
 
-Search the catalog by its full item code. Some products open a sales enquiry page where you can ask for availability and packaging. For a previous listing without an item code, include the catalog reference from the page in your message to sales.
+Enter the full item code in **All products**. If the item is missing from the current offers, choose **Look up this item code in the previous catalog**. Some products open a sales enquiry page where you can ask for availability and packaging. For a previous listing without an item code, include the catalog reference from the page in your message to sales.
 
 ## Browse Products
 
@@ -45,7 +45,7 @@ Search the catalog by its full item code. Some products open a sales enquiry pag
 
 The address bar keeps the current department, group, search, sort order and page. The Back and Forward buttons restore that selection. Choosing the current department again clears its selected subgroup. Changing filters takes you to the first page.
 
-Choose a department to filter the offers, then choose an item group below the department list to narrow the results. **All products** clears the department and group selection. The numbers count published offers by selling unit. Department changes, sorting and pagination use the catalog already loaded in the browser. The site saves the public catalog in your browser when browser storage is available and checks for updates when you reopen it. Text search also checks ERP references.
+Choose a department to filter the offers, then choose an item group below the department list to narrow the results. **All products** clears the department and group selection. The numbers count published offers by selling unit. Department changes, sorting and pagination use the catalog already loaded in the browser. The site saves the public catalog in your browser when browser storage is available and checks for updates when you reopen it. Names and SKUs are searched in the same saved catalog. Results and suggestions update as you type within the selected department or group.
 
 **All products** starts with **Most purchased**. Products appearing on more posted sales invoices in the past 90 full Fiji calendar days come first. Each invoice counts once per item, including when the buyer orders multiple packs. You can also choose **Catalog order** or sort by name.
 

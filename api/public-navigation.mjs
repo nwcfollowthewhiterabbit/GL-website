@@ -56,6 +56,9 @@ for (const [kind, rows] of Object.entries(legacy)) {
   }
 }
 
+// Preserve the spelling of historical codes even when their destination is another SKU or a choice of listings.
+const archiveSpellings = new Map([...previousProducts.keys(), ...ambiguousProducts.keys()].map(code => [code.toLowerCase(), code]));
+
 for (const [id, keywords, title] of uncoded) {
   const record = { kind: "products", archiveId: id, title };
   ids.set("products:" + id, record);
@@ -255,6 +258,11 @@ export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPath
         ? uom && (await loadProduct(sku))?.sku === sku
         : (await published()).has(sku);
       if (publishedWithoutOffer) return res.set("X-Accel-Redirect", "/__storefront_shell").end();
+      const archived = archiveSpellings.get(sku.toLowerCase());
+      if (archived && archived !== sku && !previousProducts.has(sku) && !ambiguousProducts.has(sku)) {
+        const query = uom ? "?" + new URLSearchParams({ uom }) : "";
+        return res.redirect(301, "/products/" + encodeURIComponent(archived) + query);
+      }
       const record = previousProducts.get(sku);
       const choices = ambiguousProducts.get(sku);
       if (choices?.length) return informationPage(res, 200, "Previous catalog listings", "Select the product or packaging from the previous catalog.", { sku, choices });

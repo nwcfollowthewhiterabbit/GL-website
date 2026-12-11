@@ -1,3 +1,4 @@
+import { selectCatalogSuggestions } from "./lib/catalogBrowse";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { WoodenFurniturePage } from "./components/WoodenFurniturePage";
@@ -31,7 +32,6 @@ import {
   fetchCatalogProduct,
   fetchCatalogFacets,
   catalogProductsPath,
-  fetchCatalogSuggestions,
   fetchItemGroups
 } from "./lib/api";
 import { parseStorefrontRoute, productPath, type StorefrontRoute } from "./lib/routes";
@@ -137,7 +137,6 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const searchTerm = catalogRoute?.search || "";
   const sortOverride = catalogRoute?.sort || "";
   const page = catalogRoute?.page || 1;
-  const [searchFocused, setSearchFocused] = useState(false);
   const [facetsFailed, setFacetsFailed] = useState(false);
   const [activeProduct, setActiveProduct] = useState<CatalogProduct | null>(null);
   const [previewProduct, setPreviewProduct] = useState<CatalogProduct | null>(null);
@@ -145,9 +144,6 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const [productUnavailable, setProductUnavailable] = useState(false);
   const [catalogFacets, setCatalogFacets] = useState<CatalogFacets | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [catalogSuggestions, setCatalogSuggestions] = useState<CatalogSuggestion[]>([]);
-  const [suggestionsQuery, setSuggestionsQuery] = useState("");
-  const [catalogSuggestionsLoading, setCatalogSuggestionsLoading] = useState(false);
   const [quoteSubmitting, setQuoteSubmitting] = useState(false);
   const [quoteResult, setQuoteResult] = useState<QuoteResult | null>(null);
   const storefront = useStorefrontContent(catalogVisible, homeLayout);
@@ -221,7 +217,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
     page, pageSize: PAGE_SIZE, q: searchTerm.trim(), category: selection.category,
     categories: selection.categories, sort: catalogSort
   }) : "";
-  const catalog = useCatalogPage(requestedList, seed, Boolean(searchTerm.trim()), catalogAttempt, browse);
+  const catalog = useCatalogPage(requestedList, seed, catalogAttempt, browse);
   const products = invalidCategory ? [] : catalog.displayed?.data.products || [];
   const catalogState = invalidCategory ? "unavailable" : catalog.state;
   const lastCatalogPath = useRef("/catalog");
@@ -252,48 +248,8 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
     return () => { current = false; };
   }, [catalogVisible, catalogAttempt]);
 
-  useEffect(() => {
-    const q = searchTerm.trim();
-    if (!catalogVisible || !searchFocused || !q) {
-      setCatalogSuggestions([]);
-      setCatalogSuggestionsLoading(false);
-      return;
-    }
-
-    let ignore = false;
-    setCatalogSuggestionsLoading(true);
-    const timer = window.setTimeout(() => {
-      fetchCatalogSuggestions(q, 8)
-        .then((suggestions) => {
-          if (ignore) return;
-          const lower = q.toLowerCase();
-          const departmentSuggestions = websiteNavigationCategories
-            .filter((department) => department.label.toLowerCase().includes(lower))
-            .slice(0, 3)
-            .map((department) => ({
-              id: `department:${department.id}`,
-              type: "department" as const,
-              label: department.label,
-              detail: "Department",
-              departmentId: department.id
-            }));
-          setSuggestionsQuery(q);
-          setCatalogSuggestions([...departmentSuggestions, ...suggestions].slice(0, 8));
-        })
-        .catch(() => {
-          if (!ignore) setCatalogSuggestions([]);
-        })
-        .finally(() => {
-          if (!ignore) setCatalogSuggestionsLoading(false);
-        });
-    }, 120);
-
-    return () => {
-      ignore = true;
-      window.clearTimeout(timer);
-    };
-  }, [catalogVisible, searchFocused, searchTerm, websiteNavigationCategories]);
-
+  const suggestions = useMemo(() => browse.index && searchTerm.trim() && requestedList
+    ? selectCatalogSuggestions(browse.index, requestedList, 8) : [], [browse.index, requestedList, searchTerm]);
   useEffect(() => {
     if (route.view !== "product") {
       setProductLoading(false);
@@ -624,7 +580,6 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
       ) : (
         <>
           <CatalogSection
-            reference={catalogState === "ready" ? catalog.displayed?.data.reference || null : null}
             catalogState={catalogState}
             products={products}
             counts={catalog.counts}
@@ -640,15 +595,14 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
             totalPages={totalPages}
             filtersOpen={filtersOpen}
             catalogFacets={catalogFacets}
-            searchSuggestions={suggestionsQuery === searchTerm.trim() ? catalogSuggestions : []}
-            suggestionsLoading={catalogSuggestionsLoading}
+            searchSuggestions={suggestions}
+            suggestionsLoading={!browse.index && !browse.error}
             onRetry={() => setCatalogAttempt(previous => previous + 1)}
             onClear={() => changeCatalog({ type: "clear" })}
             onToggleFilters={() => setFiltersOpen((value) => !value)}
             onDepartmentChange={id => changeCatalog(id ? { type: "department", id } : { type: "all" })}
             onCategoryChange={name => changeCatalog({ type: "group", name, departmentId: activeWebsiteCategory })}
             onSearchChange={value => changeCatalog({ type: "search", value })}
-            onSearchFocus={() => setSearchFocused(true)}
             onSortChange={value => changeCatalog({ type: "sort", value })}
             onSelectSuggestion={selectCatalogSuggestion}
             onPageChange={value => changeCatalog({ type: "page", value })}
