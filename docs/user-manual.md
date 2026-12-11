@@ -4,7 +4,7 @@
 
 Product pages and catalog previews show up to four **Pairs well with** suggestions. Select a suggestion to view its product details and selling unit.
 
-Staff can edit the pairs in [Website Related Product](https://erp.greenleafpacific.com/desk/website-related-product). **Source SKU** is the product the buyer is viewing. **Related SKU** is its complement. Enable the row and use **Sort Order** to set its position. Add a reverse row to display the pair in both directions. Each item must have a current published offer.
+Open **Website Related Product** in ERP and select **New**. Under **Product**, select the item the buyer is viewing. Under **Recommended Product**, select a complement. Enter the range or finish under **Collection**, tick **Enabled** and save. Lower **Sort Order** values appear first. Add a reverse row to display the pair in both directions. Each item must have a current published offer. [Open the ERP editor](https://erp.greenleafpacific.com/desk/website-related-product).
 
 ## Paying for a quotation and requesting a return
 
