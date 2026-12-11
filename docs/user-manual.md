@@ -83,7 +83,9 @@ its history requires Green Leaf to confirm which customer you represent.
 The website creates one draft quotation for sales review. It does not confirm an
 order, reserve stock or collect payment. Sales confirms availability, final
 pricing, VAT and delivery. Invalid/unavailable lines must be corrected before
-submission. Retrying the same request opens its existing quotation.
+submission. If you receive a temporary error, keep the basket details as they are
+and retry from the same tab. If ERP already received the request, the website
+returns the existing quotation reference.
 
 You can accept the quotation by phone. Sales notes your decision against the quotation. Green Leaf confirms the order with you. Your assigned sales manager confirms the delivery date, and the order team authorises dispatch separately.
 

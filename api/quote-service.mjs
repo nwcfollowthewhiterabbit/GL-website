@@ -2,6 +2,7 @@ import { documentIdentity, identitySql, quoteAccessSql } from "./document-access
 import { documentTotal } from "./document-money.mjs";
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import crypto from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { woodDraftRates } from "./wood-draft-rates.mjs";
 import { normalizeWood, woodDetails, woodSelection } from "./wood-collection.mjs";
 import mysql from "mysql2/promise";
@@ -508,6 +509,17 @@ async function createQuoteRequestOnce(payload = {}, account = null) {
   };
 }
 
+export async function retryQuotationDeadlock(attempt) {
+  for (let retries = 0; ; retries++) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (error?.erpHttpStatus !== 500 || error.erpExceptionType !== "QueryDeadlockError" || retries >= 2) throw error;
+      await delay(50 * 2 ** retries + crypto.randomInt(50));
+    }
+  }
+}
+
 export async function createQuoteRequest(payload = {}, account = null) {
   const bound = bindQuoteToAccount(payload, account);
   if (bound.error) return { mode: "validation_failed", error: bound.error };
@@ -520,8 +532,10 @@ export async function createQuoteRequest(payload = {}, account = null) {
   account = { ...identity, websiteAccount };
   payload = bound.payload;
   const requestPayload = structuredClone({ ...payload, id: normalizeQuoteRequestId(payload.id) });
+  // Recheck the owned ERP receipt on every attempt while holding the same request lock.
+  const attempt = () => createQuoteRequestOnce(requestPayload, account);
   return coalesceQuoteRequest(requestPayload, () =>
-    withQuoteRequestLock(requestPayload.id, () => createQuoteRequestOnce(requestPayload, account)), websiteAccount
+    withQuoteRequestLock(requestPayload.id, () => retryQuotationDeadlock(attempt)), websiteAccount
   );
 }
 

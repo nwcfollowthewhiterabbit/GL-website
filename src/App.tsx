@@ -549,6 +549,7 @@ export function App({ initialRoute }: AppProps = {}) {
     }
 
     const sessionIsCurrent = account.captureSession();
+    const unconfirmed = "The request could not be confirmed. Your basket is saved. Try again from this tab to check the same request.";
     setQuoteSubmitting(true);
     setQuoteResult(null);
     setQuoteStatus("Sending your quote request...");
@@ -602,6 +603,7 @@ export function App({ initialRoute }: AppProps = {}) {
         setQuoteStatus("Validated locally. ERPNext REST credentials are not configured.");
       } else {
         const errors: Record<string, string> = {
+          erpnext_quote_unavailable: unconfirmed,
           account_login_required: "Your session has expired. Sign in again; your basket is saved.",
           authentication_required: "Your session has expired. Sign in again; your basket is saved.",
           account_email_mismatch: "Your account has changed. Reload this page before submitting your basket.",
@@ -612,7 +614,7 @@ export function App({ initialRoute }: AppProps = {}) {
       }
     } catch {
       if (!sessionIsCurrent()) return;
-      setQuoteStatus("The request could not be confirmed. Your basket is saved; try again to check the same request.");
+      setQuoteStatus(unconfirmed);
     } finally {
       setQuoteSubmitting(false);
     }

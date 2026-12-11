@@ -47,7 +47,10 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     const message = payload.exception || payload.exc || payload._server_messages || payload.message || text;
-    throw new Error(`ERPNext REST ${response.status}: ${message}`);
+    throw Object.assign(new Error(`ERPNext REST ${response.status}: ${message}`), {
+      erpHttpStatus: response.status,
+      erpExceptionType: payload.exc_type
+    });
   }
 
   return payload;

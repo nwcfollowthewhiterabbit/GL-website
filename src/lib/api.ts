@@ -170,6 +170,9 @@ export async function logoutAccount() {
 
 const quoteRequestStorageKey = "greenleaf.lastQuoteRequest";
 const quoteRetryWindowMs = 24 * 60 * 60 * 1000;
+type PendingQuote = { fingerprint: string; id: string; createdAt: number };
+let pageQuote: PendingQuote | undefined;
+let pageQuotePersisted = false;
 
 async function requestDigest(serialized: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(serialized));
@@ -211,19 +214,33 @@ export async function createQuoteRequest(payload: QuoteRequestPayload): Promise<
   const storageKey = quoteRequestStorageKey;
   let id = payload.id;
   if (!id && typeof window !== "undefined") {
+    // Keep compatibility with retry keys from before delivery confirmation was added.
+    const { deliveryCountry: _country, ...retryPayload } = payload;
+    const serialized = JSON.stringify(retryPayload);
+    const digest = await requestDigest(serialized).catch(() => null);
+    const fingerprint = digest ?? serialized;
+    let stored: PendingQuote | null = null;
+    let fallback = pageQuote;
     try {
-      // The only permitted destination is Fiji. Keep the pre-upgrade retry key
-      // for an unchanged address when a previous submission has no known result.
-      const { deliveryCountry: _country, ...retryPayload } = payload;
-      const serialized = JSON.stringify(retryPayload);
-      const fingerprint = await requestDigest(serialized);
-      const previous = JSON.parse(window.localStorage.getItem(storageKey) || "null");
-      const sameRequest = previous?.fingerprint === fingerprint || previous?.fingerprint === serialized;
-      const stillReusable = sameRequest && Date.now() - Number(previous?.createdAt || 0) < quoteRetryWindowMs;
-      id = stillReusable ? previous.id : `GLQ-${crypto.randomUUID()}`;
-      window.localStorage.setItem(storageKey, JSON.stringify({ fingerprint, id, createdAt: Date.now() }));
-    } catch {
-      id = `GLQ-${Date.now()}`;
+      stored = JSON.parse(window.localStorage.getItem(storageKey) || "null");
+      // A different tab can clear a completed request or replace it with a new one.
+      if (pageQuotePersisted) fallback = undefined;
+    } catch { /* The page can still retry if storage is blocked or corrupt. */ }
+    const now = Date.now();
+    const previous = [fallback, stored].find(entry => entry?.id &&
+      (entry.fingerprint === fingerprint || entry.fingerprint === serialized) && now - entry.createdAt < quoteRetryWindowMs);
+    id = previous?.id;
+    if (!id) {
+      const suffix = globalThis.crypto?.randomUUID?.() ?? `${now}-${Math.random().toString(36).slice(2)}`;
+      id = `GLQ-${suffix}`;
+    }
+    pageQuote = { fingerprint, id, createdAt: now };
+    pageQuotePersisted = false;
+    if (digest) {
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(pageQuote));
+        pageQuotePersisted = true;
+      } catch { /* Keep the pending ID in memory for this page. */ }
     }
   }
 
@@ -235,6 +252,7 @@ export async function createQuoteRequest(payload: QuoteRequestPayload): Promise<
   const result = await response.json() as QuoteRequestResponse;
   const reference = typeof result.quotation === "string" ? result.quotation : result.quotation?.name;
   if (response.ok && reference && (result.mode === "created" || result.mode === "idempotent") && typeof window !== "undefined") {
+    if (pageQuote?.id === id) pageQuote = undefined;
     try {
       const cached = JSON.parse(window.localStorage.getItem(storageKey) || "null");
       // A confirmed request is complete. Retain a newer request cached by another tab.
