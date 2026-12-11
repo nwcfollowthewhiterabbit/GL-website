@@ -25,7 +25,7 @@ export function LegacyContentSection({ manufacturers }: LegacyContentSectionProp
           <div className={`brands-section__logos ${canExpand && !expanded ? "is-collapsed" : ""}`}>
             {manufacturers.map((brand) => (
               <a className="brand-strip__item" href={brand.url || "/catalog"} key={brand.id}>
-                <img src={brand.logo} alt={brand.name} />
+                <img src={brand.logo} alt={brand.name} loading="lazy" decoding="async" />
               </a>
             ))}
           </div>

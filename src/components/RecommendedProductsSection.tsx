@@ -1,6 +1,7 @@
+import { ProductPhoto } from "./ProductPhoto";
 import { useEffect, useRef } from "react";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
-import { offerKey, sellingUnitLabel, productImage, productPlaceholder } from "../lib/catalog";
+import { offerKey, sellingUnitLabel } from "../lib/catalog";
 import type { CatalogProduct } from "../types";
 
 type RecommendedProductsSectionProps = {
@@ -85,13 +86,7 @@ export function RecommendedProductsSection({ products, onSelectProduct }: Recomm
       >
         {products.map((product) => (
           <button className="recommended-product" key={offerKey(product)} onClick={() => onSelectProduct(product)}>
-            <img
-              src={productImage(product)}
-              alt=""
-              onError={(event) => {
-                event.currentTarget.src = productPlaceholder;
-              }}
-            />
+            <ProductPhoto product={product} size="card" sizes="240px" />
             <span>{product.name}</span>
             <strong>{sellingUnitLabel(product)}</strong>
           </button>

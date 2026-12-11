@@ -1,6 +1,7 @@
+import { ProductPhoto } from "./ProductPhoto";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Clock3, Layers3, Search, ShoppingCart, X } from "lucide-react";
-import { availabilityLabel, availabilityTone, plainTextDescription, offerKey, sellingUnitLabel, productImage, productPlaceholder, purchaseFlowLabel } from "../lib/catalog";
+import { availabilityLabel, availabilityTone, plainTextDescription, offerKey, sellingUnitLabel, productPlaceholder, purchaseFlowLabel } from "../lib/catalog";
 import { fetchWoodCollection } from "../lib/api";
 import { searchWood, woodPath } from "../lib/wood";
 import type { WoodProduct, CatalogFacets, CatalogProduct, CatalogReference, CatalogSuggestion, ItemGroup, WebsiteCategory } from "../types";
@@ -333,7 +334,7 @@ export function CatalogSection({
             </div>
           ) : !products.length && matches.length ? null : products.length ? (
             <div className="product-grid">
-              {products.map((product) => (
+              {products.map((product, index) => (
                 <article className="product-card" key={offerKey(product)}>
                   <button
                     type="button"
@@ -341,13 +342,7 @@ export function CatalogSection({
                     onClick={() => onSelectProduct(product)}
                     aria-label={`Open details for ${product.name}`}
                   >
-                    <img
-                      src={productImage(product)}
-                      alt=""
-                      onError={(event) => {
-                        event.currentTarget.src = productPlaceholder;
-                      }}
-                    />
+                    <ProductPhoto product={product} size="card" sizes="(max-width: 680px) 95vw, (max-width: 1100px) 43vw, 24vw" eager={index < 3} />
                     <span className="tag">{activeCategory ? product.category : activeItemGroupNames.has(product.category) ? activeDepartment?.label : product.category}</span>
                   </button>
                   <div className="product-card__body">

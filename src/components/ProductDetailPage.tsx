@@ -1,3 +1,4 @@
+import { ProductPhoto } from "./ProductPhoto";
 import { RelatedProducts } from "./RelatedProducts";
 import { ArrowLeft, CheckCircle2, Clock3, PackageCheck, Ruler, ShoppingCart, Tag } from "lucide-react";
 import {
@@ -5,8 +6,6 @@ import {
   availabilityTone,
   plainTextDescription,
   orderStep, sellingUnitLabel,
-  productImage,
-  productPlaceholder,
   productSpecs
 } from "../lib/catalog";
 import type { CatalogProduct } from "../types";
@@ -50,13 +49,7 @@ export function ProductDetailPage({
           <div className="product-page__hero">
             <div className="product-page__media-panel">
               <div className="product-page__media">
-                <img
-                  src={productImage(product)}
-                  alt=""
-                  onError={(event) => {
-                    event.currentTarget.src = productPlaceholder;
-                  }}
-                />
+                <ProductPhoto product={product} size="detail" eager />
               </div>
               <div className="product-page__media-meta">
                 <span>

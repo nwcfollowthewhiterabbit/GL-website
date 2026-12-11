@@ -1,7 +1,8 @@
+import { ProductPhoto } from "./ProductPhoto";
 import { RelatedProducts } from "./RelatedProducts";
 import { X } from "lucide-react";
 import { useModalFocus } from "../hooks/useModalFocus";
-import { availabilityLabel, orderStep, plainTextDescription, productImage } from "../lib/catalog";
+import { availabilityLabel, orderStep, plainTextDescription } from "../lib/catalog";
 import type { CatalogProduct } from "../types";
 
 type ProductModalProps = {
@@ -22,7 +23,7 @@ export function ProductModal({ product, onClose, onAddToQuote, onSelectRelated }
           <X />
         </button>
         <div className="product-modal__media">
-          <img src={productImage(product)} alt="" />
+          <ProductPhoto product={product} size="detail" eager />
         </div>
         <div className="product-modal__body">
           <span className="tag">{product.category}</span>

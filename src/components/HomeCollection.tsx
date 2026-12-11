@@ -1,5 +1,6 @@
+import { ProductPhoto } from "./ProductPhoto";
 import { ArrowRight } from "lucide-react";
-import { availabilityLabel, offerKey, productImage, productPlaceholder } from "../lib/catalog";
+import { availabilityLabel, offerKey } from "../lib/catalog";
 import { productPath } from "../lib/routes";
 import type { CatalogProduct } from "../types";
 import "../styles/home-collection.css";
@@ -13,10 +14,7 @@ export function HomeCollection({ products }: { products: CatalogProduct[] }) {
           <div className="home-collection__products">
             {products.map((product) => (
               <a className="home-product" key={offerKey(product)} href={productPath(product.sku, product.uom)}>
-                <img src={productImage(product)} alt="" loading="lazy" decoding="async"
-                  onError={({ currentTarget }) => {
-                    if (currentTarget.getAttribute("src") !== productPlaceholder) currentTarget.src = productPlaceholder;
-                  }} />
+                <ProductPhoto product={product} size="card" sizes="(max-width: 720px) 45vw, 280px" />
                 <strong>{product.name}</strong>
                 <span>{availabilityLabel(product)}</span>
               </a>

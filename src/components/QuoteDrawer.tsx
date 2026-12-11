@@ -1,6 +1,7 @@
+import { ProductPhoto } from "./ProductPhoto";
 import { useEffect, useRef } from "react";
 import { ArrowRight, Building2, CheckCircle2, ClipboardCheck, Mail, MapPin, Minus, Phone, Plus, RotateCcw, Send, StickyNote, Trash2, UserRound } from "lucide-react";
-import { nextOrderQuantity, offerKey, orderStep, sellingUnitLabel, productImage, productPlaceholder } from "../lib/catalog";
+import { nextOrderQuantity, offerKey, orderStep, sellingUnitLabel } from "../lib/catalog";
 import type { QuoteLine, QuoteResult } from "../types";
 
 type QuoteDrawerProps = {
@@ -77,7 +78,7 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
           {quoteLines.length ? <>
             <div className="quote-drawer__section-title"><span>Selected products</span><button type="button" onClick={onClear} disabled={isSubmitting || Boolean(quoteResult)}>Clear all</button></div>
             {quoteLines.map((line) => <article className="quote-line" key={offerKey(line)}>
-              <img src={productImage(line)} alt="" onError={(event) => { event.currentTarget.src = productPlaceholder; }} />
+              <ProductPhoto product={line} size="thumbnail" />
               <div className="quote-line__body">
                 <h3>{line.wood ? <a href={`/wooden-furniture?id=${encodeURIComponent(line.wood.id)}`}>{line.name}</a> : line.name}</h3>
                 <p>{line.sku}</p>

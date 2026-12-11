@@ -1,6 +1,7 @@
+import { ProductPhoto } from "./ProductPhoto";
 import { useEffect, useState } from "react";
 import { fetchRelatedCatalogProducts } from "../lib/api";
-import { productImage, productPlaceholder, sellingUnitLabel } from "../lib/catalog";
+import { sellingUnitLabel } from "../lib/catalog";
 import type { CatalogProduct } from "../types";
 
 type Props = {
@@ -25,7 +26,7 @@ export function RelatedProducts({ sku, onSelect }: Props) {
       <div className="related-products__grid">
         {products.map((item) => (
           <button className="related-product" type="button" key={item.sku} onClick={() => onSelect(item)}>
-            <img src={productImage(item)} alt="" onError={(event) => { event.currentTarget.src = productPlaceholder; }} />
+            <ProductPhoto product={item} size="card" sizes="(max-width: 720px) 42vw, 200px" />
             <span>{item.name}</span>
             <strong>{sellingUnitLabel(item)}</strong>
           </button>
