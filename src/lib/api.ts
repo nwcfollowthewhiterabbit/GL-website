@@ -29,8 +29,46 @@ import type {
 
 export class ResourceNotFound extends Error {}
 
+// These three clean document URLs carry matching HTTP Link headers from nginx.
+const publicLists = new Map([
+  ["/", "/api/catalog/home-featured"],
+  ["/catalog", "/api/catalog/products?page=1&pageSize=12&sort=popular"],
+  ["/wooden-furniture", "/api/wooden-furniture?cards=1"]
+]);
+const initialPage = typeof location === "undefined" ? "" : location.pathname + location.search;
+let initialList = publicLists.get(initialPage);
+
+async function fetchInitialList(path: string, signal?: AbortSignal) {
+  // Effects mounted twice in the same commit can both attach to the browser's preload.
+  queueMicrotask(() => { initialList = undefined; });
+  const refresh = () => fetch(path, { signal, cache: "no-cache", mode: "same-origin", redirect: "error" });
+  const url = new URL(path, location.origin).href;
+  const resources = performance.getEntriesByName(url) as PerformanceResourceTiming[];
+  const preload = resources.find(entry => entry.initiatorType === "link");
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const requestedAt = performance.now();
+  // The ERP-backed first-page and featured snapshots have a 15-second validity window.
+  const since = preload?.responseStart || navigation?.responseStart;
+  // WebKit can replay a previous document's preload from memory, even after a 503.
+  if ((preload && !preload.transferSize) || !since || requestedAt - since >= 15_000) return refresh();
+  // Match native preload credentials and mode in both Safari and Chrome. All URLs above are same-origin.
+  const response = await fetch(path, { signal, mode: "no-cors", credentials: "include", redirect: "error" });
+  if (response.url !== url || response.redirected) throw new Error("Unexpected catalogue response URL");
+
+  // Furniture's publication snapshot can expire sooner than the other lists.
+  // If it had already arrived by the time the application asked, respect that shorter lifetime.
+  const maxAge = response.headers.get("Cache-Control")?.match(/\bmax-age=(\d+)/i);
+  if (preload && maxAge) {
+    const remainingMs = (Number(maxAge[1]) - Number(response.headers.get("Age") || 0)) * 1000;
+    if (requestedAt - preload.responseStart >= remainingMs) return refresh();
+  }
+  return response;
+}
+
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, { signal });
+  const response = path === initialList && location.pathname + location.search === initialPage
+    ? await fetchInitialList(path, signal)
+    : await fetch(path, { signal });
   return parseJson<T>(path, response);
 }
 
