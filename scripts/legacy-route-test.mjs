@@ -46,11 +46,45 @@ const loadItem = async (sku, options = {}) => {
 };
 assert.equal((await findCatalogReference(" rew-3445745 ", loadItem))?.sku, "REW-3445745");
 assert.equal(await findCatalogReference("INTERNAL-UNKNOWN", () => assert.fail("private SKU lookup")), null);
-installPublicNavigation(app, async () => [], async () => [], async () => null, loadItem, async () => []);
+const photoOffers = [
+  { sku: "PHOTO-1", uom: "Each", image: "/files/single photo.jpg" },
+  { sku: "PHOTO-1", uom: "Case", image: "/files/case photo, red.jpg" },
+  { sku: "PHOTO-2", uom: "Each", image: "/image/catalog/plate.jpg" },
+  { sku: "PHOTO-3", uom: "Each", image: "https://example.test/catalog/bowl.jpg" },
+  { sku: "PHOTO-4", uom: "Each", image: "https://user:pass@example.test/private.jpg" },
+  { sku: "PHOTO-5", uom: "Each", image: "/private/files/staff.jpg" },
+  { sku: "PHOTO-6", uom: "Each", image: "/catalog-reviewed/../internal.png" }
+];
+const offerLookups = [];
+const findOffer = async (sku, uom) => {
+  offerLookups.push([sku, uom]);
+  return photoOffers.find(offer => offer.sku === sku && (!uom || offer.uom === uom));
+};
+installPublicNavigation(app, async () => [], async () => [], findOffer, loadItem, async () => []);
 const server = app.listen(0, "127.0.0.1");
 try {
   await new Promise(resolve => server.once("listening", resolve));
   const base = "http://127.0.0.1:" + server.address().port;
+  for (const [query, expected] of [
+    ["PHOTO-1", "/api/files/single%20photo.jpg?w=960"],
+    ["PHOTO-1?uom=Case", "/api/files/case%20photo,%20red.jpg?w=960"],
+    ["PHOTO-2", "/image/catalog/plate.jpg"],
+    ["PHOTO-3", "https://example.test/catalog/bowl.jpg"]
+  ]) {
+    const originalLookups = offerLookups.length;
+    const page = await fetch(base + "/products/" + query);
+    assert.equal(offerLookups.length, originalLookups + 1, "published offer is read once");
+    assert.equal(page.headers.get("x-accel-redirect"), "/__storefront_shell");
+    assert.equal(page.headers.get("x-product-photo-preload"), "<" + expected + ">; rel=preload; as=image; fetchpriority=high");
+  }
+  for (const sku of ["PHOTO-1?uom=Unknown", "PHOTO-4", "PHOTO-5", "PHOTO-6", "MISSING-PHOTO"]) {
+    const page = await fetch(base + "/products/" + sku);
+    assert.equal(page.headers.get("x-product-photo-preload"), null);
+    assert.equal(page.headers.get("x-accel-redirect"), sku === "MISSING-PHOTO" ? null : "/__storefront_shell");
+  }
+  const canonical = await fetch(base + "/products/rew-3445745?uom=125%2FCase", { redirect: "manual" });
+  assert.equal(canonical.headers.get("location"), "/products/REW-3445745?uom=125%2FCase");
+  assert.equal(canonical.headers.get("x-product-photo-preload"), null);
   // The archived keywords contain a line feed. Browsers strip it in a literal URL,
   // while a percent-encoded link preserves it until the router decodes the path.
   for (const [keyword, destination] of [

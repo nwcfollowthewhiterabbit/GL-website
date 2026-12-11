@@ -1,3 +1,4 @@
+import { productPhotoUrl } from "../src/lib/productPhoto.js";
 import { woodDestination, woodProductPath, woodSkuPath, listWood } from "./wood-collection.mjs";
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import { cachePublicRead } from "./public-read-cache.mjs";
@@ -121,6 +122,27 @@ export async function findPreviousOffer(record, loadProduct) {
   return printedCount?.[1] === caseCount[1] ? byCase : null;
 }
 
+// Serialize the exact image URL used by the product page before placing it in
+// an HTTP Link value. Ignore unsupported catalog sources and placeholder art.
+function productPhotoPreload(product) {
+  const src = productPhotoUrl(product, 960);
+  if (!src || /[\u0000-\u001f\u007f<>\\]/.test(src)) return null;
+  let href;
+  try {
+    if (/^https:\/\//i.test(src)) {
+      const url = new URL(src);
+      if (url.username || url.password) return null;
+      href = url.href;
+    } else {
+      const url = new URL(src, "https://storefront.invalid");
+      if (!src.startsWith("/") || url.origin !== "https://storefront.invalid"
+          || !/^\/(?:api\/files|catalog-reviewed|image)\//.test(url.pathname)) return null;
+      href = url.pathname + url.search + url.hash;
+    }
+  } catch { return null; }
+  return "<" + href + ">; rel=preload; as=image; fetchpriority=high";
+}
+
 function escapeHtml(text) {
   return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -164,9 +186,6 @@ function cachedSet(load) {
 export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPaths = categoryPaths, loadProduct, loadVisibleItem = async () => null, loadWood = listWood) {
   const published = cachedSet(loadPublishedSkus);
   const categories = cachedSet(loadCategoryPaths);
-  const isPublished = loadProduct
-    ? async sku => (await loadProduct(sku))?.sku === sku
-    : async sku => (await published()).has(sku);
   app.get(/^\/catalog\/.+/, async (req, res) => {
     try {
       if ((await categories()).has(req.path.replace(/\/+$/, ""))) return res.set("X-Accel-Redirect", "/__storefront_shell").end();
@@ -209,9 +228,24 @@ export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPath
   app.get("/products/:sku", async (req, res) => {
     const sku = req.params.sku;
     try {
+      const uom = new URL(req.originalUrl, "http://localhost").searchParams.get("uom")?.trim() || "";
       const canonical = enquiryCodes.get(sku.toLowerCase());
-      if (canonical && canonical !== sku && canonical.toLowerCase() === sku.toLowerCase()) return res.redirect(301, "/products/" + encodeURIComponent(canonical));
-      if (await isPublished(sku)) return res.set("X-Accel-Redirect", "/__storefront_shell").end();
+      if (canonical && canonical !== sku && canonical.toLowerCase() === sku.toLowerCase()) {
+        const query = uom ? "?" + new URLSearchParams({ uom }) : "";
+        return res.redirect(301, "/products/" + encodeURIComponent(canonical) + query);
+      }
+      const offer = loadProduct ? await loadProduct(sku, uom) : null;
+      if (offer?.sku === sku) {
+        const preload = productPhotoPreload(offer);
+        if (preload) res.set("X-Product-Photo-Preload", preload);
+        return res.set("X-Accel-Redirect", "/__storefront_shell").end();
+      }
+      // A stale unit link still opens the published product shell, where the
+      // client displays its normal unavailable-unit state. Do not hint another offer.
+      const publishedWithoutOffer = loadProduct
+        ? uom && (await loadProduct(sku))?.sku === sku
+        : (await published()).has(sku);
+      if (publishedWithoutOffer) return res.set("X-Accel-Redirect", "/__storefront_shell").end();
       const record = previousProducts.get(sku);
       const choices = ambiguousProducts.get(sku);
       if (choices?.length) return informationPage(res, 200, "Previous catalog listings", "Select the product or packaging from the previous catalog.", { sku, choices });
