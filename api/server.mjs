@@ -3,6 +3,7 @@ import { woodCollectionResponse, woodDetails, woodMedia } from "./wood-collectio
 import "dotenv/config";
 import express from "express";
 import { createHash } from "node:crypto";
+import { firstCatalogPhoto } from "./catalog-first-photos.mjs";
 import { featuredPhotoData, publishedImageHandler, serveImage } from "./product-photo.mjs";
 import {
   isPublishedProductImage,
@@ -222,7 +223,7 @@ app.get("/internal/catalog-preview", catalogLimiter, async (req, res) => {
   try {
     const documentPath = req.get("X-Catalog-Document") || "";
     const deadline = new Promise(resolve => { timeout = setTimeout(() => resolve(""), 1800); });
-    const preview = catalogPreview(documentPath, getCatalogRoutes, catalogPage, readBrowseSnapshot);
+    const preview = catalogPreview(documentPath, getCatalogRoutes, catalogPage, readBrowseSnapshot, firstCatalogPhoto);
     res.send(await Promise.race([preview, deadline]));
   } catch {
     res.end();

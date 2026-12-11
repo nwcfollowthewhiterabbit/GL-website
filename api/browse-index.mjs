@@ -1,3 +1,4 @@
+import { warmFirstCatalogPhotos } from "./catalog-first-photos.mjs";
 import { createHash } from "node:crypto";
 import { getBrowseOffers } from "./catalog-service.mjs";
 import { getWebsiteDepartments } from "./storefront-control-service.mjs";
@@ -34,7 +35,9 @@ export function assembleBrowseIndex({ products, orders }, allGroups, allDepartme
 
 async function loadBrowseIndex() {
   const [offers, groups, { departments }] = await Promise.all([getBrowseOffers(), getBrowseGroupMetadata(), getWebsiteDepartments()]);
-  return assembleBrowseIndex(offers, groups, departments);
+  const index = assembleBrowseIndex(offers, groups, departments);
+  warmFirstCatalogPhotos(index);
+  return index;
 }
 
 // One rebuild per active API instance, irrespective of browsers or clicks. Expired data never earns a 304.

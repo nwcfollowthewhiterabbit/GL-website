@@ -5,6 +5,8 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 COPY api ./api
+COPY public/image ./public/image
+COPY public/catalog-reviewed ./public/catalog-reviewed
 COPY erpnext ./erpnext
 COPY scripts ./scripts
 COPY src/data ./src/data

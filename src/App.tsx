@@ -598,6 +598,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
         <>
           <CatalogSection
             catalogState={catalogState}
+            photoPreviews={seed?.photoPreviews}
             products={products}
             counts={catalog.counts}
             visibleCategories={visibleCategories}

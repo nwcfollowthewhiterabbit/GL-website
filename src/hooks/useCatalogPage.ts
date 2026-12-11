@@ -10,6 +10,7 @@ export type CatalogSeed = CatalogPage & {
   category: string;
   categories: string;
   expires: number;
+  photoPreviews?: Map<string, string>;
   starters?: {
     counts: { departmentCounts: Record<string, number>; groupCounts: Record<string, number> };
     departments: WebsiteCategory[];
@@ -57,7 +58,17 @@ export function readCatalogSeed(): CatalogSeed | null {
       typeof seed.categories !== "string" || !Array.isArray(seed.result?.products) ||
       !Number.isFinite(seed.result.total) || !Number.isFinite(seed.maxAgeMs)) return null;
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const photoPreviews = new Map<string, string>();
+    const first = seed.result.products[0];
+    const inline = document.querySelector<HTMLImageElement>("[data-catalog-preview] img[data-catalog-first-photo]")?.getAttribute("src");
+    for (const row of Array.isArray(seed.photoPreviews) ? seed.photoPreviews : []) {
+      if (!row || typeof row.sku !== "string" || typeof row.image !== "string") continue;
+      const data = row.data ?? (first?.sku === row.sku && first.image === row.image ? inline : null);
+      if (typeof data === "string" && data.length <= 8_220 && /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(data))
+        photoPreviews.set(JSON.stringify([row.sku, row.image]), data);
+    }
     return {
+      photoPreviews,
       path: seed.apiPath, data: seed.result, documentPath: seed.documentPath, starters: readStarters(seed.starters),
       category: seed.category, departmentId: seed.departmentId, categories: seed.categories,
       expires: (nav?.responseStart ?? 0) + Math.max(0, Math.min(15_000, seed.maxAgeMs))

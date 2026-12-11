@@ -13,6 +13,7 @@ type WebsiteCategoryView = WebsiteCategory & {
 type CatalogSectionProps = {
   catalogState: "loading" | "ready" | "cached" | "unavailable";
   products: CatalogProduct[];
+  photoPreviews?: Map<string, string>;
   counts: { departmentCounts: Record<string, number>; groupCounts: Record<string, number> } | null;
   visibleCategories: WebsiteCategoryView[];
   topFacetGroups: ItemGroup[];
@@ -45,6 +46,7 @@ type CatalogSectionProps = {
 export function CatalogSection({
   catalogState,
   products,
+  photoPreviews,
   counts,
   visibleCategories,
   topFacetGroups,
@@ -328,7 +330,7 @@ export function CatalogSection({
                     onClick={() => onSelectProduct(product)}
                     aria-label={`Open details for ${product.name}`}
                   >
-                    <ProductPhoto product={product} size="card" sizes="(max-width: 680px) 95vw, (max-width: 1100px) 43vw, 24vw" eager={index < 3} />
+                    <ProductPhoto product={product} preview={index === 0 ? photoPreviews?.get(JSON.stringify([product.sku, product.image])) : undefined} size="card" sizes="(max-width: 680px) 95vw, (max-width: 1100px) 43vw, 24vw" eager={index < 3} />
                     <span className="tag">{changing || activeCategory ? product.category : activeItemGroupNames.has(product.category) ? activeDepartment?.label : product.category}</span>
                   </button>
                   <div className="product-card__body">

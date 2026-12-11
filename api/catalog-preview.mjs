@@ -47,7 +47,7 @@ function departmentPages(index, routes) {
 }
 
 // This fragment receives only the public document path. Never forward a visitor's cookies or account headers.
-export async function catalogPreview(documentPath, getRoutes, loadPage, readIndex) {
+export async function catalogPreview(documentPath, getRoutes, loadPage, readIndex, photoFor = () => undefined) {
   if (typeof documentPath !== "string" || documentPath.length > 2048 || !/^\/catalog(?:\/|\?|$)/.test(documentPath)) return "";
   const parsed = parseCatalogLocation(documentPath);
   if (!parsed?.validQuery) return "";
@@ -71,17 +71,41 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
     : await loadPage(Object.fromEntries(params));
   if (!result || !Array.isArray(result.products) || !Number.isSafeInteger(result.total) || result.total < 0 || expiresAt <= Date.now()) return "";
   const starters = snapshot ? departmentPages(snapshot.index, routes) : undefined;
-  const seed = { documentPath, apiPath, ...route, result, starters, maxAgeMs: expiresAt - Date.now() };
+  // Place the current photo in the visible img exactly once. Other department starters carry only
+  // their first photo; neither the full browse index nor the ordinary product API carries image bytes.
+  const first = result.products[0];
+  const firstPhoto = first && photoFor(first);
+  const photoPreviews = [];
+  const seen = new Set();
+  let photoChars = firstPhoto?.length || 0;
+  if (firstPhoto) {
+    seen.add(JSON.stringify([first.sku, first.image]));
+    photoPreviews.push({ sku: first.sku, image: first.image });
+  }
+  for (const page of starters?.pages || []) {
+    const product = starters.offers[page.items[0]];
+    if (!product?.image) continue;
+    const key = JSON.stringify([product.sku, product.image]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const data = photoFor(product);
+    if (data && photoChars + data.length <= 48 * 1024) {
+      photoPreviews.push({ sku: product.sku, image: product.image, data });
+      photoChars += data.length;
+    }
+  }
+  const seed = { documentPath, apiPath, ...route, result, starters, photoPreviews, maxAgeMs: expiresAt - Date.now() };
   const cards = result.products.map((product, index) => {
     const target = "/products/" + encodeURIComponent(product.sku) + "?" + new URLSearchParams({ uom: product.uom });
-    const src = productPhotoUrl(product, 480);
+    const inline = index === 0 && firstPhoto;
+    const src = inline || productPhotoUrl(product, 480);
     let responsive = "";
-    if (src !== productPhotoUrl(product)) {
+    if (!inline && src !== productPhotoUrl(product)) {
       const srcset = [160, 480, 960].map(width => productPhotoUrl(product, width).replaceAll(",", "%2C") + " " + width + "w").join(", ");
       responsive = ' srcset="' + escapeHtml(srcset) + '" sizes="' + cardSizes + '"';
     }
     return '<article class="product-card"><a class="product-card__image" href="' + escapeHtml(target) + '" aria-label="' + escapeHtml(product.name) +
-      '"><img alt="" src="' + escapeHtml(src) + '"' + responsive + ' loading="' + (index < 3 ? "eager" : "lazy") + '" decoding="async"></a>' +
+      '"><img alt=""' + (inline ? ' data-catalog-first-photo' : '') + ' src="' + escapeHtml(src) + '"' + responsive + ' loading="' + (index < 3 ? "eager" : "lazy") + '" decoding="async"></a>' +
       '<div class="product-card__body"><h3><a href="' + escapeHtml(target) + '">' + escapeHtml(product.name) +
       '</a></h3><p>' + escapeHtml(product.sku) + ' · ' + escapeHtml(product.uom) + '</p></div></article>';
   }).join("");
