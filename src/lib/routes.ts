@@ -1,3 +1,6 @@
+import { parseCatalogLocation } from "./catalogNavigation.mjs";
+export { catalogPath, departmentCategoryPath, slugify } from "./catalogNavigation.mjs";
+
 export type StorefrontRoute =
   | { view: "catalog"; home?: true; categorySlug?: string; itemGroupSlug?: string; search?: string; sort?: string; page?: number }
   | { view: "product"; sku: string; uom?: string }
@@ -25,27 +28,6 @@ const policyPaths = new Map<string, PolicySlug>([
   ["/checkout", "payment-security"]
 ]);
 
-export function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-const catalogSorts = ["popular", "featured", "name_asc", "name_desc"];
-
-export function catalogPath(category?: string) {
-  if (!category) return "/catalog";
-  return `/catalog/${slugify(category)}`;
-}
-
-export function departmentCategoryPath(departmentId: string, category: string) {
-  if (!departmentId) return catalogPath(category);
-  return `/catalog/${departmentId}/${slugify(category)}`;
-}
-
 export function productPath(sku: string, uom?: string) {
   const query = uom ? `?${new URLSearchParams({ uom })}` : "";
   return `/products/${encodeURIComponent(sku)}${query}`;
@@ -58,13 +40,6 @@ export function parseStorefrontRoute(pathname = window.location.pathname, search
   const query = queryIndex >= 0 ? pathAndQuery.slice(queryIndex) : search;
   const params = new URLSearchParams(query);
   const searchTerm = params.get("q") || undefined;
-  const sort = params.get("sort") || "";
-  const page = Number(params.get("page"));
-  const catalogOptions = {
-    ...(searchTerm ? { search: searchTerm } : {}),
-    ...(catalogSorts.includes(sort) ? { sort } : {}),
-    ...(Number.isSafeInteger(page) && page > 1 ? { page } : {})
-  };
   const path = routePath.replace(/\/+$/, "") || "/";
 
   if (path === "/wooden-furniture") {
@@ -80,16 +55,16 @@ export function parseStorefrontRoute(pathname = window.location.pathname, search
     };
   }
 
-  if (path.startsWith("/catalog/")) {
-    const [categorySlug, itemGroupSlug] = path
-      .slice("/catalog/".length)
-      .split("/")
-      .filter(Boolean);
+  const catalog = parseCatalogLocation(pathname, search);
+  if (catalog) {
+    if (catalog.pathname === "/" && !catalog.search && !catalog.sort && catalog.page === 1) return { view: "catalog", home: true };
     return {
       view: "catalog",
-      categorySlug,
-      itemGroupSlug,
-      ...catalogOptions
+      ...(catalog.categorySlug ? { categorySlug: catalog.categorySlug } : {}),
+      ...(catalog.itemGroupSlug ? { itemGroupSlug: catalog.itemGroupSlug } : {}),
+      ...(catalog.search ? { search: catalog.search } : {}),
+      ...(catalog.sort ? { sort: catalog.sort } : {}),
+      ...(catalog.page > 1 ? { page: catalog.page } : {})
     };
   }
 
@@ -112,13 +87,5 @@ export function parseStorefrontRoute(pathname = window.location.pathname, search
   const policy = policyPaths.get(path);
   if (policy) return { view: "policy", policy };
 
-  if (path !== "/" && path !== "/catalog") return { view: "not-found" };
-
-  if (path === "/" && !Object.keys(catalogOptions).length) return { view: "catalog", home: true };
-  return { view: "catalog", ...catalogOptions };
-}
-
-export function findCategoryBySlug(categories: string[], slug?: string) {
-  if (!slug) return "";
-  return categories.find((category) => slugify(category) === slug) || "";
+  return { view: "not-found" };
 }

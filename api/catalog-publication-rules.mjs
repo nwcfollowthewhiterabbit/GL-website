@@ -2,20 +2,7 @@ import { reviewedSpecSql } from "./reviewed-product-specs.mjs";
 import { imageReadySql, reviewedDescriptionMatchSql, reviewedDescriptionSql, reviewedImageSql } from "./catalog-verified-content.mjs";
 import { getErpPool } from "./erpnext-db.mjs";
 
-export const EXCLUDED_STOREFRONT_GROUPS = [
-  "Expences",
-  "Freight",
-  "Fuel",
-  "Labor",
-  "Office Expences",
-  "Raw Material",
-  "Sub Assemblies",
-  "TAXES",
-  "Utility",
-  "All Item Groups",
-  "Products",
-  "Construction project activities"
-];
+export { EXCLUDED_STOREFRONT_GROUPS } from "../src/lib/catalogNavigation.mjs";
 
 let publicationSql;
 

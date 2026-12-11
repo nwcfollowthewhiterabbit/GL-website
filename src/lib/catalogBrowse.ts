@@ -15,9 +15,49 @@ type CachedIndex = { index: CatalogBrowseIndex; etag: string; expires: number };
 let cached: CachedIndex | undefined;
 let pending: Promise<CachedIndex> | undefined;
 
+// A new document validates its saved public index before displaying it. Store the
+// validator and its body together so that a 304 can never select another revision.
+type StoredIndex = Pick<CachedIndex, "index" | "etag">;
+const databaseName = "greenleaf-public-catalog";
+const storeName = "browse";
+let database: Promise<IDBDatabase | null> | undefined;
+
+function openDatabase() {
+  if (!database) database = new Promise(resolve => {
+    try {
+      const request = indexedDB.open(databaseName, 1);
+      request.onupgradeneeded = () => { request.result.createObjectStore(storeName); };
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => { db.close(); database = undefined; };
+        resolve(db);
+      };
+      request.onblocked = request.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+  return database;
+}
+
+async function storedSnapshot(value?: StoredIndex): Promise<StoredIndex | undefined> {
+  try {
+    const db = await openDatabase();
+    if (!db) return;
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(storeName, value ? "readwrite" : "readonly");
+      const store = transaction.objectStore(storeName);
+      const request = value ? store.put(value, "v1") : store.get("v1");
+      transaction.oncomplete = () => {
+        const entry = value || request.result;
+        resolve(entry?.etag && entry?.index?.version === 1 ? entry : undefined);
+      };
+      transaction.onabort = transaction.onerror = () => reject(transaction.error);
+    });
+  } catch { return undefined; }
+}
+
 async function readIndex(): Promise<CachedIndex> {
   const path = "/api/catalog/browse-index";
-  const prior = cached;
+  const prior = cached || await storedSnapshot();
   const started = performance.now();
   const response = await fetch(path, {
     mode: "same-origin", redirect: "error", cache: "no-cache",
@@ -34,6 +74,7 @@ async function readIndex(): Promise<CachedIndex> {
   if (index.version !== 1 || !Array.isArray(index.products) || !Array.isArray(index.groups) ||
       !Array.isArray(index.departments) || !index.orders || !index.groupMembers ||
       !index.groupCounts || !index.departmentCounts) throw new Error("Unexpected catalog format");
+  if (etag) await storedSnapshot({ index, etag });
   return { index, etag, expires };
 }
 

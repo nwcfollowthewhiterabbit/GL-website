@@ -4,6 +4,7 @@ import { siteProfile, robotsText, sitemapXml, nginxForProfile } from "./site-pro
 import { quoteTransactionDate } from "../api/quote-service.mjs";
 
 await import("./legacy-route-test.mjs");
+await import("./catalog-navigation-test.mjs");
 await import("./catalog-preview-test.mjs");
 await import("./browse-index-test.mjs");
 

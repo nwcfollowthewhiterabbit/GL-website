@@ -1,3 +1,4 @@
+import { slugify } from "../src/lib/catalogNavigation.mjs";
 import { getErpPool } from "./erpnext-db.mjs";
 
 async function tableExists(tableName) {
@@ -12,15 +13,6 @@ async function tableExists(tableName) {
     { tableName }
   );
   return Boolean(rows[0]);
-}
-
-function normalizeId(value) {
-  return String(value || "")
-    .toLowerCase()
-    .trim()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }
 
 export async function getWebsiteDepartments() {
@@ -71,7 +63,7 @@ export async function getWebsiteDepartments() {
   return {
     source: "erp_website_department",
     departments: departments.map((department) => ({
-      id: normalizeId(department.department_id || department.name),
+      id: slugify(department.department_id || department.name),
       label: department.label || department.name,
       description: department.description || "",
       featured: Boolean(Number(department.featured || 0)),
@@ -110,7 +102,7 @@ export async function getWebsiteBanners() {
   return {
     source: "erp_website_banner",
     banners: banners.map((banner) => ({
-      id: normalizeId(banner.banner_id || banner.name),
+      id: slugify(banner.banner_id || banner.name),
       label: banner.label || banner.title || banner.name,
       title: banner.title || banner.label || banner.name,
       copy: banner.copy || "",
@@ -151,7 +143,7 @@ export async function getWebsiteCatalogs() {
   return {
     source: "erp_website_catalog",
     catalogs: catalogs.map((catalog) => ({
-      id: normalizeId(catalog.catalog_id || catalog.name),
+      id: slugify(catalog.catalog_id || catalog.name),
       title: catalog.title || catalog.name,
       description: catalog.description || "",
       fileUrl: catalog.file_url,
@@ -189,7 +181,7 @@ export async function getWebsiteManufacturers() {
   return {
     source: "erp_website_manufacturer",
     manufacturers: manufacturers.map((manufacturer) => ({
-      id: normalizeId(manufacturer.manufacturer_id || manufacturer.name),
+      id: slugify(manufacturer.manufacturer_id || manufacturer.name),
       name: manufacturer.manufacturer_name || manufacturer.name,
       logo: manufacturer.logo,
       url: manufacturer.url || ""

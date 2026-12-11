@@ -1,3 +1,4 @@
+import { isPublicCatalogGroup } from "../src/lib/catalogNavigation.mjs";
 import { excludedWarehouses, sellableQuantity, stockJoin, stockParams } from "./sellable-stock.mjs";
 import { readCatalog } from "./catalog-reads.mjs";
 import { catalogProductImage } from "./catalog-product-media.mjs";
@@ -506,10 +507,8 @@ export async function getCatalogSuggestions(query, limit = 8) {
   return [...categorySuggestions, ...productSuggestions].slice(0, max);
 }
 
-const hiddenFacetNames = new Set(["All Item Groups", "Products", "Construction project activities", ...EXCLUDED_STOREFRONT_GROUPS]);
 export function isCatalogFacetGroup(group) {
-  return group.itemCount > 0 && group.showOnStorefront !== false && !hiddenFacetNames.has(group.name)
-    && !EXCLUDED_STOREFRONT_GROUPS.includes(group.parent || "");
+  return group.itemCount > 0 && isPublicCatalogGroup(group);
 }
 
 export async function getCatalogItemGroups() {

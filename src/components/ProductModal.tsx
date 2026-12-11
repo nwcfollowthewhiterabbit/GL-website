@@ -1,20 +1,61 @@
+import { useEffect, useState } from "react";
 import { ProductPhoto } from "./ProductPhoto";
 import { RelatedProducts } from "./RelatedProducts";
 import { X } from "lucide-react";
 import { useModalFocus } from "../hooks/useModalFocus";
 import { availabilityLabel, orderStep, plainTextDescription } from "../lib/catalog";
+import { fetchCatalogProduct, ResourceNotFound } from "../lib/api";
 import type { CatalogProduct } from "../types";
 
 type ProductModalProps = {
   product: CatalogProduct | null;
+  publishedOffers: Array<CatalogProduct & { stockDisplayOverride?: string }> | null;
+  stockDisplayRule?: string;
   onClose: () => void;
   onAddToQuote: (product: CatalogProduct) => void;
   onSelectRelated: (product: CatalogProduct) => void;
 };
 
-export function ProductModal({ product, onClose, onAddToQuote, onSelectRelated }: ProductModalProps) {
-  const { dialogRef, closeButtonRef } = useModalFocus(Boolean(product), onClose);
-  if (!product) return null;
+type OfferCheck = {
+  selection: CatalogProduct;
+  product: CatalogProduct | null;
+  failed: boolean;
+};
+
+export function ProductModal({ product: selected, publishedOffers, stockDisplayRule, onClose, onAddToQuote, onSelectRelated }: ProductModalProps) {
+  const { dialogRef, closeButtonRef } = useModalFocus(Boolean(selected), onClose);
+  const [checked, setChecked] = useState<OfferCheck | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setChecked(null);
+    if (!selected || publishedOffers) return;
+    let active = true;
+    let timer: number | undefined;
+    async function validate(selection: CatalogProduct) {
+      setChecked(null);
+      try {
+        const found = await fetchCatalogProduct(selection.sku, selection.uom);
+        if (!active) return;
+        const matches = found?.sku === selection.sku && found.uom === selection.uom;
+        setChecked({ selection, product: matches ? found : null, failed: false });
+      } catch (error) {
+        if (active) setChecked({ selection, product: null, failed: !(error instanceof ResourceNotFound) });
+      }
+      if (active) timer = window.setTimeout(() => validate(selection), 15_000);
+    }
+    void validate(selected);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [selected, publishedOffers, attempt]);
+
+  if (!selected) return null;
+  const indexed = publishedOffers?.find(offer => offer.sku === selected.sku && offer.uom === selected.uom);
+  const verified = publishedOffers
+    ? indexed && stockDisplayRule ? { ...indexed, stockDisplay: indexed.stockDisplayOverride || stockDisplayRule } : indexed
+    : checked?.selection === selected ? checked.product : null;
+  const product = verified || selected;
+  const checking = !publishedOffers && checked?.selection !== selected;
+  const failed = !publishedOffers && checked?.selection === selected && checked.failed;
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
@@ -35,7 +76,7 @@ export function ProductModal({ product, onClose, onAddToQuote, onSelectRelated }
             </div>
             <div>
               <dt>Availability</dt>
-              <dd>{availabilityLabel(product)}</dd>
+              <dd>{verified ? availabilityLabel(verified) : "Unconfirmed"}</dd>
             </div>
             <div>
               <dt>Selling unit</dt>
@@ -44,8 +85,11 @@ export function ProductModal({ product, onClose, onAddToQuote, onSelectRelated }
             {orderStep(product) > 1 && <div><dt>Order multiple</dt><dd>{orderStep(product)} {product.uom}</dd></div>}
           </dl>
           <p>{plainTextDescription(product, "Ask sales to confirm the specifications for this item.", 1000)}</p>
-          <p>Sales will confirm the pack size and minimum quantity in your quotation.</p>
-          <button className="quote-button" onClick={() => { onClose(); onAddToQuote(product); }}>
+          {verified ? <p>Sales will confirm the pack size and minimum quantity in your quotation.</p> : (
+            <p role="status">{checking ? "Checking this offer…" : failed ? "The availability check failed." : "This offer is no longer in the catalog."}</p>
+          )}
+          {failed && <button type="button" className="secondary-button" onClick={() => setAttempt(value => value + 1)}>Try again</button>}
+          <button className="quote-button" disabled={!verified} onClick={() => { if (verified) { onClose(); onAddToQuote(verified); } }}>
             Add to basket
           </button>
           <RelatedProducts key={product.sku} sku={product.sku} onSelect={(item) => { onClose(); onSelectRelated(item); }} />

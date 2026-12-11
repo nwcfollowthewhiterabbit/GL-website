@@ -19,6 +19,7 @@ type CatalogSectionProps = {
   topFacetGroups: ItemGroup[];
   activeCategory: string;
   activeWebsiteCategory: string;
+  allProductsSelected: boolean;
   searchTerm: string;
   sort: string;
   page: number;
@@ -51,6 +52,7 @@ export function CatalogSection({
   topFacetGroups,
   activeCategory,
   activeWebsiteCategory,
+  allProductsSelected,
   searchTerm,
   sort,
   page,
@@ -148,7 +150,7 @@ export function CatalogSection({
         <aside className="catalog-sidebar" aria-label="Catalog filters">
           <div className="catalog-sidebar__head" id="department-filter-heading">Departments</div>
           <div className="department-choices" role="group" aria-labelledby="department-filter-heading">
-            <button className="catalog-nav-button" type="button" aria-pressed={!activeWebsiteCategory && !activeCategory}
+            <button className="catalog-nav-button" type="button" aria-pressed={allProductsSelected}
               onClick={() => onDepartmentChange("")}>
               <span>All products</span>
             </button>
@@ -158,6 +160,7 @@ export function CatalogSection({
                   className="catalog-nav-button"
                   type="button"
                   aria-pressed={activeWebsiteCategory === department.id}
+                  disabled={Boolean(counts) && !department.availableItemGroups.length}
                   onClick={() => onDepartmentChange(department.id)}
                 >
                   <span>{department.label}</span>
@@ -265,7 +268,7 @@ export function CatalogSection({
                 <select id="filter-department" value={activeWebsiteCategory} onChange={(event) => onDepartmentChange(event.target.value)}>
                   <option value="">All departments</option>
                   {visibleCategories.map((department) => (
-                    <option key={department.id} value={department.id}>{department.label}</option>
+                    <option key={department.id} value={department.id} disabled={Boolean(counts) && !department.availableItemGroups.length}>{department.label}</option>
                   ))}
                 </select>
                 <span className="filter-panel__label">{categoryHeading}</span>

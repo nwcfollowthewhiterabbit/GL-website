@@ -118,6 +118,6 @@ export function useCatalogPage(path: string, seed: CatalogSeed | null, waitForTy
   const first = seed?.path === path && lastPage === seed && performance.now() < seed.expires ? seed : null;
   const state = page || (first && !(needsRemote && failed === path)) ? "ready"
     : needsRemote && failed === path ? "unavailable" : "loading";
-  const counts = index ? { groupCounts: index.groupCounts, departmentCounts: index.departmentCounts } : null;
+  const counts = index && !error ? { groupCounts: index.groupCounts, departmentCounts: index.departmentCounts } : null;
   return { displayed: page || first || lastPage, state, counts } as const;
 }

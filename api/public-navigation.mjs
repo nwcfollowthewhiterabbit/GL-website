@@ -1,3 +1,4 @@
+import { catalogRouteMap as publicCatalogRoutes } from "../src/lib/catalogNavigation.mjs";
 import { productPhotoUrl } from "../src/lib/productPhoto.js";
 import { woodDestination, woodProductPath, woodSkuPath, listWood } from "./wood-collection.mjs";
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
@@ -168,24 +169,13 @@ function informationPage(res, status, title, description, { sku, account, uom, r
 }
 
 export function catalogRouteMap(groups, departments) {
-  const slug = name => name.toLowerCase().trim().replaceAll("&", "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  const names = new Set(groups.filter(group => group.showOnStorefront && group.itemCount > 0).map(group => group.name));
-  const facetNames = new Set(groups.filter(isCatalogFacetGroup).map(group => group.name));
-  const routes = new Map();
-  for (const category of names) {
-    const path = "/catalog/" + slug(category);
-    if (!routes.has(path)) routes.set(path, { category, departmentId: "", categories: "", selectable: facetNames.has(category) });
+  // Keep historically public department/group URLs reachable. Only selectable facets can supply offers.
+  const selectable = publicCatalogRoutes(groups.filter(isCatalogFacetGroup), departments);
+  const reachable = publicCatalogRoutes(groups.filter(group => group.showOnStorefront && group.itemCount > 0), departments, { includeLegacy: true });
+  for (const [path, entry] of reachable) {
+    if (!selectable.has(path)) selectable.set(path, { ...entry, selectable: false });
   }
-  for (const department of departments) {
-    const path = "/catalog/" + department.id;
-    const groupNames = department.itemGroups.filter(name => names.has(name));
-    routes.set(path, { category: "", departmentId: department.id, label: department.label,
-      categories: groupNames.filter(name => facetNames.has(name)).join(",") });
-    for (const category of groupNames) {
-      routes.set(path + "/" + slug(category), { category, departmentId: department.id, categories: "", selectable: facetNames.has(category) });
-    }
-  }
-  return routes;
+  return selectable;
 }
 
 export const getCatalogRoutes = cachePublicRead(async () => {
@@ -203,7 +193,8 @@ function cachedSet(load) {
 
 export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPaths = categoryPaths, loadProduct, loadVisibleItem = async () => null, loadWood = listWood) {
   const published = cachedSet(loadPublishedSkus);
-  const categories = cachedSet(loadCategoryPaths);
+  // getCatalogRoutes already owns route freshness. A second TTL could hide a newly published URL.
+  const categories = async () => new Set(await loadCategoryPaths());
   app.get(/^\/catalog\/.+/, async (req, res) => {
     try {
       if ((await categories()).has(req.path.replace(/\/+$/, ""))) return res.set("X-Accel-Redirect", "/__catalog_shell").end();

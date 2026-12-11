@@ -1,20 +1,19 @@
+import { parseCatalogLocation, resolveCatalogSelection } from "../src/lib/catalogNavigation.mjs";
 import { productPhotoUrl } from "../src/lib/productPhoto.js";
 import { escapeHtml } from "./public-navigation.mjs";
 
-const pageSorts = new Set(["popular", "featured", "name_asc", "name_desc"]);
 const cardSizes = "(max-width: 680px) 95vw, (max-width: 1100px) 43vw, 24vw";
 
 // This fragment receives only the public document path. Never forward a visitor's cookies or account headers.
 export async function catalogPreview(documentPath, getRoutes, loadPage) {
   if (typeof documentPath !== "string" || documentPath.length > 2048 || !/^\/catalog(?:\/|\?|$)/.test(documentPath)) return "";
-  const url = new URL(documentPath, "https://storefront.invalid");
-  const path = url.pathname.replace(/\/+$/, "");
-  const route = path === "/catalog" ? { departmentId: "", category: "", categories: "" } : (await getRoutes()).get(path);
-  if (!route || route.selectable === false || (route.departmentId && !route.category && !route.categories)) return "";
-  const q = (url.searchParams.get("q") || "").trim();
-  const sort = url.searchParams.get("sort") || (q.trim() || route.category || route.departmentId ? "featured" : "popular");
-  const page = Number(url.searchParams.get("page") || "1");
-  if (q.length > 100 || !Number.isSafeInteger(page) || page < 1 || page > 1000 || !pageSorts.has(sort)) return "";
+  const parsed = parseCatalogLocation(documentPath);
+  if (!parsed?.validQuery) return "";
+  const route = resolveCatalogSelection(parsed.categorySlug ? await getRoutes() : null, documentPath);
+  if (!route) return "";
+  const q = parsed.search.trim();
+  const sort = parsed.sort || (q || route.category || route.departmentId ? "featured" : "popular");
+  const page = parsed.page;
   const params = new URLSearchParams({ page: String(page), pageSize: "12" });
   if (q) params.set("q", q);
   if (route.category) params.set("category", route.category);
