@@ -4550,3 +4550,15 @@ textarea:focus-visible {
     flex: 1 1 0;
   }
 }
+
+
+.catalog-update {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin: .75rem 0;
+}
+.product-grid[aria-busy="true"] .product-card__actions button {
+  opacity: .55;
+}

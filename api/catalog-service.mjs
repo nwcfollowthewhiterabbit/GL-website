@@ -39,6 +39,7 @@ function itemWhere({ q, category, categoryNames, categories, featured, includeHi
     "i.name <> ''"
   ];
   const params = {};
+  let groupPlaceholders = "";
 
   if (hasItemFields.website_show_on_storefront) {
     clauses.push("IFNULL(i.website_show_on_storefront, 1) = 1");
@@ -69,16 +70,18 @@ function itemWhere({ q, category, categoryNames, categories, featured, includeHi
     selectedCategories.forEach((itemGroup, index) => {
       params[`selectedCategory${index}`] = itemGroup;
     });
+    groupPlaceholders = categoryPlaceholders;
     clauses.push(`i.item_group IN (${categoryPlaceholders})`);
   } else if (categories.length) {
     const categoryPlaceholders = categories.map((_, index) => `:category${index}`).join(", ");
     categories.forEach((itemGroup, index) => {
       params[`category${index}`] = itemGroup;
     });
+    groupPlaceholders = categoryPlaceholders;
     clauses.push(`i.item_group IN (${categoryPlaceholders})`);
   }
 
-  return { sql: clauses.join(" AND "), params };
+  return { sql: clauses.join(" AND "), params, groupPlaceholders };
 }
 
 export async function getVisibleItemReference(sku, { withDetails = false } = {}) {
@@ -136,10 +139,10 @@ async function getItemGroupBranchNames(category) {
   return names.length ? names : [category];
 }
 
-async function itemBaseSql({ exactSku = false, search = false, featured = false, stock = true } = {}) {
+async function itemBaseSql({ exactSku = false, search = false, featured = false, stock = true, groupPlaceholders = "" } = {}) {
   return `
     FROM \`tabItem\` i
-    JOIN (${await publicSellingUnitsSql({ exactSku, search, featured, requireImage: true })}) price ON price.item_code = i.name
+    JOIN (${await publicSellingUnitsSql({ exactSku, search, featured, groupPlaceholders, requireImage: true })}) price ON price.item_code = i.name
     ${stock ? stockJoin({ exactSku }) : ""}
     LEFT JOIN \`tabItem Group\` ig ON ig.name = i.item_group
   `;
@@ -154,18 +157,40 @@ function baseParams() {
   return { ...storePriceParams(), ...stockParams() };
 }
 
-const firstCatalogPage = cachePublicRead(() => loadCatalogProducts({ pageSize: 24 }), 15_000);
+const pageValidityMs = 15_000;
+async function catalogSnapshot(options, includeTotal) {
+  const result = await loadCatalogProducts(options, includeTotal);
+  return { result, expiresAt: Date.now() + pageValidityMs };
+}
+const firstCatalogPage = cachePublicRead(() => catalogSnapshot({ pageSize: 24 }, true), pageValidityMs);
+const categoryFirstPages = new Map();
 
-export function getCatalogProducts(options = {}, { includeTotal = true } = {}) {
+export async function getCatalogPageSnapshot(options = {}, { includeTotal = true } = {}) {
   const pageSize = normalizePage(options.pageSize, 24, 100);
-  const firstPage = normalizePage(options.page, 1, 1000) === 1 && pageSize <= 24
-    && (!options.sort || options.sort === "popular")
-    && !options.q && !options.category && !options.categories && !options.featured
+  const firstPage = normalizePage(options.page, 1, 1000) === 1 && !options.q && !options.featured
     && !options.exactSku && !options.exactUom;
-  if (firstPage) {
-    return firstCatalogPage().then(page => ({ ...page, pageSize, products: page.products.slice(0, pageSize) }));
+  if (firstPage && pageSize <= 24 && (!options.sort || options.sort === "popular") && !options.category && !options.categories) {
+    const { result, expiresAt } = await firstCatalogPage();
+    return { expiresAt, result: { ...result, pageSize, products: result.products.slice(0, pageSize) } };
   }
-  return loadCatalogProducts(options, includeTotal);
+  // Only anonymous first-page category selections share a bounded cache. Search, SKU and other pages bypass it.
+  if (firstPage && pageSize === 12 && includeTotal && options.sort === "featured" &&
+      (typeof options.category === "string" || typeof options.categories === "string")) {
+    const category = String(options.category || "").slice(0, 140);
+    const categories = parseCategoryList(options.categories).slice(0, 50).map(name => name.slice(0, 140));
+    const key = JSON.stringify([category, categories]);
+    if (!categoryFirstPages.has(key)) {
+      if (categoryFirstPages.size >= 32) categoryFirstPages.delete(categoryFirstPages.keys().next().value);
+      const load = () => catalogSnapshot({ category, categories, sort: "featured", pageSize: 12 }, true);
+      categoryFirstPages.set(key, cachePublicRead(load, pageValidityMs));
+    }
+    return categoryFirstPages.get(key)();
+  }
+  return catalogSnapshot(options, includeTotal);
+}
+
+export async function getCatalogProducts(options = {}, settings) {
+  return (await getCatalogPageSnapshot(options, settings)).result;
 }
 
 // Only a raster image actually returned by the public catalog may pass
@@ -231,13 +256,14 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
     getCatalogPublicationSql()
   ]);
 
+  const categoryNames = category ? await getItemGroupBranchNames(category) : [];
+  const where = itemWhere({ q, category, categoryNames, categories, featured, includeHidden, includeWeakGroups, hasItemFields, hasGroupFields, productReadySql: publication.productReady });
   const base = await itemBaseSql({
     exactSku: Boolean(options.exactSku),
+    groupPlaceholders: where.groupPlaceholders,
     search: Boolean(q),
     featured: featured && hasItemFields.website_featured
   });
-  const categoryNames = category ? await getItemGroupBranchNames(category) : [];
-  const where = itemWhere({ q, category, categoryNames, categories, featured, includeHidden, includeWeakGroups, hasItemFields, hasGroupFields, productReadySql: publication.productReady });
   if (imagePath) {
     where.sql += ` AND BINARY (${publication.imageValue}) = BINARY :imagePath`;
     where.params.imagePath = imagePath;
@@ -456,6 +482,12 @@ export async function getCatalogSuggestions(query, limit = 8) {
   }));
 
   return [...categorySuggestions, ...productSuggestions].slice(0, max);
+}
+
+const hiddenFacetNames = new Set(["All Item Groups", "Products", "Construction project activities", ...EXCLUDED_STOREFRONT_GROUPS]);
+export function isCatalogFacetGroup(group) {
+  return group.itemCount > 0 && group.showOnStorefront !== false && !hiddenFacetNames.has(group.name)
+    && !EXCLUDED_STOREFRONT_GROUPS.includes(group.parent || "");
 }
 
 export async function getCatalogItemGroups() {

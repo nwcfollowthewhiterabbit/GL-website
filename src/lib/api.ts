@@ -29,10 +29,9 @@ import type {
 
 export class ResourceNotFound extends Error {}
 
-// These three clean document URLs carry matching HTTP Link headers from nginx.
+// These document URLs carry matching HTTP Link headers from nginx.
 const publicLists = new Map([
   ["/", "/api/catalog/home-featured"],
-  ["/catalog", "/api/catalog/products?page=1&pageSize=12&sort=popular"],
   ["/wooden-furniture", "/api/wooden-furniture?cards=1"]
 ]);
 const initialPage = typeof location === "undefined" ? "" : location.pathname + location.search;
@@ -86,7 +85,7 @@ export function fetchWoodProduct(id: string, signal?: AbortSignal) {
   return getJson<{ product: WoodDetail }>(`/api/wooden-furniture?${new URLSearchParams({ id })}`, signal);
 }
 
-export function fetchCatalogProducts(params: {
+export function catalogProductsPath(params: {
   page: number;
   pageSize: number;
   q?: string;
@@ -102,7 +101,11 @@ export function fetchCatalogProducts(params: {
   if (params.category) search.set("category", params.category);
   if (params.categories?.length) search.set("categories", params.categories);
   if (params.sort) search.set("sort", params.sort);
-  return getJson<CatalogProductsResponse>(`/api/catalog/products?${search.toString()}`);
+  return `/api/catalog/products?${search.toString()}`;
+}
+
+export function fetchCatalogProducts(path: string) {
+  return getJson<CatalogProductsResponse>(path);
 }
 
 export async function fetchCatalogProduct(sku: string, uom?: string) {

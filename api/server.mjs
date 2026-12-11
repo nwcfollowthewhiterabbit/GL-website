@@ -11,14 +11,17 @@ import {
   getCatalogDiagnostics,
   getCatalogFacetInfo,
   getCatalogItemGroups,
+  isCatalogFacetGroup,
   getCatalogQualityReport,
   getCatalogProductBySku,
   getRelatedCatalogProducts,
+  getCatalogPageSnapshot,
   getCatalogProducts,
   getCatalogSuggestions,
   getFeaturedCatalogProducts
 } from "./catalog-service.mjs";
-import { findCatalogReference, installPublicNavigation } from "./public-navigation.mjs";
+import { catalogPreview } from "./catalog-preview.mjs";
+import { findCatalogReference, getCatalogRoutes, installPublicNavigation } from "./public-navigation.mjs";
 import { pingErpDb, startApiPool } from "./erpnext-db.mjs";
 import { legacySyncRules } from "./legacy-sync-rules.mjs";
 import { assertWebsiteMigrationsApplied, websiteMigrationIds } from "./migrations/runner.mjs";
@@ -197,16 +200,36 @@ app.get("/api/catalog/summary", async (_req, res) => {
   }
 });
 
+async function catalogPage(query) {
+  const snapshot = await getCatalogPageSnapshot(query);
+  const { result } = snapshot;
+  const { q, category, categories, featured } = query;
+  const searchedCode = typeof q === "string" && q.trim().toLowerCase();
+  if (searchedCode && result.page === 1 && !category && !categories && !featured
+    && !result.products.some(product => product.sku.toLowerCase() === searchedCode)) {
+    const reference = await findCatalogReference(q, getVisibleItemReference);
+    if (reference && !result.products.some(product => product.sku === reference.sku)) result.reference = reference;
+  }
+  return snapshot;
+}
+
+app.get("/internal/catalog-preview", catalogLimiter, async (req, res) => {
+  res.set("Cache-Control", "no-store").type("html");
+  let timeout;
+  try {
+    const deadline = new Promise(resolve => { timeout = setTimeout(() => resolve(""), 1800); });
+    const preview = catalogPreview(req.get("X-Catalog-Document"), getCatalogRoutes, catalogPage);
+    res.send(await Promise.race([preview, deadline]));
+  } catch {
+    res.end();
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
 app.get(["/api/catalog/products", "/api/catalog/search"], async (req, res) => {
   try {
-    const result = await getCatalogProducts(req.query);
-    const { q, category, categories, featured } = req.query;
-    const searchedCode = typeof q === "string" && q.trim().toLowerCase();
-    if (searchedCode && result.page === 1 && !category && !categories && !featured
-      && !result.products.some(product => product.sku.toLowerCase() === searchedCode)) {
-      const reference = await findCatalogReference(q, getVisibleItemReference);
-      if (reference && !result.products.some(product => product.sku === reference.sku)) result.reference = reference;
-    }
+    const { result } = await catalogPage(req.query);
     res.json(result);
   } catch (error) {
     serviceFailure(res, "erpnext_catalog_unavailable", error);
@@ -216,17 +239,8 @@ app.get(["/api/catalog/products", "/api/catalog/search"], async (req, res) => {
 app.get("/api/catalog/facets", async (_req, res) => {
   try {
     const [itemGroups, facets] = await Promise.all([getCatalogItemGroups(), getCatalogFacetInfo()]);
-    const excluded = new Set(facets.storefrontRules.excludedGroups);
-    const weakFacetNames = new Set(["All Item Groups", "Products", "Construction project activities"]);
     res.json({
-      itemGroups: itemGroups.filter(
-        (group) =>
-          group.itemCount > 0 &&
-          group.showOnStorefront !== false &&
-          !excluded.has(group.name) &&
-          !excluded.has(group.parent || "") &&
-          !weakFacetNames.has(group.name)
-      ),
+      itemGroups: itemGroups.filter(isCatalogFacetGroup),
       rules: facets.storefrontRules,
       topGroups: facets.topGroups
     });

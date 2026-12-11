@@ -1,5 +1,5 @@
 export type StorefrontRoute =
-  | { view: "catalog"; home?: true; categorySlug?: string; itemGroupSlug?: string; search?: string }
+  | { view: "catalog"; home?: true; categorySlug?: string; itemGroupSlug?: string; search?: string; sort?: string; page?: number }
   | { view: "product"; sku: string; uom?: string }
   | { view: "wood"; id: string; category: string; search: string }
   | { view: "account" }
@@ -34,6 +34,8 @@ export function slugify(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+const catalogSorts = ["popular", "featured", "name_asc", "name_desc"];
+
 export function catalogPath(category?: string) {
   if (!category) return "/catalog";
   return `/catalog/${slugify(category)}`;
@@ -54,7 +56,15 @@ export function parseStorefrontRoute(pathname = window.location.pathname, search
   const queryIndex = pathAndQuery.indexOf("?");
   const routePath = queryIndex >= 0 ? pathAndQuery.slice(0, queryIndex) : pathAndQuery;
   const query = queryIndex >= 0 ? pathAndQuery.slice(queryIndex) : search;
-  const searchTerm = new URLSearchParams(query).get("q") || undefined;
+  const params = new URLSearchParams(query);
+  const searchTerm = params.get("q") || undefined;
+  const sort = params.get("sort") || "";
+  const page = Number(params.get("page"));
+  const catalogOptions = {
+    ...(searchTerm ? { search: searchTerm } : {}),
+    ...(catalogSorts.includes(sort) ? { sort } : {}),
+    ...(Number.isSafeInteger(page) && page > 1 ? { page } : {})
+  };
   const path = routePath.replace(/\/+$/, "") || "/";
 
   if (path === "/wooden-furniture") {
@@ -79,7 +89,7 @@ export function parseStorefrontRoute(pathname = window.location.pathname, search
       view: "catalog",
       categorySlug,
       itemGroupSlug,
-      search: searchTerm
+      ...catalogOptions
     };
   }
 
@@ -104,8 +114,8 @@ export function parseStorefrontRoute(pathname = window.location.pathname, search
 
   if (path !== "/" && path !== "/catalog") return { view: "not-found" };
 
-  if (path === "/" && !searchTerm) return { view: "catalog", home: true };
-  return { view: "catalog", search: searchTerm };
+  if (path === "/" && !Object.keys(catalogOptions).length) return { view: "catalog", home: true };
+  return { view: "catalog", ...catalogOptions };
 }
 
 export function findCategoryBySlug(categories: string[], slug?: string) {

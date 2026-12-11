@@ -37,7 +37,7 @@ export function skuPlaceholders(count) {
 
 // Public rates must identify a selling unit and a trusted ERP conversion to stock.
 // Rank effective dates before edit times; equally current conflicting rates need ERP review.
-export async function publicSellingUnitsSql({ exactSku = false, skuCount = 0, search = false, featured = false, requireImage = false, requireConversion = true } = {}) {
+export async function publicSellingUnitsSql({ exactSku = false, skuCount = 0, groupPlaceholders = "", search = false, featured = false, requireImage = false, requireConversion = true } = {}) {
   const imageFilter = requireImage ? `AND (${(await getCatalogPublicationSql()).priceImageReady})` : "";
   const customPriceList = await hasCustomField("Item Group", "website_price_list");
   const priceList = customPriceList ? "COALESCE(NULLIF(g.website_price_list, ''), :priceList)" : ":priceList";
@@ -69,6 +69,7 @@ export async function publicSellingUnitsSql({ exactSku = false, skuCount = 0, se
       WHERE ip.price_list = ${priceList} AND ip.currency = :currency
         ${exactSku ? "AND ip.item_code = :exactSku" : ""}
         ${skuCount ? `AND ip.item_code IN (${skuPlaceholders(skuCount)})` : ""}
+        ${groupPlaceholders ? `AND item.item_group IN (${groupPlaceholders})` : ""}
         ${search ? "AND (item.name LIKE :q OR item.item_name LIKE :q OR item.item_group LIKE :q OR item.description LIKE :q)" : ""}
         ${featured ? "AND IFNULL(item.website_featured, 0) = 1" : ""}
         ${imageFilter}

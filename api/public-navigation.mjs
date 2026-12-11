@@ -3,7 +3,7 @@ import { woodDestination, woodProductPath, woodSkuPath, listWood } from "./wood-
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import { cachePublicRead } from "./public-read-cache.mjs";
 import { readFileSync } from "node:fs";
-import { getCatalogItemGroups } from "./catalog-service.mjs";
+import { getCatalogItemGroups, isCatalogFacetGroup } from "./catalog-service.mjs";
 import { getWebsiteDepartments } from "./storefront-control-service.mjs";
 import { sitemapXml } from "../scripts/site-profile.mjs";
 
@@ -143,7 +143,7 @@ function productPhotoPreload(product) {
   return "<" + href + ">; rel=preload; as=image; fetchpriority=high";
 }
 
-function escapeHtml(text) {
+export function escapeHtml(text) {
   return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
@@ -167,16 +167,34 @@ function informationPage(res, status, title, description, { sku, account, uom, r
   );
 }
 
-export async function categoryPaths() {
-  const [groups, { departments }] = await Promise.all([getCatalogItemGroups(), getWebsiteDepartments()]);
+export function catalogRouteMap(groups, departments) {
   const slug = name => name.toLowerCase().trim().replaceAll("&", "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   const names = new Set(groups.filter(group => group.showOnStorefront && group.itemCount > 0).map(group => group.name));
-  const paths = [...names].map(name => "/catalog/" + slug(name));
+  const facetNames = new Set(groups.filter(isCatalogFacetGroup).map(group => group.name));
+  const routes = new Map();
+  for (const category of names) {
+    const path = "/catalog/" + slug(category);
+    if (!routes.has(path)) routes.set(path, { category, departmentId: "", categories: "", selectable: facetNames.has(category) });
+  }
   for (const department of departments) {
     const path = "/catalog/" + department.id;
-    paths.push(path, ...department.itemGroups.filter(name => names.has(name)).map(name => path + "/" + slug(name)));
+    const groupNames = department.itemGroups.filter(name => names.has(name));
+    routes.set(path, { category: "", departmentId: department.id, label: department.label,
+      categories: groupNames.filter(name => facetNames.has(name)).join(",") });
+    for (const category of groupNames) {
+      routes.set(path + "/" + slug(category), { category, departmentId: department.id, categories: "", selectable: facetNames.has(category) });
+    }
   }
-  return paths;
+  return routes;
+}
+
+export const getCatalogRoutes = cachePublicRead(async () => {
+  const [groups, { departments }] = await Promise.all([getCatalogItemGroups(), getWebsiteDepartments()]);
+  return catalogRouteMap(groups, departments);
+}, 15_000);
+
+export async function categoryPaths() {
+  return [...(await getCatalogRoutes()).keys()];
 }
 
 function cachedSet(load) {
@@ -188,7 +206,7 @@ export function installPublicNavigation(app, loadPublishedSkus, loadCategoryPath
   const categories = cachedSet(loadCategoryPaths);
   app.get(/^\/catalog\/.+/, async (req, res) => {
     try {
-      if ((await categories()).has(req.path.replace(/\/+$/, ""))) return res.set("X-Accel-Redirect", "/__storefront_shell").end();
+      if ((await categories()).has(req.path.replace(/\/+$/, ""))) return res.set("X-Accel-Redirect", "/__catalog_shell").end();
       return informationPage(res, 404, "Category not found", "Browse the catalog to see the current departments and product groups.");
     } catch {
       return res.status(503).set("Retry-After", "30").end();

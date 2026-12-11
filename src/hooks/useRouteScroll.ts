@@ -4,6 +4,7 @@ import type { StorefrontRoute } from "../lib/routes";
 const catalogSections = new Set(["catalog", "brands", "service", "contact"]);
 
 export function useRouteScroll(route: StorefrontRoute) {
+  const scrollRoute = route.view + (typeof location === "undefined" ? "" : location.pathname);
   useLayoutEffect(() => {
     let stopTracking: (() => void) | undefined;
 
@@ -47,5 +48,5 @@ export function useRouteScroll(route: StorefrontRoute) {
       stopTracking?.();
       window.removeEventListener("hashchange", followLocation);
     };
-  }, [route]);
+  }, [scrollRoute]);
 }

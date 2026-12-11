@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { WoodenFurniturePage } from "./components/WoodenFurniturePage";
 import { AboutPage } from "./components/AboutPage";
@@ -21,6 +21,7 @@ import { SiteHeader } from "./components/SiteHeader";
 import { matchedItemGroups, websiteCategoryCount } from "./data/websiteCategories";
 import { useCustomerAccount } from "./hooks/useCustomerAccount";
 import { useStorefrontContent } from "./hooks/useStorefrontContent";
+import { type CatalogSeed, useCatalogPage } from "./hooks/useCatalogPage";
 import { useRouteScroll } from "./hooks/useRouteScroll";
 import { useTheme } from "./hooks/useTheme";
 import {
@@ -29,7 +30,7 @@ import {
   purgeLegacyQuoteDetails,
   fetchCatalogProduct,
   fetchCatalogFacets,
-  fetchCatalogProducts,
+  catalogProductsPath,
   fetchCatalogSuggestions,
   fetchItemGroups
 } from "./lib/api";
@@ -39,7 +40,6 @@ import { basketLine, offerKey, nextOrderQuantity, orderStep } from "./lib/catalo
 import type {
   CatalogFacets,
   CatalogProduct,
-  CatalogReference,
   CatalogSuggestion,
   ItemGroup,
   QuoteLine,
@@ -80,13 +80,11 @@ function quoteResultFromResponse(data: QuoteRequestResponse, email: string, opti
 
 type AppProps = {
   initialRoute?: StorefrontRoute;
+  initialCatalog?: CatalogSeed | null;
 };
 
-export function App({ initialRoute }: AppProps = {}) {
-  const [erpProducts, setErpProducts] = useState<CatalogProduct[]>([]);
-  const [catalogReference, setCatalogReference] = useState<CatalogReference | null>(null);
-  const [catalogTotal, setCatalogTotal] = useState<number | null>(null);
-  const [catalogState, setCatalogState] = useState<"loading" | "ready" | "unavailable">("loading");
+export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}) {
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [quoteCompany, setQuoteCompany] = useState("");
   const [quoteEmail, setQuoteEmail] = useState("");
   const [quoteStatus, setQuoteStatus] = useState("");
@@ -132,13 +130,12 @@ export function App({ initialRoute }: AppProps = {}) {
   const [itemGroups, setItemGroups] = useState<ItemGroup[]>([]);
   const [route, setRoute] = useState<StorefrontRoute>(() => initialRoute || parseStorefrontRoute());
   const catalogVisible = route.view === "catalog";
-  const [searchTerm, setSearchTerm] = useState(route.view === "catalog" ? route.search || "" : "");
+  const catalogRoute = route.view === "catalog" ? route : null;
+  const searchTerm = catalogRoute?.search || "";
+  const sortOverride = catalogRoute?.sort || "";
+  const page = catalogRoute?.page || 1;
   const [searchFocused, setSearchFocused] = useState(false);
-  const [sortOverride, setSortOverride] = useState("");
-  const [activeCategory, setActiveCategory] = useState("");
-  const [activeWebsiteCategory, setActiveWebsiteCategory] = useState("");
-  const catalogSort = sortOverride || (activeCategory || activeWebsiteCategory || searchTerm.trim() ? "featured" : "popular");
-  const [page, setPage] = useState(1);
+  const [facetsFailed, setFacetsFailed] = useState(false);
   const [activeProduct, setActiveProduct] = useState<CatalogProduct | null>(null);
   const [previewProduct, setPreviewProduct] = useState<CatalogProduct | null>(null);
   const [productLoading, setProductLoading] = useState(false);
@@ -146,6 +143,7 @@ export function App({ initialRoute }: AppProps = {}) {
   const [catalogFacets, setCatalogFacets] = useState<CatalogFacets | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [catalogSuggestions, setCatalogSuggestions] = useState<CatalogSuggestion[]>([]);
+  const [suggestionsQuery, setSuggestionsQuery] = useState("");
   const [catalogSuggestionsLoading, setCatalogSuggestionsLoading] = useState(false);
   const [quoteSubmitting, setQuoteSubmitting] = useState(false);
   const [quoteResult, setQuoteResult] = useState<QuoteResult | null>(null);
@@ -200,62 +198,57 @@ export function App({ initialRoute }: AppProps = {}) {
     }
   }, [activeProduct, route]);
 
-  useEffect(() => {
-    if (route.view !== "catalog" || route.search === undefined) return;
-    setSearchTerm(route.search);
-    setPage(1);
-  }, [route]);
+  const slug = catalogRoute?.categorySlug;
+  const seedMatchesDocument = seed && typeof location !== "undefined" && seed.documentPath === location.pathname + location.search;
+  const department = websiteNavigationCategories.find(entry => entry.id === slug);
+  const departmentId = department?.id || (seedMatchesDocument ? seed.departmentId : "");
+  const groupSlug = departmentId ? catalogRoute?.itemGroupSlug : slug;
+  const groupNames = department ? matchedItemGroups(department, itemGroups) : itemGroups.map(group => group.name);
+  const activeCategory = findCategoryBySlug(groupNames, groupSlug) || (seedMatchesDocument ? seed.category : "");
+  const activeWebsiteCategory = departmentId;
+  const departmentGroups = department && itemGroups.length ? matchedItemGroups(department, itemGroups).join(",")
+    : seedMatchesDocument ? seed.categories : "";
+  const unresolved = Boolean((groupSlug && !activeCategory) || (departmentId && !activeCategory && !departmentGroups));
+  const invalidCategory = unresolved && (facetsFailed || itemGroups.length > 0);
+  const catalogSort = sortOverride || (slug || searchTerm.trim() ? "featured" : "popular");
 
-  const department = websiteNavigationCategories.find((entry) => entry.id === activeWebsiteCategory);
-  const departmentGroups = !activeCategory && department ? matchedItemGroups(department, itemGroups).join(",") : "";
-  useEffect(() => {
-    if (!catalogVisible) return;
-    let ignore = false;
-    setCatalogState("loading");
-    setErpProducts([]);
-    setCatalogTotal(null);
-    setCatalogReference(null);
-
-    fetchCatalogProducts({
-      page,
-      pageSize: PAGE_SIZE,
-      q: searchTerm,
-      category: activeCategory,
-      sort: catalogSort,
-      categories: departmentGroups
-    })
-      .then((data) => {
-        if (ignore) return;
-        setErpProducts(data.products || []);
-        setCatalogTotal(data.total);
-        setCatalogReference(data.reference || null);
-        setCatalogState("ready");
-      })
-      .catch(() => {
-        if (ignore) return;
-        setErpProducts([]);
-        setCatalogState("unavailable");
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, [activeCategory, catalogVisible, catalogSort, departmentGroups, page, searchTerm]);
+  function listPath(category: string, categories: string, requestedPage: number, filtered: boolean) {
+    return catalogProductsPath({
+      page: requestedPage, pageSize: PAGE_SIZE, q: searchTerm.trim(), category,
+      categories: category ? "" : categories, sort: sortOverride || (filtered || searchTerm.trim() ? "featured" : "popular")
+    });
+  }
+  const requestedList = catalogVisible && !unresolved ? listPath(activeCategory, departmentGroups, page, Boolean(slug)) : "";
+  const catalog = useCatalogPage(requestedList, seed, Boolean(searchTerm.trim()), catalogAttempt);
+  const products = catalog.displayed?.data.products || [];
+  const catalogState = invalidCategory ? "unavailable" : catalog.state;
+  const lastCatalogPath = useRef("/catalog");
 
   useEffect(() => {
     if (!catalogVisible) return;
+    let current = true;
+    setFacetsFailed(false);
     fetchCatalogFacets()
       .then((facets) => {
+        if (!current) return;
         setCatalogFacets(facets);
         setItemGroups(facets.itemGroups || []);
+        setFacetsFailed(!facets.itemGroups?.length);
       })
       .catch(() => {
+        if (!current) return;
         setCatalogFacets(null);
         fetchItemGroups()
-          .then((groups) => setItemGroups(groups.filter((group: ItemGroup) => group.itemCount > 0)))
-          .catch(() => setItemGroups([]));
+          .then((groups) => {
+            if (!current) return;
+            const visible = groups.filter((group: ItemGroup) => group.itemCount > 0);
+            setItemGroups(visible);
+            setFacetsFailed(!visible.length);
+          })
+          .catch(() => { if (current) setFacetsFailed(true); });
       });
-  }, [catalogVisible]);
+    return () => { current = false; };
+  }, [catalogVisible, catalogAttempt]);
 
   useEffect(() => {
     const q = searchTerm.trim();
@@ -282,6 +275,7 @@ export function App({ initialRoute }: AppProps = {}) {
               detail: "Department",
               departmentId: department.id
             }));
+          setSuggestionsQuery(q);
           setCatalogSuggestions([...departmentSuggestions, ...suggestions].slice(0, 8));
         })
         .catch(() => {
@@ -297,31 +291,6 @@ export function App({ initialRoute }: AppProps = {}) {
       window.clearTimeout(timer);
     };
   }, [catalogVisible, searchFocused, searchTerm, websiteNavigationCategories]);
-
-  useEffect(() => {
-    if (route.view !== "catalog") return;
-    if (!route.categorySlug) {
-      setActiveWebsiteCategory("");
-      setActiveCategory("");
-      return;
-    }
-    if (!itemGroups.length) return;
-    const department = websiteNavigationCategories.find((category) => category.id === route.categorySlug);
-    if (department) {
-      setActiveWebsiteCategory(department.id);
-      setActiveCategory(findCategoryBySlug(matchedItemGroups(department, itemGroups), route.itemGroupSlug));
-      setPage(1);
-      return;
-    }
-
-    const category = findCategoryBySlug(
-      itemGroups.map((group) => group.name),
-      route.categorySlug
-    );
-    setActiveWebsiteCategory("");
-    setActiveCategory(category);
-    setPage(1);
-  }, [itemGroups, route, websiteNavigationCategories]);
 
   useEffect(() => {
     if (route.view !== "product") {
@@ -372,7 +341,6 @@ export function App({ initialRoute }: AppProps = {}) {
     if (account.session && new URLSearchParams(window.location.search).get("basket") === "1") setQuoteOpen(true);
   }, [account.session?.email]);
 
-  const products = erpProducts;
   const quoteCount = quoteLines.reduce((sum, line) => sum + line.qty, 0);
 
   const visibleCategories = useMemo(() => {
@@ -394,9 +362,11 @@ export function App({ initialRoute }: AppProps = {}) {
     return itemGroups.filter((group) => !group.isGroup && group.itemCount > 0).sort((a, b) => b.itemCount - a.itemCount);
   }, [activeWebsiteCategory, itemGroups, websiteNavigationCategories]);
 
-  const totalPages = Math.max(1, Math.ceil((catalogTotal || products.length) / PAGE_SIZE));
+  const productCount = catalog.displayed?.data.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(productCount / PAGE_SIZE));
 
   function navigate(path: string, nextRoute = parseStorefrontRoute(path, "")) {
+    if (catalogVisible) lastCatalogPath.current = location.pathname + location.search + location.hash;
     window.history.pushState({}, "", path);
     if (nextRoute.view === "product") {
       flushSync(() => {
@@ -407,44 +377,43 @@ export function App({ initialRoute }: AppProps = {}) {
     setRoute(nextRoute);
   }
 
-  function setCategory(category: string) {
-    const activeDepartment = websiteNavigationCategories.find((item) => item.id === activeWebsiteCategory);
-    const categoryBelongsToActiveDepartment = activeDepartment
-      ? matchedItemGroups(activeDepartment, itemGroups).includes(category)
-      : false;
-
-    if (!categoryBelongsToActiveDepartment) {
-      setActiveWebsiteCategory("");
-    }
-    setActiveCategory(category);
-    setPage(1);
-    if (categoryBelongsToActiveDepartment && activeDepartment) {
-      navigate(departmentCategoryPath(activeDepartment.id, category) + "#catalog");
-    } else {
-      navigate(catalogPath(category) + "#catalog");
-    }
+  function changeCatalog(pathname: string, search: string, sort: string, nextPage = 1, replace = false) {
+    const params = new URLSearchParams();
+    if (search) params.set("q", search);
+    if (sort) params.set("sort", sort);
+    if (nextPage > 1) params.set("page", String(nextPage));
+    const path = pathname + (params.size ? "?" + params : "") + "#catalog";
+    if (replace) {
+      window.history.replaceState({}, "", path);
+      setRoute(parseStorefrontRoute(path, ""));
+    } else navigate(path);
   }
 
-  function setDepartment(categoryId: string) {
-    setActiveWebsiteCategory(categoryId);
-    setActiveCategory("");
-    setPage(1);
-    navigate((categoryId ? `/catalog/${categoryId}` : "/catalog") + "#catalog", { view: "catalog", categorySlug: categoryId || undefined });
+  function categoryPath(category: string) {
+    return department?.itemGroups.includes(category) ? departmentCategoryPath(department.id, category) : catalogPath(category);
   }
-
+  function setCategory(category: string, search = searchTerm) {
+    changeCatalog(categoryPath(category), search, sortOverride);
+  }
+  function setDepartment(id: string, search = searchTerm) {
+    changeCatalog(id ? "/catalog/" + id : "/catalog", search, sortOverride);
+  }
+  const currentCatalogPath = catalogRoute?.categorySlug
+    ? "/catalog/" + catalogRoute.categorySlug + (catalogRoute.itemGroupSlug ? "/" + catalogRoute.itemGroupSlug : "") : "/catalog";
   function setSearch(value: string) {
-    setSearchTerm(value);
-    setPage(1);
-    if (route.view !== "catalog") {
-      navigate(activeWebsiteCategory ? `/catalog/${activeWebsiteCategory}` : catalogPath(activeCategory));
-    }
+    changeCatalog(location.pathname === "/" ? "/" : currentCatalogPath, value, sortOverride, 1, true);
   }
-
   function setSort(value: string) {
-    setSortOverride(value);
-    setPage(1);
+    changeCatalog(currentCatalogPath, searchTerm, value);
   }
-
+  function setPage(value: number) {
+    changeCatalog(currentCatalogPath, searchTerm, sortOverride, value);
+  }
+  function prefetchDepartment(id: string) {
+    const next = websiteNavigationCategories.find(entry => entry.id === id);
+    const categories = next ? matchedItemGroups(next, itemGroups).join(",") : "";
+    if (!id || categories) catalog.prefetch(listPath("", categories, 1, Boolean(id)));
+  }
   function openProductPreview(product: CatalogProduct) {
     setPreviewProduct(product);
   }
@@ -465,22 +434,17 @@ export function App({ initialRoute }: AppProps = {}) {
     }
 
     if (suggestion.type === "department" && suggestion.departmentId) {
-      setSearchTerm("");
-      setDepartment(suggestion.departmentId);
+      setDepartment(suggestion.departmentId, "");
       return;
     }
 
     if (suggestion.type === "item_group" && suggestion.category) {
-      setSearchTerm("");
-      setCategory(suggestion.category);
+      setCategory(suggestion.category, "");
     }
   }
 
   function backToCatalog() {
-    navigate(activeWebsiteCategory ? `/catalog/${activeWebsiteCategory}` : catalogPath(activeCategory), {
-      view: "catalog",
-      categorySlug: activeWebsiteCategory || undefined
-    });
+    navigate(lastCatalogPath.current);
   }
 
   function addToQuote(product: CatalogProduct) {
@@ -624,7 +588,7 @@ export function App({ initialRoute }: AppProps = {}) {
         onToggleTheme={toggleTheme}
         onOpenQuote={() => setQuoteOpen(true)}
       />
-      {route.view === "catalog" ? (
+      {route.view === "catalog" && route.home ? (
         <HeroSection banners={storefront.banners} />
       ) : null}
       {route.view === "catalog" && route.home && (
@@ -685,7 +649,7 @@ export function App({ initialRoute }: AppProps = {}) {
       ) : (
         <>
           <CatalogSection
-            reference={catalogReference}
+            reference={catalogState === "ready" ? catalog.displayed?.data.reference || null : null}
             catalogState={catalogState}
             products={products}
             itemGroups={itemGroups}
@@ -696,13 +660,17 @@ export function App({ initialRoute }: AppProps = {}) {
             searchTerm={searchTerm}
             sort={catalogSort}
             page={page}
-            pageSize={PAGE_SIZE}
-            productCount={catalogTotal || products.length}
+            productCount={productCount}
             totalPages={totalPages}
             filtersOpen={filtersOpen}
             catalogFacets={catalogFacets}
-            searchSuggestions={catalogSuggestions}
+            searchSuggestions={suggestionsQuery === searchTerm.trim() ? catalogSuggestions : []}
             suggestionsLoading={catalogSuggestionsLoading}
+            onRetry={() => setCatalogAttempt(previous => previous + 1)}
+            onClear={() => changeCatalog("/catalog", "", "")}
+            onDepartmentIntent={prefetchDepartment}
+            onCategoryIntent={name => catalog.prefetch(listPath(name, "", 1, true))}
+            onPageIntent={value => catalog.prefetch(listPath(activeCategory, departmentGroups, value, Boolean(slug)))}
             onToggleFilters={() => setFiltersOpen((value) => !value)}
             onDepartmentChange={setDepartment}
             onCategoryChange={setCategory}
@@ -714,6 +682,7 @@ export function App({ initialRoute }: AppProps = {}) {
             onSelectProduct={openProductPreview}
             onAddToQuote={addToQuote}
           />
+          {catalogVisible && !catalogRoute?.home && <HeroSection banners={storefront.banners} />}
           <CatalogServiceBand onOpenQuote={() => setQuoteOpen(true)} />
         </>
       )}
