@@ -95,6 +95,7 @@ export function createBrowseSnapshot(load, now = Date.now, { schedule = setTimeo
   }
 
   // Only the listening API starts background work. CLI imports remain passive.
+  read.peek = () => current && now() < current.expiresAt ? current : null;
   read.startWarmup = () => {
     warming = true;
     warmUntil = now() + 45_000;

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { decodeCatalogPhoto, upgradeNearViewport } from "../lib/catalogPhotoViewport";
 import type { CatalogProduct } from "../types";
 import { productPhotoUrl, productPlaceholder } from "../lib/productPhoto.js";
 
@@ -15,16 +16,17 @@ const widths = { thumbnail: 160, card: 480, detail: 960 } as const;
 // Keep the embedded picture painted while the ordinary responsive image downloads and decodes.
 function PreviewPhoto({ preview, src, srcSet, sizes }: { preview: string; src: string; srcSet?: string; sizes?: string }) {
   const [decoded, setDecoded] = useState("");
+  const node = useRef<HTMLImageElement>(null);
   useEffect(() => {
-    let active = true;
-    const image = new Image();
-    if (srcSet && sizes) image.sizes = sizes;
-    if (srcSet) image.srcset = srcSet;
-    image.src = src;
-    image.decode().then(() => { if (active) setDecoded(image.currentSrc || src); }).catch(() => {});
-    return () => { active = false; };
+    if (!node.current) return;
+    let mounted = true;
+    const stop = upgradeNearViewport(node.current, async signal => {
+      const decoded = await decodeCatalogPhoto(src, signal, srcSet, sizes);
+      if (mounted) setDecoded(decoded);
+    });
+    return () => { mounted = false; stop(); };
   }, [src, srcSet, sizes]);
-  return <img src={decoded || preview} alt="" decoding="async" onError={() => setDecoded("")} />;
+  return <img ref={node} src={decoded || preview} alt="" decoding="async" onError={() => setDecoded("")} />;
 }
 
 export function ProductPhoto({ product, size, sizes, eager = false, preview }: Props) {
@@ -35,7 +37,8 @@ export function ProductPhoto({ product, size, sizes, eager = false, preview }: P
   const srcSet = responsive
     ? [160, 480, 960].map(width => productPhotoUrl(product, width).replace(/,/g, "%2C") + " " + width + "w").join(", ")
     : undefined;
-  if (preview) return <PreviewPhoto key={src + preview} preview={preview} src={src} srcSet={srcSet} sizes={sizes} />;
+  const loaded = useRef("");
+  if (preview && loaded.current !== src) return <PreviewPhoto key={src} preview={preview} src={src} srcSet={srcSet} sizes={sizes} />;
   return (
     <img
       src={src}
@@ -45,6 +48,9 @@ export function ProductPhoto({ product, size, sizes, eager = false, preview }: P
       loading={eager ? "eager" : "lazy"}
       fetchPriority={eager && size === "detail" ? "high" : undefined}
       decoding="async"
+      onLoad={({ currentTarget: image }) => {
+        if (image.naturalWidth && image.getAttribute("src") !== productPlaceholder) loaded.current = src;
+      }}
       onError={({ currentTarget: image }) => {
         const failed = image.getAttribute("src");
         image.removeAttribute("srcset");

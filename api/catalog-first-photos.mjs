@@ -48,6 +48,15 @@ export async function compactCatalogPhoto(bytes) {
   }
 }
 
+export async function smallCatalogPhoto(data) {
+  const bytes = Buffer.from(data.split(",")[1], "base64");
+  for (const [width, quality] of [[160, 54], [112, 46], [80, 42]]) {
+    const body = await sharp(bytes).resize({ width, height: width, fit: "inside", withoutEnlargement: true })
+      .webp({ quality, effort: 2 }).toBuffer();
+    if (body.length <= 2048) return "data:image/webp;base64," + body.toString("base64");
+  }
+}
+
 async function readSource(source, prior) {
   if (source.file) {
     const info = await stat(source.file).catch(error => {
@@ -91,16 +100,18 @@ async function readSource(source, prior) {
 export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds = packaged } = {}) {
   const entries = new Map();
   const initial = new Map(seeds.map(row => [JSON.stringify([row.sku, row.image]), row]));
-  const queue = [];
+  const visible = [];
+  const ahead = [];
   let active = 0;
   function pump() {
-    while (active < 2 && queue.length) {
-      const { entry, source, key } = queue.shift();
+    while (active < 2 && (visible.length || ahead.length)) {
+      const { entry, source, key } = visible.shift() || ahead.shift();
       active++;
-      Promise.resolve().then(() => load(source, entry.photo)).then(value => {
+      Promise.resolve().then(() => load(source, entry.photo)).then(async value => {
         initial.delete(key); // A changed or withdrawn file must not reappear after eviction.
         if (!value?.data) { entry.photo = undefined; entry.expires = 0; return; }
-        entry.photo = value;
+        const small = value.small || (entry.photo?.data === value.data && entry.photo.small) || await smallCatalogPhoto(value.data).catch(() => undefined);
+        entry.photo = { ...value, small };
         entry.expires = now() + lifetime;
         entry.check = now() + lifetime / 2;
       }).catch(() => { /* A previously validated image lives only until its expiry. */ }).finally(() => {
@@ -110,14 +121,14 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
       });
     }
   }
-  return product => {
+  function lookup(product, size = "first", background = false) {
     if (!product?.sku || !product.image) return;
     const source = sourceFor(product.image);
     if (!source) return;
     const key = JSON.stringify([product.sku, product.image]);
     let entry = entries.get(key);
     if (!entry) {
-      if (entries.size >= 128) {
+      if (entries.size >= 256) {
         const oldest = Array.from(entries).find(([, row]) => !row.pending);
         if (!oldest) return;
         entries.delete(oldest[0]);
@@ -129,23 +140,42 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
       entry = { photo: globalSeed, expires: globalSeed?.validUntil || 0, check: 0, pending: false };
       entries.set(key, entry);
     }
-    if (!entry.pending && now() >= entry.check && queue.length < 24) {
+    if (!background && entry.pending) {
+      const queued = ahead.findIndex(job => job.key === key);
+      if (queued >= 0) visible.push(...ahead.splice(queued, 1));
+    }
+    const room = background ? ahead.length < 36 : visible.length < 24;
+    if (!entry.pending && now() >= entry.check && room) {
       entry.pending = true;
       entry.check = now() + minute;
-      queue.push({ entry, source, key });
+      (background ? ahead : visible).push({ entry, source, key });
       pump();
     }
-    return now() < entry.expires ? entry.photo?.data : undefined;
+    return now() < entry.expires ? (size === "small" ? entry.photo?.small : entry.photo?.data) : undefined;
+  }
+  lookup.supports = product => Boolean(sourceFor(product.image));
+  lookup.pending = product => {
+    const entry = entries.get(JSON.stringify([product.sku, product.image]));
+    return Boolean(entry && (entry.pending || now() >= entry.check));
   };
+  return lookup;
 }
 
 export const firstCatalogPhoto = createFirstPhotoCache();
 
 export function warmFirstCatalogPhotos(index) {
-  firstCatalogPhoto(index.products[0]);
-  for (const department of index.departments) {
-    const groups = new Set(department.itemGroups);
-    const first = index.orders.featured.find(i => groups.has(index.products[i].category));
-    if (first !== undefined) firstCatalogPhoto(index.products[first]);
+  const departments = index.departments.map(department => new Set(department.itemGroups));
+  const pages = departments.map(() => []);
+  const targets = index.departments.map(department => Math.min(12, index.departmentCounts[department.id] ?? 12));
+  for (const offset of index.orders.featured) {
+    const product = index.products[offset];
+    departments.forEach((members, i) => {
+      if (pages[i].length < targets[i] && members.has(product.category)) pages[i].push(product);
+    });
+    if (pages.every((page, i) => page.length === targets[i])) break;
+  }
+  // Preserve first-open performance, then fill the first two popular pages and each department's first page.
+  for (const product of [index.products[0], ...pages.map(page => page[0]), ...index.products.slice(0,24), ...pages.flat()]) {
+    firstCatalogPhoto(product, "small", true);
   }
 }

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { setImmediate as tick } from "node:timers/promises";
 import test from "node:test";
 import sharp from "sharp";
-import { compactCatalogPhoto, createFirstPhotoCache } from "../api/catalog-first-photos.mjs";
+import { compactCatalogPhoto, smallCatalogPhoto, createFirstPhotoCache } from "../api/catalog-first-photos.mjs";
 import { catalogPreview } from "../api/catalog-preview.mjs";
 
 const image = "https://www.rewardhospitality.com.au/Images/ProductImages/Medium/sample.jpg";
@@ -17,7 +17,7 @@ const until = async condition => {
   assert.fail("Background photo preparation did not finish");
 };
 
-test("The first SSR card carries a bounded real photo with exact starter identities; later images retain normal URLs", async () => {
+test("SSR cards carry their own bounded pictures, with each embedded body referenced from the seed", async () => {
   const first = await webp("orange"), second = await webp("green");
   const meta = await sharp(Buffer.from(first.split(",")[1], "base64")).metadata();
   assert.equal(meta.format, "webp"); assert.equal(meta.width, 320);
@@ -27,16 +27,28 @@ test("The first SSR card carries a bounded real photo with exact starter identit
     groups: [{ name:"Tableware", itemCount: 2 }], departments: [{ id:"tools", label:"Tools", itemGroups:["Tableware"] }],
     groupMembers: {Tableware:["Tableware"]}, departmentCounts:{tools:2}, groupCounts:{Tableware:2}
   };
-  const photos = p => p.sku === product.sku && p.image === image ? first : p.sku === next.sku && p.image === next.image ? second : undefined;
+  const tiny = [await smallCatalogPhoto(first), await smallCatalogPhoto(second)];
+  for (const data of tiny) {
+    const body = Buffer.from(data.split(",")[1], "base64");
+    assert.ok(body.length <= 2048);
+    assert.equal((await sharp(body).metadata()).width, 160);
+  }
+  const photos = (p, size) => {
+    if (p.sku === product.sku && p.image === image) return size === "small" ? tiny[0] : first;
+    if (p.sku === next.sku && p.image === next.image) return size === "small" ? tiny[1] : second;
+  };
   const html = path => catalogPreview(path, null, null, async()=>({index, expiresAt:Date.now()+12_000}), photos);
   for (const [path,current,inline,alternate] of [["/catalog",product,first,next],["/catalog/tools",next,second,product]]) {
     const markup=await html(path), seed=decode(markup);
     const tags=[...markup.matchAll(/<img\s+[^>]+>/g)].map(m=>m[0]);
     assert(tags[0].includes('src="'+inline+'"') && !tags[0].includes("srcset="));
     assert.equal(markup.split(inline).length-1,1);
-    assert(!tags[1].includes("base64,"));
-    assert.deepEqual(seed.photoPreviews[0], {sku:current.sku, image:current.image});
-    assert.equal(seed.photoPreviews.find(p=>p.sku===alternate.sku).data,photos(alternate));
+    assert(tags[0].includes("data-catalog-first-photo"));
+    assert(tags[1].includes('data-catalog-photo="1"') && tags[1].includes(photos(alternate,"small")));
+    assert.deepEqual(seed.photoPreviews, [
+      {sku:current.sku, image:current.image, card:0},
+      {sku:alternate.sku, image:alternate.image, card:1}
+    ]);
   }
   const fallback=await catalogPreview("/catalog",null,null,async()=>({index,expiresAt:Date.now()+5000}),()=>undefined);
   assert(!fallback.includes("data-catalog-first-photo"));assert(fallback.includes('src="'+image+'"'));

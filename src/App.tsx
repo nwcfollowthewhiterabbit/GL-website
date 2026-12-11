@@ -1,5 +1,6 @@
-import { selectCatalogSuggestions } from "./lib/catalogBrowse";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCatalogCardPhotos } from "./hooks/useCatalogCardPhotos";
+import { selectCatalogPage, selectCatalogSuggestions } from "./lib/catalogBrowse";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { WoodenFurniturePage } from "./components/WoodenFurniturePage";
 import { AboutPage } from "./components/AboutPage";
@@ -221,6 +222,20 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const catalog = useCatalogPage(requestedList, currentSeed, catalogAttempt, browse);
   const products = invalidCategory ? [] : catalog.displayed?.data.products || [];
   const catalogState = invalidCategory ? "unavailable" : catalog.state;
+  const [photoIntent, setPhotoIntent] = useState({ current: "", target: "" });
+  const ahead = useMemo(() => {
+    if (!browse.index || browse.error || photoIntent.current !== requestedList || !photoIntent.target) return [];
+    return selectCatalogPage(browse.index, photoIntent.target)?.products || [];
+  }, [browse.index, browse.error, photoIntent, requestedList]);
+  const photoFor = useCatalogCardPhotos(catalogVisible && catalogState === "ready" ? products : [], ahead, seed?.photoPreviews);
+  const prepareNextPhotos = useCallback(() => {
+    if (!requestedList || page * PAGE_SIZE >= (catalog.displayed?.data.total || 0)) return;
+    const url = new URL(requestedList, location.origin);
+    url.searchParams.set("page", String(page + 1));
+    const target = url.pathname + url.search;
+    setPhotoIntent(prior => prior.current === requestedList && prior.target === target ? prior : { current: requestedList, target });
+  }, [requestedList, page, catalog.displayed?.data.total]);
+
   const lastCatalogPath = useRef("/catalog");
 
   useEffect(() => {
@@ -333,6 +348,17 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   function departmentHref(id: string) {
     const next = catalogActionPath(hasTaxonomy ? menuRoutes : null, documentPath, { type: "department", id });
     return next && next + (typeof location !== "undefined" && location.hash === "#catalog" ? "#catalog" : "");
+  }
+
+  function prepareDepartmentPhotos(id: string) {
+    if (!browse.index || !requestedList) return;
+    const href = departmentHref(id);
+    const target = href && resolveCatalogSelection(menuRoutes, href);
+    if (!target) return;
+    const path = catalogProductsPath({ page: 1, pageSize: PAGE_SIZE, category: target.category,
+      categories: target.categories, q: searchTerm.trim(), sort: sortOverride || (id || searchTerm.trim() ? "featured" : "popular") });
+    if (path !== requestedList) setPhotoIntent(prior => prior.current === requestedList && prior.target === path
+      ? prior : { current: requestedList, target: path });
   }
 
   function selectDepartment(id: string) {
@@ -598,7 +624,9 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
         <>
           <CatalogSection
             catalogState={catalogState}
-            photoPreviews={seed?.photoPreviews}
+            photoFor={photoFor}
+            onPrepareNext={prepareNextPhotos}
+            onPrepareDepartment={prepareDepartmentPhotos}
             products={products}
             counts={catalog.counts}
             visibleCategories={visibleCategories}

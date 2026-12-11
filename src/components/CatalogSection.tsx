@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { ProductPhoto } from "./ProductPhoto";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Clock3, Layers3, Search, ShoppingCart, X } from "lucide-react";
@@ -13,7 +14,9 @@ type WebsiteCategoryView = WebsiteCategory & {
 type CatalogSectionProps = {
   catalogState: "loading" | "ready" | "cached" | "unavailable";
   products: CatalogProduct[];
-  photoPreviews?: Map<string, string>;
+  photoFor: (product: CatalogProduct) => string | undefined;
+  onPrepareNext: () => void;
+  onPrepareDepartment: (id: string) => void;
   counts: { departmentCounts: Record<string, number>; groupCounts: Record<string, number> } | null;
   visibleCategories: WebsiteCategoryView[];
   topFacetGroups: ItemGroup[];
@@ -46,7 +49,7 @@ type CatalogSectionProps = {
 export function CatalogSection({
   catalogState,
   products,
-  photoPreviews,
+  photoFor, onPrepareNext, onPrepareDepartment,
   counts,
   visibleCategories,
   topFacetGroups,
@@ -130,6 +133,28 @@ export function CatalogSection({
     onSelectSuggestion(suggestion);
   }
 
+  const gridRef = useRef<HTMLDivElement>(null);
+  const paginationRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!paginationRef.current || page >= totalPages) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) onPrepareNext();
+    }, { rootMargin: "1600px 0px" });
+    observer.observe(paginationRef.current);
+    return () => observer.disconnect();
+  }, [page, totalPages, changing, onPrepareNext]);
+
+  function choosePage(next: number) {
+    if (next === page) return;
+    flushSync(() => onPageChange(next));
+    const grid = gridRef.current;
+    if (grid) {
+      grid.style.scrollMarginTop = ((document.querySelector<HTMLElement>(".nav")?.offsetHeight || 0) + 12) + "px";
+      grid.focus({ preventScroll: true });
+      grid.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }
+
   function categoryButtons(className: string) {
     return ["", ...categoryChoices].map(name => (
       <button
@@ -163,6 +188,7 @@ export function CatalogSection({
               const href = departmentHref(department.id);
               const active = department.id ? activeWebsiteCategory === department.id : allProductsSelected;
               return <a className="catalog-nav-button" key={department.id} href={href || undefined}
+                onPointerEnter={() => onPrepareDepartment(department.id)} onFocus={() => onPrepareDepartment(department.id)}
                 aria-current={active ? "page" : undefined} aria-disabled={href ? undefined : true}
                 onClick={event => {
                   if (!href || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
@@ -320,7 +346,7 @@ export function CatalogSection({
             </div>
           )}
           {products.length ? (
-            <div className="product-grid" aria-busy={changing}>
+            <div className="product-grid" ref={gridRef} tabIndex={-1} role="region" aria-label="Catalog products" aria-busy={changing}>
               {products.map((product, index) => (
                 <article className="product-card" key={offerKey(product)}>
                   <button
@@ -330,7 +356,7 @@ export function CatalogSection({
                     onClick={() => onSelectProduct(product)}
                     aria-label={`Open details for ${product.name}`}
                   >
-                    <ProductPhoto product={product} preview={index === 0 ? photoPreviews?.get(JSON.stringify([product.sku, product.image])) : undefined} size="card" sizes="(max-width: 680px) 95vw, (max-width: 1100px) 43vw, 24vw" eager={index < 3} />
+                    <ProductPhoto product={product} preview={photoFor(product)} size="card" sizes="(max-width: 680px) 95vw, (max-width: 1100px) 43vw, 24vw" eager={index < 3} />
                     <span className="tag">{changing || activeCategory ? product.category : activeItemGroupNames.has(product.category) ? activeDepartment?.label : product.category}</span>
                   </button>
                   <div className="product-card__body">
@@ -378,8 +404,8 @@ export function CatalogSection({
           )}
 
           {products.length > 0 && previousCodeLink}
-          {!changing && productCount > 0 && <div className="pagination">
-            <button className="pagination__arrow" disabled={page <= 1} onClick={() => onPageChange(Math.max(1, page - 1))} aria-label="Previous page">
+          {!changing && productCount > 0 && <div className="pagination" ref={paginationRef}>
+            <button className="pagination__arrow" disabled={page <= 1} onClick={() => choosePage(Math.max(1, page - 1))} aria-label="Previous page">
               Prev
             </button>
             <div className="pagination__pages" aria-label="Catalog pages">
@@ -391,7 +417,7 @@ export function CatalogSection({
                     type="button"
                     className={`pagination__page ${item === page ? "is-active" : ""}`}
                     key={item}
-                    onClick={() => onPageChange(item)}
+                    onClick={() => choosePage(item)}
                     aria-current={item === page ? "page" : undefined}
                   >
                     {item.toLocaleString()}
@@ -402,7 +428,7 @@ export function CatalogSection({
             <span className="pagination__summary">
               Page {page} of {totalPages.toLocaleString()}
             </span>
-            <button className="pagination__arrow" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)} aria-label="Next page">
+            <button className="pagination__arrow" disabled={page >= totalPages} onFocus={onPrepareNext} onPointerEnter={onPrepareNext} onClick={() => choosePage(page + 1)} aria-label="Next page">
               Next
             </button>
           </div>}

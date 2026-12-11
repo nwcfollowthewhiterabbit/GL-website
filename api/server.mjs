@@ -3,6 +3,7 @@ import { woodCollectionResponse, woodDetails, woodMedia } from "./wood-collectio
 import "dotenv/config";
 import express from "express";
 import { createHash } from "node:crypto";
+import { cardPreviewsHandler } from "./catalog-card-previews.mjs";
 import { firstCatalogPhoto } from "./catalog-first-photos.mjs";
 import { featuredPhotoData, publishedImageHandler, serveImage } from "./product-photo.mjs";
 import {
@@ -203,6 +204,7 @@ app.get("/api/catalog/summary", async (_req, res) => {
 });
 
 app.get("/api/catalog/browse-index", browseIndexResponse());
+app.post("/api/catalog/card-previews", cardPreviewsHandler());
 
 async function catalogPage(query) {
   const snapshot = await getCatalogPageSnapshot(query);

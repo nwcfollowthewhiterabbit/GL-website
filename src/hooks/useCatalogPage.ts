@@ -59,11 +59,13 @@ export function readCatalogSeed(): CatalogSeed | null {
       !Number.isFinite(seed.result.total) || !Number.isFinite(seed.maxAgeMs)) return null;
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     const photoPreviews = new Map<string, string>();
-    const first = seed.result.products[0];
-    const inline = document.querySelector<HTMLImageElement>("[data-catalog-preview] img[data-catalog-first-photo]")?.getAttribute("src");
+    const images = document.querySelectorAll<HTMLImageElement>("[data-catalog-preview] .product-card img");
     for (const row of Array.isArray(seed.photoPreviews) ? seed.photoPreviews : []) {
       if (!row || typeof row.sku !== "string" || typeof row.image !== "string") continue;
-      const data = row.data ?? (first?.sku === row.sku && first.image === row.image ? inline : null);
+      const i = Number.isSafeInteger(row.card) ? row.card : 0;
+      const offer = seed.result.products[i];
+      const inline = offer?.sku === row.sku && offer.image === row.image ? images[i]?.getAttribute("src") : null;
+      const data = row.data ?? inline;
       if (typeof data === "string" && data.length <= 8_220 && /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(data))
         photoPreviews.set(JSON.stringify([row.sku, row.image]), data);
     }

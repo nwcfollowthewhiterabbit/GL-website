@@ -71,25 +71,28 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
     : await loadPage(Object.fromEntries(params));
   if (!result || !Array.isArray(result.products) || !Number.isSafeInteger(result.total) || result.total < 0 || expiresAt <= Date.now()) return "";
   const starters = snapshot ? departmentPages(snapshot.index, routes) : undefined;
-  // Place the current photo in the visible img exactly once. Other department starters carry only
-  // their first photo; neither the full browse index nor the ordinary product API carries image bytes.
-  const first = result.products[0];
-  const firstPhoto = first && photoFor(first);
+  // Each visible img contains its own pixels. The template refers back to that img instead
+  // of repeating its base64 body. Remaining budget is reserved for first pictures of other departments.
   const photoPreviews = [];
   const seen = new Set();
-  let photoChars = firstPhoto?.length || 0;
-  if (firstPhoto) {
-    seen.add(JSON.stringify([first.sku, first.image]));
-    photoPreviews.push({ sku: first.sku, image: first.image });
-  }
+  let photoChars = 0;
+  const inlinePhotos = result.products.map((product, i) => {
+    const data = photoFor(product, i === 0 ? "first" : "small");
+    if (!data || photoChars + data.length > 64 * 1024) return;
+    photoChars += data.length;
+    const key = JSON.stringify([product.sku, product.image]);
+    if (!seen.has(key)) photoPreviews.push({ sku: product.sku, image: product.image, card: i });
+    seen.add(key);
+    return data;
+  });
   for (const page of starters?.pages || []) {
     const product = starters.offers[page.items[0]];
     if (!product?.image) continue;
     const key = JSON.stringify([product.sku, product.image]);
     if (seen.has(key)) continue;
     seen.add(key);
-    const data = photoFor(product);
-    if (data && photoChars + data.length <= 48 * 1024) {
+    const data = photoFor(product, "first");
+    if (data && photoChars + data.length <= 64 * 1024) {
       photoPreviews.push({ sku: product.sku, image: product.image, data });
       photoChars += data.length;
     }
@@ -97,7 +100,7 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
   const seed = { documentPath, apiPath, ...route, result, starters, photoPreviews, maxAgeMs: expiresAt - Date.now() };
   const cards = result.products.map((product, index) => {
     const target = "/products/" + encodeURIComponent(product.sku) + "?" + new URLSearchParams({ uom: product.uom });
-    const inline = index === 0 && firstPhoto;
+    const inline = inlinePhotos[index];
     const src = inline || productPhotoUrl(product, 480);
     let responsive = "";
     if (!inline && src !== productPhotoUrl(product)) {
@@ -105,7 +108,7 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
       responsive = ' srcset="' + escapeHtml(srcset) + '" sizes="' + cardSizes + '"';
     }
     return '<article class="product-card"><a class="product-card__image" href="' + escapeHtml(target) + '" aria-label="' + escapeHtml(product.name) +
-      '"><img alt=""' + (inline ? ' data-catalog-first-photo' : '') + ' src="' + escapeHtml(src) + '"' + responsive + ' loading="' + (index < 3 ? "eager" : "lazy") + '" decoding="async"></a>' +
+      '"><img alt=""' + (inline ? ' data-catalog-photo="' + index + '"' + (index === 0 ? ' data-catalog-first-photo' : '') : '') + ' src="' + escapeHtml(src) + '"' + responsive + ' loading="' + (inline || index < 3 ? "eager" : "lazy") + '" decoding="async"></a>' +
       '<div class="product-card__body"><h3><a href="' + escapeHtml(target) + '">' + escapeHtml(product.name) +
       '</a></h3><p>' + escapeHtml(product.sku) + ' · ' + escapeHtml(product.uom) + '</p></div></article>';
   }).join("");
