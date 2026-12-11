@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { setImmediate as tick } from "node:timers/promises";
 import test from "node:test";
 import sharp from "sharp";
-import { compactCatalogPhoto, smallCatalogPhoto, createFirstPhotoCache } from "../api/catalog-first-photos.mjs";
+import { compactCatalogPhoto, earlyCatalogPhotos, smallCatalogPhoto, createFirstPhotoCache } from "../api/catalog-first-photos.mjs";
 import { catalogPreview } from "../api/catalog-preview.mjs";
 
 const image = "https://www.rewardhospitality.com.au/Images/ProductImages/Medium/sample.jpg";
@@ -90,7 +90,7 @@ test("Relative ERP sources are verified in their own environment and a no-store 
   t.after(()=>{if(priorBase===undefined)delete process.env.ERPNEXT_BASE_URL;else process.env.ERPNEXT_BASE_URL=priorBase;});
   const local={...product,image:"/files/wood dining chair.jpg"},wrong=await webp("red");
   const bytes=await sharp({create:{width:160,height:160,channels:3,background:"blue"}}).jpeg().toBuffer();
-  const actual=await compactCatalogPhoto(bytes);let time=2_000_000,allow=true;const calls=[];
+  const actual=(await earlyCatalogPhotos(bytes)).data;let time=2_000_000,allow=true;const calls=[];
   t.mock.method(globalThis,"fetch",async(url,options)=>{
     calls.push([url.href,options.headers["If-None-Match"]]);return new Response(bytes,{status:200,headers:{"Content-Type":"image/jpeg",ETag:"own-file","Cache-Control":allow?"public, max-age=300":"no-store"}});
   });
@@ -259,10 +259,11 @@ test("A first-screen item already queued for the next page overtakes speculative
   const products=Array.from({length:6},(_,i)=>({...product,sku:"LOCAL-"+i,image:"/files/"+i+".jpg"}));
   for (const p of products) cache(p,"small","ahead");
   cache(products[5],"first","screen");cache(products[4],"small","screen");
-  await tick();assert.deepEqual(started,["/files/0.jpg","/files/1.jpg"]);
+  await tick();
+  assert.deepEqual(started.slice(0,2),["/files/0.jpg","/files/5.jpg"]);
   release();
   await cache.waitFor(products,1500);
-  assert.deepEqual(started.slice(2,4),["/files/5.jpg","/files/4.jpg"]);
+  assert.equal(started[2],"/files/4.jpg");
 });
 
 test("The bounded decoded pixel buffer preserves orientation, transparent edges and small original dimensions", async () => {
@@ -280,4 +281,22 @@ test("The bounded decoded pixel buffer preserves orientation, transparent edges 
   const portrait = await compactCatalogPhoto(rotated);
   const meta = await sharp(Buffer.from(portrait.split(",")[1],"base64")).metadata();
   assert.equal(meta.width,160);assert.equal(meta.height,320);
+});
+
+test("Early local pixels preserve alpha, orientation and the two byte budgets, including noisy images", async () => {
+  const color = await sharp({ create:{ width:512,height:256,channels:4,background:{r:0,g:100,b:250,alpha:0.4} } }).png().toBuffer();
+  const result = await earlyCatalogPhotos(color);
+  const decoded = await sharp(Buffer.from(result.data.split(",")[1],"base64")).raw().toBuffer({resolveWithObject:true});
+  assert.equal(decoded.info.width,128);assert.equal(decoded.info.height,64);assert.equal(decoded.info.channels,4);
+  assert(Math.abs(decoded.data[3] - 102) < 4);
+  const pixels=Buffer.alloc(320*320*4);
+  let state=7;
+  for(let i=0;i<pixels.length;i++){state=(Math.imul(state,1664525)+1013904223)>>>0;pixels[i]=state>>>24;}
+  const noisy=await sharp(pixels,{raw:{width:320,height:320,channels:4}}).png().toBuffer();
+  const noisyResult=await earlyCatalogPhotos(noisy);
+  assert(Buffer.from(noisyResult.data.split(",")[1],"base64").length<=6144);
+  assert(Buffer.from(noisyResult.small.split(",")[1],"base64").length<=2048);
+  const oriented=await sharp({create:{width:400,height:200,channels:3,background:"green"}}).jpeg().withMetadata({orientation:6}).toBuffer();
+  const portrait=await earlyCatalogPhotos(oriented);const meta=await sharp(Buffer.from(portrait.data.split(",")[1],"base64")).metadata();
+  assert.equal(meta.width,64);assert.equal(meta.height,128);
 });

@@ -22,7 +22,7 @@ function sourceFor(image) {
     const base = process.env.ERPNEXT_BASE_URL || "http://erp-greenleafpacific-local-frontend-1:8080";
     const headers = process.env.ERPNEXT_SITE_NAME ? { "X-Frappe-Site-Name": process.env.ERPNEXT_SITE_NAME } : {};
     try {
-      return { url: new URL("/files/" + encodeURIComponent(image.slice(7)), base), headers };
+      return { url: new URL("/files/" + encodeURIComponent(image.slice(7)), base), headers, local: true };
     } catch { return null; }
   }
   if (/^\/(?:catalog-reviewed|image)\/[A-Za-z0-9_./-]+\.(?:png|jpe?g|webp|avif)$/i.test(image) && !image.split("/").includes("..")) {
@@ -41,11 +41,18 @@ export function isPublicSupplierPhoto(image) {
   return source?.url?.protocol === "https:" && supplierPaths.has(source.url.hostname);
 }
 
-export async function compactCatalogPhoto(bytes) {
+async function sourceRaster(bytes) {
   if (!bytes.length || bytes.length > maxInput) return;
   const input = sharp(bytes, { limitInputPixels: 16_000_000 });
   const meta = await input.metadata();
   if (!["jpeg", "png", "webp", "heif", "avif"].includes(meta.format) || meta.pages > 1) return;
+  return { input, hasAlpha: meta.hasAlpha };
+}
+
+export async function compactCatalogPhoto(bytes) {
+  const raster = await sourceRaster(bytes);
+  if (!raster) return;
+  const { input } = raster;
   // Decode the original once. Retrying the byte budget against full-size PNGs
   // otherwise repeats the expensive decode and orientation at each output size.
   const { data, info } = await input.autoOrient().resize({ width: 320, height: 320, fit: "inside", withoutEnlargement: true })
@@ -67,7 +74,30 @@ export async function smallCatalogPhoto(data) {
   }
 }
 
-async function readSource(source, prior) {
+// Local ERP and static media can be needed before the first HTML response. Use one
+// pass over the validated original, preserving transparency. Responsive photos still
+// replace these temporary card pixels when the browser has decoded them.
+export async function earlyCatalogPhotos(bytes, size = "first") {
+  const raster = await sourceRaster(bytes);
+  if (!raster) return;
+  // A request for 2KiB cards should not first build a larger version it cannot use.
+  const width = size === "first" ? 128 : raster.hasAlpha ? 80 : 96;
+  const encode = (image, width, quality) => image.resize({ width, height: width, fit: "inside",
+    withoutEnlargement: true, kernel: "linear", fastShrinkOnLoad: true })
+    .webp({ quality, alphaQuality: 75, effort: 0 }).timeout({ seconds: 3 }).toBuffer();
+  const first = await encode(raster.input.autoOrient(), width, 39);
+  // When needed, derive the smaller selling-unit image from the 128px result
+  // instead of decoding the full original again.
+  const medium = first.length <= 2048 ? first : await encode(sharp(first), width > 80 ? 80 : 40, 30);
+  const tiny = medium.length <= 2048 ? medium : await encode(sharp(first), 40, 24);
+  const asData = body => "data:image/webp;base64," + body.toString("base64");
+  const small = tiny.length <= 2048 ? asData(tiny) : undefined;
+  const larger = first.length <= maxOutput ? first : medium;
+  const data = larger === tiny || larger.length > maxOutput ? small : asData(larger);
+  return data ? { data, small } : undefined;
+}
+
+async function readSource(source, prior, wantedSize) {
   if (source.file) {
     const info = await stat(source.file).catch(error => {
       if (error.code === "ENOENT") return null;
@@ -77,7 +107,7 @@ async function readSource(source, prior) {
     const etag = String(info.mtimeMs) + ":" + info.size;
     if (prior?.etag === etag) return { ...prior };
     const bytes = await readFile(source.file);
-    return { data: await compactCatalogPhoto(bytes).catch(() => undefined), etag };
+    return { ...await earlyCatalogPhotos(bytes, wantedSize()).catch(() => undefined), etag };
   }
   const headers = { Accept: "image/avif,image/webp,image/jpeg,image/png,image/*", ...source.headers };
   if (prior?.etag) headers["If-None-Match"] = prior.etag;
@@ -101,8 +131,10 @@ async function readSource(source, prior) {
     if (size > maxInput) return;
     chunks.push(chunk);
   }
-  return { data: await compactCatalogPhoto(Buffer.concat(chunks, size)).catch(() => undefined), etag: response.headers.get("etag"),
-    modified: response.headers.get("last-modified") };
+  const bytes = Buffer.concat(chunks, size);
+  const photo = source.local ? await earlyCatalogPhotos(bytes, wantedSize()).catch(() => undefined)
+    : { data: await compactCatalogPhoto(bytes).catch(() => undefined) };
+  return { ...photo, etag: response.headers.get("etag"), modified: response.headers.get("last-modified") };
 }
 
 // Request handling only performs a map lookup. Two background readers share a bounded queue;
@@ -116,29 +148,36 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
   const capacities = [8, 24, 36];
   let active = 0;
   let external = 0;
+  let preparingAhead = false;
   const listeners = new Set();
   function pump() {
     while (active < 2) {
       // An isolated API may spend its entire timeout on a supplier. Keep the second
       // reader available for local files and media on its own ERP network.
       const eligible = job => !job.external || external === 0;
-      const queue = queues.find(candidate => candidate.some(eligible));
+      // Speculation may already be in flight when a real visitor arrives. Keep
+      // one reader free and start promoted offers immediately in the other slot.
+      const queue = queues.find(candidate => (candidate !== ahead || !preparingAhead) && candidate.some(eligible));
       if (!queue) break;
       const offset = queue.findIndex(eligible);
       const [job] = queue.splice(offset, 1);
       const { entry, source, key } = job;
+      const speculative = queue === ahead;
+      if (speculative) preparingAhead = true;
       if (job.external) external++;
       active++;
-      Promise.resolve().then(() => load(source, entry.photo)).then(async value => {
+      Promise.resolve().then(() => load(source, entry.photo, () => entry.wantsFirst ? "first" : "small")).then(async value => {
         initial.delete(key); // A changed or withdrawn file must not reappear after eviction.
         if (!value?.data) { entry.photo = undefined; entry.expires = 0; return; }
-        const small = value.small || (entry.photo?.data === value.data && entry.photo.small) || await smallCatalogPhoto(value.data).catch(() => undefined);
+        const small = Object.hasOwn(value, "small") ? value.small :
+          (entry.photo?.data === value.data && entry.photo.small) || await smallCatalogPhoto(value.data).catch(() => undefined);
         entry.photo = { ...value, small };
         entry.expires = now() + lifetime;
         entry.check = now() + lifetime / 2;
       }).catch(() => { /* A previously validated image lives only until its expiry. */ }).finally(() => {
         active--;
         if (job.external) external--;
+        if (speculative) preparingAhead = false;
         entry.pending = false;
         for (const wake of listeners) wake();
         pump();
@@ -164,13 +203,14 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
       entry = { photo: globalSeed, expires: globalSeed?.validUntil || 0, check: 0, pending: false };
       entries.set(key, entry);
     }
+    if (size === "first") entry.wantsFirst = true;
     const index = priority === "screen" && screen.length < capacities[0] ? 0 : priority === "ahead" ? 2 : 1;
     const queue = queues[index];
     const capacity = capacities[index];
     if (entry.pending && queue.length < capacity) {
       for (const lower of queues.slice(index + 1)) {
         const pos = lower.findIndex(job => job.key === key);
-        if (pos >= 0) { queue.push(...lower.splice(pos, 1)); break; }
+        if (pos >= 0) { queue.push(...lower.splice(pos, 1)); pump(); break; }
       }
     }
     if (!entry.pending && now() >= entry.check && queue.length < capacity) {
@@ -225,5 +265,10 @@ export function firstCatalogWindow(index) {
 }
 
 export function warmFirstCatalogPhotos(index) {
-  for (const product of firstCatalogWindow(index)) firstCatalogPhoto(product, "small", "ahead");
+  const products = firstCatalogWindow(index);
+  for (const local of [true, false]) {
+    for (const product of products) {
+      if (Boolean(product.image?.startsWith("/")) === local) firstCatalogPhoto(product, "small", "ahead");
+    }
+  }
 }

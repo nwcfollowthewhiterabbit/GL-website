@@ -106,6 +106,6 @@ export function useCatalogCardPhotos(current: PhotoOffer[], ahead: PhotoOffer[],
     const saved = cache.current.get(key);
     const time = performance.now();
     return (time < seedExpires.current ? seed?.get(key) : undefined) ||
-      (saved && saved.expires > time ? saved.data : undefined);
+      (saved && saved.expires > time ? saved.data ?? null : undefined);
   };
 }

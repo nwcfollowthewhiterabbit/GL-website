@@ -14,7 +14,7 @@ type WebsiteCategoryView = WebsiteCategory & {
 type CatalogSectionProps = {
   catalogState: "loading" | "ready" | "cached" | "unavailable";
   products: CatalogProduct[];
-  photoFor: (product: CatalogProduct) => string | undefined;
+  photoFor: (product: CatalogProduct) => string | null | undefined;
   onPrepareNext: () => void;
   onPrepareDepartment: (id: string) => void;
   counts: { departmentCounts: Record<string, number>; groupCounts: Record<string, number> } | null;

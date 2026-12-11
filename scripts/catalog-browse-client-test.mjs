@@ -110,3 +110,32 @@ test("Coalesce initial reads, reuse valid data, keep identity on 304 and replace
   assert.strictEqual((await loadCatalogBrowseIndex()).index, next.index);
   assert.equal(calls, 3);
 });
+
+test("A stalled native image releases its speculative slot on timeout and keeps its mounted src", async t => {
+  const { watchNativeCard } = await import("../src/lib/catalogPhotoViewport.ts");
+  const priorWindow = globalThis.window, priorObserver = globalThis.IntersectionObserver;
+  t.after(() => {
+    if (priorWindow === undefined) delete globalThis.window; else globalThis.window = priorWindow;
+    if (priorObserver === undefined) delete globalThis.IntersectionObserver; else globalThis.IntersectionObserver = priorObserver;
+  });
+  const timers = new Map(); let sequence = 0;
+  globalThis.window = {
+    setTimeout(callback, ms) { assert.equal(ms, 8000); timers.set(++sequence, callback); return sequence; },
+    clearTimeout(id) { timers.delete(id); }
+  };
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(image) { this.callback([{ target:image, isIntersecting:true }]); }
+    disconnect() {}
+  };
+  const pending = new Promise(()=>{}), calls = [];
+  const card = id => ({ isConnected:true, complete:false, loading:"lazy", src:"/photo-"+id,
+    decode() { calls.push(id); return pending; }, removeAttribute() { assert.fail("mounted src should be retained"); } });
+  const first = card(1), second=card(2), stopFirst=watchNativeCard(first), stopSecond=watchNativeCard(second);
+  assert.deepEqual(calls,[1]);
+  timers.values().next().value();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls,[1,2]);assert.equal(first.src,"/photo-1");
+  stopFirst();stopSecond();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(timers.size,0);
+});

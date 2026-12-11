@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { decodeCatalogPhoto, upgradeNearViewport } from "../lib/catalogPhotoViewport";
+import { decodeCatalogPhoto, upgradeNearViewport, watchNativeCard } from "../lib/catalogPhotoViewport";
 import type { CatalogProduct } from "../types";
 import { productPhotoUrl, productPlaceholder } from "../lib/productPhoto.js";
 
@@ -8,7 +8,7 @@ type Props = {
   size: "thumbnail" | "card" | "detail";
   sizes?: string;
   eager?: boolean;
-  preview?: string;
+  preview?: string | null;
 };
 
 const widths = { thumbnail: 160, card: 480, detail: 960 } as const;
@@ -38,9 +38,17 @@ export function ProductPhoto({ product, size, sizes, eager = false, preview }: P
     ? [160, 480, 960].map(width => productPhotoUrl(product, width).replace(/,/g, "%2C") + " " + width + "w").join(", ")
     : undefined;
   const loaded = useRef("");
+  const native = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    if (native.current && preview === null && size === "card" && !eager &&
+        matchMedia("(max-width: 680px) and (pointer: coarse)").matches) {
+      return watchNativeCard(native.current);
+    }
+  }, [src, preview, size, eager]);
   if (preview && loaded.current !== src) return <PreviewPhoto key={src} preview={preview} src={src} srcSet={srcSet} sizes={sizes} />;
   return (
     <img
+      ref={native}
       src={src}
       srcSet={srcSet}
       sizes={srcSet ? sizes : undefined}

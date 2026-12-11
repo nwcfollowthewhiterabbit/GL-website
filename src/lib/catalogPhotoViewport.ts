@@ -80,3 +80,43 @@ export function prepareNativeCatalogPhoto(src: string) {
     if (ahead.delete(job)) controller.abort();
   };
 }
+
+// Promote the mounted supplier image through the same single speculative slot as upcoming pages.
+export function watchNativeCard(image: HTMLImageElement) {
+  if (image.complete && image.naturalWidth) return;
+  const controller = new AbortController();
+  const job: Job = {
+    near: false, started: false, controller,
+    load: async signal => {
+      if (signal.aborted || !image.isConnected || (image.complete && image.naturalWidth)) return;
+      image.loading = "eager";
+      // Timing out releases the speculative slot without removing the real src of
+      // a mounted card. Some hosts or browsers leave decode() pending indefinitely.
+      await new Promise<void>(resolve => {
+        const finish = () => { signal.removeEventListener("abort", finish); resolve(); };
+        signal.addEventListener("abort", finish, { once: true });
+        image.decode().then(finish, finish);
+      });
+    }
+  };
+  const watch = new IntersectionObserver(([entry]) => {
+    if (job.started) return;
+    if (entry.isIntersecting) {
+      ahead.add(job);
+      run();
+    } else ahead.delete(job);
+  }, { rootMargin: "2200px 0px" });
+  watch.observe(image);
+  return () => {
+    watch.disconnect();
+    ahead.delete(job);
+    // A detached card can release its pending request without changing a visible fallback.
+    if (job.started && !image.isConnected) {
+      if (!image.complete) {
+        image.removeAttribute("srcset");
+        image.removeAttribute("src");
+      }
+    }
+    controller.abort();
+  };
+}
