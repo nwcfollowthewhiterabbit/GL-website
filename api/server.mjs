@@ -3,8 +3,7 @@ import { listWood, woodDetails, woodMedia } from "./wood-collection.mjs";
 import "dotenv/config";
 import express from "express";
 import { createHash } from "node:crypto";
-import { Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { publishedImageHandler, serveImage } from "./product-photo.mjs";
 import {
   isPublishedProductImage,
   getPublishedCatalogSkus,
@@ -403,49 +402,15 @@ app.get("/api/wooden-furniture/media/:id/:key", woodMediaLimiter, async (req,res
   }
 });
 
+const productPhoto = publishedImageHandler(isPublishedProductImage);
 app.get("/api/files/:filename", async (req, res) => {
   try {
-    if (!await isPublishedProductImage(req.params.filename)) return res.status(404).end();
-    return await serveImage(req.params.filename, res);
+    return await productPhoto(req, res);
   } catch (error) {
+    if (res.headersSent) return res.destroy();
     serviceFailure(res, "erpnext_file_unavailable", error, 404);
   }
 });
-
-async function serveImage(filename, res) {
-    const base = (process.env.ERPNEXT_BASE_URL || "http://erp-greenleafpacific-local-frontend-1:8080").replace(/\/+$/, "");
-    const upstream = await fetch(`${base}/files/${encodeURIComponent(filename)}`, {
-      headers: process.env.ERPNEXT_SITE_NAME ? { "X-Frappe-Site-Name": process.env.ERPNEXT_SITE_NAME } : {},
-      redirect: "manual",
-      signal: AbortSignal.timeout(10_000)
-    });
-
-    const mime = upstream.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-    if (!upstream.ok || !upstream.body || !/^image\/(?:jpeg|png|gif|webp|avif)$/.test(mime)) {
-      await upstream.body?.cancel();
-      res.status(404).end();
-      return;
-    }
-
-    const maxBytes = 25 * 1024 * 1024;
-    const contentLength = Number(upstream.headers.get("content-length") || 0);
-    if (contentLength > maxBytes) {
-      res.status(413).json({ error: "file_too_large" });
-      return;
-    }
-
-    res.setHeader("Content-Type", mime);
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Cache-Control", "no-store");
-    let receivedBytes = 0;
-    const byteLimiter = new Transform({
-      transform(chunk, _encoding, callback) {
-        receivedBytes += chunk.length;
-        callback(receivedBytes <= maxBytes ? null : new Error("upstream_file_exceeds_limit"), chunk);
-      }
-    });
-    await pipeline(Readable.fromWeb(upstream.body), byteLimiter, res);
-}
 
 app.post("/api/quote-requests", async (req, res) => {
   try {

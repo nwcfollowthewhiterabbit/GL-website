@@ -76,3 +76,9 @@ bindings return `request_id_conflict` without an existing quotation identifier.
 In-flight repeats share work only for identical fingerprints. A dedicated DB
 connection holds a per-request advisory lock across REST creation, serializing
 multiple API processes without consuming the bounded read pool.
+
+## Фотографии товаров ERP
+
+Витрина запрашивает оригинал через `GET /api/files/:filename`. Параметр `w` принимает значения `160`, `480` и `960`. API проверяет публикацию файла в каталоге при каждом запросе, включая повторные запросы браузера. Для обычных JPEG, PNG и статичных WebP сервер создаёт уменьшенный WebP и передаёт его, если он весит меньше оригинала. Анимация сохраняется. Лимиты обработки составляют 8 МиБ и 16 мегапикселей. Для оригинала действует предел выдачи 25 МиБ.
+
+Готовые варианты с ETag или Last-Modified источника занимают в сумме до 16 МиБ оперативной памяти на процесс. Перед повторной выдачей API проверяет версию файла в ERP. Заголовок no-store источника исключает хранение результата. Браузер может сохранить уменьшенную копию с обязательной проверкой перед повторным показом.

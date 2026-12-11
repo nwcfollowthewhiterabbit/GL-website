@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test:foundation": "python3 -m unittest discover -s tests -p \"test_*.py\"",
     "test:account": "node scripts/account-auth-test.mjs",
-    "test:integration": "node scripts/integration-contract-test.mjs",
+    "test:integration": "node scripts/integration-contract-test.mjs && node --test scripts/product-photo-test.mjs",
     "test:observability": "node scripts/observability-test.mjs",
     "test:payments": "node scripts/payment-service-test.mjs && node scripts/payment-routes-test.mjs && node scripts/payment-integrity-test.mjs && node --test scripts/payment-preflight-test.mjs",
     "test:erpnext-layer": "node scripts/erpnext-website-layer-test.mjs",
@@ -57,7 +57,8 @@
     "lucide-react": "^0.468.0",
     "mysql2": "^3.22.2",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@types/react": "^19.2.17",
