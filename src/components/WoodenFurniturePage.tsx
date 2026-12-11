@@ -22,20 +22,28 @@ export function WoodenFurniturePage({ route, onAdd }: Props) {
   const [products, setProducts] = useState<WoodProduct[] | null>(null);
   const [detail, setDetail] = useState<WoodDetail | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setError("");
+    setSlow(false);
+    const timer = window.setTimeout(() => setSlow(true), 8000);
     const request = route.id
-      ? fetchWoodProduct(route.id).then(({ product }) => {
-          if (!active) return;
+      ? fetchWoodProduct(route.id, signal).then(({ product }) => {
+          if (signal.aborted) return;
           document.title = `${product.name} | Wooden Furniture | Green Leaf Pacific`;
           setDetail(product);
         })
-      : fetchWoodCollection().then(({ products }) => { if (active) setProducts(products); });
+      : fetchWoodCollection({cardPreviews:true, signal}).then(({ products }) => {
+          if (!signal.aborted) setProducts(products);
+        });
     request.catch((reason) => {
-      if (active) setError(reason instanceof ResourceNotFound ? "This product is unavailable." : "The collection could not be loaded. Please try again.");
-    });
-    return () => { active = false; };
-  }, [route.id]);
+      if (!signal.aborted) setError(reason instanceof ResourceNotFound ? "This product is unavailable." : "The collection could not be loaded.");
+    }).finally(() => window.clearTimeout(timer));
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [route.id, attempt]);
 
   return (
     <section className="shell section wood">
@@ -43,10 +51,19 @@ export function WoodenFurniturePage({ route, onAdd }: Props) {
         <a href="/catalog#catalog">Catalog</a><span aria-hidden="true">/</span>
         {route.id ? <a href={woodPath("", route.category, route.search)}>Wooden Furniture</a> : <span>Wooden Furniture</span>}
       </nav>
-      {error ? <div role="alert"><p>{error}</p><a href={woodPath()}>Browse Wooden Furniture</a></div>
+      {!route.id && <header className="wood-intro">
+        <h1>Wooden Furniture</h1>
+        <p>Explore furniture, joinery and serving pieces. Choose a design and add it to your quote basket. Our team will confirm finishes, availability and delivery.</p>
+      </header>}
+      {error ? <div role="alert"><p>{error}</p>
+          <button className="secondary-button" type="button" onClick={() => setAttempt(count => count + 1)}>Try again</button>
+          {route.id && <a className="wood-back" href={woodPath()}>Browse Wooden Furniture</a>}
+        </div>
         : detail ? <Product product={detail} onAdd={onAdd} back={woodPath("", route.category, route.search)} />
         : products ? <Collection products={products} route={route} />
-        : <p role="status">Loading Wooden Furniture…</p>}
+        : <div><p role="status">Loading Wooden Furniture…</p>
+            {slow && <button className="secondary-button" type="button" onClick={() => setAttempt(count => count + 1)}>Retry loading</button>}
+          </div>}
     </section>
   );
 }
@@ -54,6 +71,7 @@ export function WoodenFurniturePage({ route, onAdd }: Props) {
 function Collection({ products, route }: { products: WoodProduct[]; route: Props["route"] }) {
   const [category, setCategory] = useState(route.category);
   const [search, setSearch] = useState(route.search);
+  const [shown, setShown] = useState(24);
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
     for (const item of products) counts.set(item.category, (counts.get(item.category) || 0) + 1);
@@ -64,14 +82,11 @@ function Collection({ products, route }: { products: WoodProduct[]; route: Props
   function filter(nextCategory: string, nextSearch: string) {
     setCategory(nextCategory);
     setSearch(nextSearch);
+    setShown(24);
     window.history.replaceState(window.history.state, "", woodPath("", nextCategory, nextSearch));
   }
 
   return <>
-    <header className="wood-intro">
-      <h1>Wooden Furniture</h1>
-      <p>Explore furniture, joinery and serving pieces. Choose a design and add it to your quote basket. Our team will confirm finishes, availability and delivery.</p>
-    </header>
     <div className="wood-layout">
       <nav className="wood-categories" aria-label="Furniture categories">
         <h2>Browse by category</h2>
@@ -100,9 +115,9 @@ function Collection({ products, route }: { products: WoodProduct[]; route: Props
         </div>
         {!results.length && <p>Try a different search or select another category.</p>}
         <div className="wood-grid">
-          {results.map((item, index) => (
+          {results.slice(0, shown).map((item, index) => (
             <a key={item.id} className="wood-card" href={woodPath(item.id, category, search)}>
-              <Photo src={item.image} lazy={index >= 3} />
+              <Photo src={item.cardImage || item.image} lazy={index >= 3} />
               <div>
                 <span>{item.category}</span>
                 <h2>{item.name}</h2>
@@ -112,6 +127,8 @@ function Collection({ products, route }: { products: WoodProduct[]; route: Props
             </a>
           ))}
         </div>
+        {shown < results.length && <button className="secondary-button wood-more" type="button"
+          onClick={() => setShown(count => count + 24)}>Show more products</button>}
       </div>
     </div>
   </>;

@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { getErpPool } from "./erpnext-db.mjs";
@@ -66,16 +67,61 @@ function summary({id, sku, legacySku, name, category, uom}) {
   return {id, sku, legacySku, name, category, uom, image: media(id, "preview")};
 }
 
-export const listWood = cachePublicRead(async () =>
-  (await visible(collection.products)).map(summary).sort((a,b) => a.name.localeCompare(b.name)), 15000);
+const visibilityTtl = 15_000;
+const publishedWood = cachePublicRead(async () => {
+  const checkedAt = Date.now();
+  const products = (await visible(collection.products)).map(summary).sort((a,b) => a.name.localeCompare(b.name));
+  return {products, expiresAt:checkedAt + visibilityTtl};
+}, visibilityTtl);
+
+export async function listWood() {
+  return (await publishedWood()).products;
+}
+
+function previewFile(record) {
+  const file = record.photos[0].slice("/files/".length).replace(/\.[^.]+$/, ".webp");
+  return fileURLToPath(new URL("./wood-previews/" + file, import.meta.url));
+}
+
+function remainingSeconds(snapshot) {
+  return Math.max(0, Math.floor((snapshot.expiresAt - Date.now()) / 1000));
+}
+
+// Only images from the first screen are embedded. The cache holds reviewed local
+// artwork, never an ERP publication decision.
+const cardPreviews = new Map();
+function cardPreview(id) {
+  if (!cardPreviews.has(id)) {
+    if (cardPreviews.size >= 12) cardPreviews.delete(cardPreviews.keys().next().value);
+    const result = sharp(previewFile(byId.get(id)))
+      .resize({width:320, height:320, fit:"inside", withoutEnlargement:true})
+      .webp({quality:63, effort:3}).toBuffer()
+      .then(bytes => bytes.length <= 8192 ? "data:image/webp;base64," + bytes.toString("base64") : null)
+      .catch(() => { cardPreviews.delete(id); return null; });
+    cardPreviews.set(id, result);
+  }
+  return cardPreviews.get(id);
+}
+
+export async function woodCollectionResponse(includePreviews) {
+  const snapshot = await publishedWood();
+  let products = snapshot.products;
+  if (includePreviews) {
+    const first = await Promise.all(products.slice(0,3).map(async product => {
+      const cardImage = await cardPreview(product.id);
+      return cardImage ? {...product, cardImage} : product;
+    }));
+    products = [...first, ...products.slice(first.length)];
+  }
+  return {products, maxAge:remainingSeconds(snapshot)};
+}
 
 export async function woodMedia(id, key) {
   const record = byId.get(id);
-  if (!record || !(await listWood()).some(p => p.id === id)) return null;
-  if (key === "preview") {
-    const file = record.photos[0].slice("/files/".length).replace(/\.[^.]+$/, ".webp");
-    return {preview: fileURLToPath(new URL("./wood-previews/" + file, import.meta.url))};
-  }
+  if (!record) return null;
+  const snapshot = await publishedWood();
+  if (!snapshot.products.some(p => p.id === id)) return null;
+  if (key === "preview") return {preview:previewFile(record), maxAge:remainingSeconds(snapshot)};
   if (!/^(0|[1-9]\d{0,2})$/.test(key)) return null;
   const path = [...record.photos, ...record.swatches][Number(key)];
   return /^\/files\/wood-[0-9a-f]{24}\.(jpg|png|gif)$/.test(path) ? {filename:path.slice(7)} : null;

@@ -29,8 +29,8 @@ import type {
 
 export class ResourceNotFound extends Error {}
 
-async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(path, { signal });
   return parseJson<T>(path, response);
 }
 
@@ -40,12 +40,12 @@ async function parseJson<T>(path: string, response: Response): Promise<T> {
   return response.json();
 }
 
-export function fetchWoodCollection() {
-  return getJson<{ products: WoodProduct[] }>("/api/wooden-furniture");
+export function fetchWoodCollection(options: { cardPreviews?: boolean; signal?: AbortSignal } = {}) {
+  return getJson<{ products: WoodProduct[] }>(options.cardPreviews ? "/api/wooden-furniture?cards=1" : "/api/wooden-furniture", options.signal);
 }
 
-export function fetchWoodProduct(id: string) {
-  return getJson<{ product: WoodDetail }>(`/api/wooden-furniture?${new URLSearchParams({ id })}`);
+export function fetchWoodProduct(id: string, signal?: AbortSignal) {
+  return getJson<{ product: WoodDetail }>(`/api/wooden-furniture?${new URLSearchParams({ id })}`, signal);
 }
 
 export function fetchCatalogProducts(params: {

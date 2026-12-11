@@ -1,5 +1,5 @@
 import cors from "cors";
-import { listWood, woodDetails, woodMedia } from "./wood-collection.mjs";
+import { woodCollectionResponse, woodDetails, woodMedia } from "./wood-collection.mjs";
 import "dotenv/config";
 import express from "express";
 import { createHash } from "node:crypto";
@@ -408,10 +408,13 @@ app.get("/api/catalog/item-groups", async (_req, res) => {
 app.get("/api/wooden-furniture", catalogLimiter, async (req, res) => {
   try {
     res.set("Cache-Control", "no-store");
-    if (req.query.id === undefined) return res.json({products:await listWood()});
+    if (req.query.id === undefined) {
+      const {products, maxAge} = await woodCollectionResponse(req.query.cards === "1");
+      return res.set("Cache-Control", `private, max-age=${maxAge}, must-revalidate`).json({products});
+    }
     const id = req.query.id;
     const product = (await woodDetails([id])).get(id);
-    return product ? res.json({product}) : res.status(404).json({error:"product_not_found"});
+    return product ? res.set("Cache-Control", "private, no-cache, must-revalidate").json({product}) : res.status(404).json({error:"product_not_found"});
   } catch (error) {
     serviceFailure(res, "erpnext_catalog_unavailable", error);
   }
@@ -419,9 +422,10 @@ app.get("/api/wooden-furniture", catalogLimiter, async (req, res) => {
 
 app.get("/api/wooden-furniture/media/:id/:key", woodMediaLimiter, async (req,res) => {
   try {
+    res.set("Cache-Control", "no-store");
     const asset = await woodMedia(req.params.id, req.params.key);
     if (!asset) return res.status(404).end();
-    if (asset.preview) return res.sendFile(asset.preview, {cacheControl:false, headers:{"Cache-Control":"private, max-age=60"}});
+    if (asset.preview) return res.sendFile(asset.preview, {cacheControl:false, headers:{"Cache-Control":`private, max-age=${asset.maxAge}, must-revalidate`}});
     return await serveImage(asset.filename, res);
   } catch (error) {
     serviceFailure(res, "erpnext_file_unavailable", error, 404);

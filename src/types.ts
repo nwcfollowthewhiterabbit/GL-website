@@ -4,6 +4,7 @@ export type WoodProduct = {
   id: string;
   sku: string;
   legacySku: string;
+  cardImage?: string;
   name: string;
   category: string;
   image: string;

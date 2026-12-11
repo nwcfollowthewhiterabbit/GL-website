@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {woodDetail, woodSelection, woodProductPath, visibleWoodProduct, normalizeWood} from "../api/wood-collection.mjs";
+import { getErpPool } from "../api/erpnext-db.mjs";
+import {woodCollectionResponse, woodMedia, woodDetail, woodSelection, woodProductPath, visibleWoodProduct, normalizeWood} from "../api/wood-collection.mjs";
 import {legacyDestination} from "../api/public-navigation.mjs";
 import {validQuoteLines, quoteRequestFingerprint} from "../api/quote-service.mjs";
 
@@ -56,3 +57,38 @@ const fingerprint = l => quoteRequestFingerprint({id:"GL-WEB-E2E-wood",lines:[l]
 assert.notEqual(fingerprint(line),fingerprint(second));
 assert.equal(fingerprint(select({Timber:["Oak"],Extras:["A","B"]})),fingerprint(select({Extras:["B","A"],Timber:["Oak"]})));
 console.log("Wood collection routes, media, option validation and request identity passed.");
+
+
+// Only the initial visible rows may carry thumbnail bytes. Cached artwork must
+// stay inaccessible after the next ERP visibility observation excludes its SKU.
+const db = getErpPool();
+const originalQuery = db.query;
+const realNow = Date.now;
+let now = realNow();
+let visibleRows = ["70495", "70998", "71539", "70496"].map(id => {
+  const record = data.products.find(item => item.id === id);
+  return {sku: record.sku, stock_uom: record.uom, item_group: "Wooden Furniture"};
+});
+try {
+  Date.now = () => now;
+  db.query = async () => [visibleRows];
+  const plainList = await woodCollectionResponse(false);
+  assert.equal(plainList.maxAge, 15);
+  assert.ok(plainList.products.every(row => !row.cardImage));
+  const illustrated = await woodCollectionResponse(true);
+  assert.deepEqual(illustrated.products.map(row => row.id), plainList.products.map(row => row.id));
+  for (const row of illustrated.products.slice(0, 3)) {
+    assert.match(row.cardImage, /^data:image\/webp;base64,/);
+    assert.ok(Buffer.from(row.cardImage.split(",")[1], "base64").length <= 8192);
+  }
+  assert.equal(illustrated.products[3].cardImage, undefined);
+  now += 12_000;
+  assert.equal((await woodCollectionResponse(true)).maxAge, 3);
+  visibleRows = visibleRows.filter(row => row.sku !== illustrated.products[0].sku);
+  now += 3001;
+  assert.ok(!(await woodCollectionResponse(true)).products.some(row => row.id === illustrated.products[0].id));
+  assert.equal(await woodMedia(illustrated.products[0].id, "preview"), null);
+} finally {
+  Date.now = realNow;
+  db.query = originalQuery;
+}

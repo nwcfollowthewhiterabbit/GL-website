@@ -61,6 +61,7 @@
 }
 .wood-result-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0; font-size: 15px; }
 .wood-result-count button, .wood-clear { border: 0; color: var(--leaf-dark); background: transparent; text-decoration: underline; padding: 5px 0; }
+.wood-more { margin: 24px auto 0; display: flex; }
 .wood-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
 .wood-card {
   display: flex;
