@@ -36,6 +36,11 @@ function sourceFor(image) {
   return null;
 }
 
+export function isPublicSupplierPhoto(image) {
+  const source = sourceFor(image);
+  return source?.url?.protocol === "https:" && supplierPaths.has(source.url.hostname);
+}
+
 export async function compactCatalogPhoto(bytes) {
   if (!bytes.length || bytes.length > maxInput) return;
   const input = sharp(bytes, { limitInputPixels: 16_000_000 });
@@ -103,9 +108,19 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
   const visible = [];
   const ahead = [];
   let active = 0;
+  let external = 0;
+  const listeners = new Set();
   function pump() {
     while (active < 2 && (visible.length || ahead.length)) {
-      const { entry, source, key } = visible.shift() || ahead.shift();
+      // An isolated API may spend its entire timeout on a supplier. Keep the second
+      // reader available for local files and media on its own ERP network.
+      const eligible = job => !job.external || external === 0;
+      const queue = visible.some(eligible) ? visible : ahead;
+      const offset = queue.findIndex(eligible);
+      if (offset < 0) break;
+      const [job] = queue.splice(offset, 1);
+      const { entry, source, key } = job;
+      if (job.external) external++;
       active++;
       Promise.resolve().then(() => load(source, entry.photo)).then(async value => {
         initial.delete(key); // A changed or withdrawn file must not reappear after eviction.
@@ -116,7 +131,9 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
         entry.check = now() + lifetime / 2;
       }).catch(() => { /* A previously validated image lives only until its expiry. */ }).finally(() => {
         active--;
+        if (job.external) external--;
         entry.pending = false;
+        for (const wake of listeners) wake();
         pump();
       });
     }
@@ -148,22 +165,30 @@ export function createFirstPhotoCache({ load = readSource, now = Date.now, seeds
     if (!entry.pending && now() >= entry.check && room) {
       entry.pending = true;
       entry.check = now() + minute;
-      (background ? ahead : visible).push({ entry, source, key });
+      (background ? ahead : visible).push({ entry, source, key, external: isPublicSupplierPhoto(product.image) });
       pump();
     }
     return now() < entry.expires ? (size === "small" ? entry.photo?.small : entry.photo?.data) : undefined;
   }
-  lookup.supports = product => Boolean(sourceFor(product.image));
   lookup.pending = product => {
     const entry = entries.get(JSON.stringify([product.sku, product.image]));
     return Boolean(entry && (entry.pending || now() >= entry.check));
   };
+  lookup.waitFor = (products, timeout) => new Promise(resolve => {
+    if (listeners.size >= 24) { resolve(); return; }
+    const keys = products.map(product => JSON.stringify([product.sku, product.image]));
+    function done() { clearTimeout(timer); listeners.delete(wake); resolve(); }
+    function wake() { if (!keys.some(key => entries.get(key)?.pending)) done(); }
+    const timer = setTimeout(done, timeout);
+    listeners.add(wake);
+    wake();
+  });
   return lookup;
 }
 
 export const firstCatalogPhoto = createFirstPhotoCache();
 
-export function warmFirstCatalogPhotos(index) {
+export function firstCatalogWindow(index) {
   const departments = index.departments.map(department => new Set(department.itemGroups));
   const pages = departments.map(() => []);
   const targets = index.departments.map(department => Math.min(12, index.departmentCounts[department.id] ?? 12));
@@ -175,7 +200,9 @@ export function warmFirstCatalogPhotos(index) {
     if (pages.every((page, i) => page.length === targets[i])) break;
   }
   // Preserve first-open performance, then fill the first two popular pages and each department's first page.
-  for (const product of [index.products[0], ...pages.map(page => page[0]), ...index.products.slice(0,24), ...pages.flat()]) {
-    firstCatalogPhoto(product, "small", true);
-  }
+  return [...new Set([index.products[0], ...pages.map(page => page[0]), ...index.products.slice(0, 24), ...pages.flat()])].filter(Boolean);
+}
+
+export function warmFirstCatalogPhotos(index) {
+  for (const product of firstCatalogWindow(index)) firstCatalogPhoto(product, "small", true);
 }

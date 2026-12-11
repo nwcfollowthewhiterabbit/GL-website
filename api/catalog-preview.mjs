@@ -90,14 +90,34 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
     if (!product?.image) continue;
     const key = JSON.stringify([product.sku, product.image]);
     if (seen.has(key)) continue;
-    seen.add(key);
     const data = photoFor(product, "first");
     if (data && photoChars + data.length <= 64 * 1024) {
+      seen.add(key);
       photoPreviews.push({ sku: product.sku, image: product.image, data });
       photoChars += data.length;
     }
   }
-  const seed = { documentPath, apiPath, ...route, result, starters, photoPreviews, maxAgeMs: expiresAt - Date.now() };
+  // Start the exact next page before the browser downloads the index. The same byte
+  // budget covers this handoff, the current cards and the department starter photos.
+  const nextPhotoOffers = [];
+  if (snapshot && page * 12 < result.total) {
+    const nextQuery = new URLSearchParams(params);
+    nextQuery.set("page", String(page + 1));
+    const next = selectCatalogPage(snapshot.index, "/api/catalog/products?" + nextQuery);
+    for (const { sku, uom, image } of next.products) {
+      if (!image || !uom) continue;
+      nextPhotoOffers.push({ sku, uom, image });
+      const key = JSON.stringify([sku, image]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const data = photoFor({ sku, uom, image }, "small");
+      if (data && photoChars + data.length <= 64 * 1024) {
+        photoPreviews.push({ sku, image, data });
+        photoChars += data.length;
+      }
+    }
+  }
+  const seed = { documentPath, apiPath, ...route, result, starters, photoPreviews, nextPhotoOffers, maxAgeMs: expiresAt - Date.now() };
   const cards = result.products.map((product, index) => {
     const target = "/products/" + encodeURIComponent(product.sku) + "?" + new URLSearchParams({ uom: product.uom });
     const inline = inlinePhotos[index];

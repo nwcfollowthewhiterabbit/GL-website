@@ -4,6 +4,7 @@ const jobs = new Map<HTMLImageElement, Job>();
 const ahead = new Set<Job>();
 let observer: IntersectionObserver | undefined;
 let active = 0;
+let preparingAhead = false;
 
 function distance(image: HTMLImageElement) {
   const rect = image.getBoundingClientRect();
@@ -20,15 +21,17 @@ function run() {
       if (gap < nearestDistance) { nearest = job; nearestDistance = gap; }
     }
     // Reserve a slot for visible pictures if an upcoming page has a native-only source.
-    const job = nearest || (active === 0 ? ahead.values().next().value : undefined);
+    const job = nearest || (!preparingAhead ? ahead.values().next().value : undefined);
     if (!job) return;
-    ahead.delete(job);
+    const speculative = ahead.delete(job);
+    if (speculative) preparingAhead = true;
     job.started = true;
     active++;
     const timer = window.setTimeout(() => job.controller.abort(), 8000);
     void job.load(job.controller.signal).catch(() => {}).finally(() => {
       window.clearTimeout(timer);
       active--;
+      if (speculative) preparingAhead = false;
       run();
     });
   }
@@ -71,5 +74,9 @@ export function prepareNativeCatalogPhoto(src: string) {
   } };
   ahead.add(job);
   run();
-  return () => { ahead.delete(job); controller.abort(); };
+  return () => {
+    // A click may already be rendering this URL. Let an active transfer fill the
+    // browser cache; drop work that never started for the old selection.
+    if (ahead.delete(job)) controller.abort();
+  };
 }

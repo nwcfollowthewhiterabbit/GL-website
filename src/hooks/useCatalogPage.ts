@@ -11,6 +11,7 @@ export type CatalogSeed = CatalogPage & {
   categories: string;
   expires: number;
   photoPreviews?: Map<string, string>;
+  nextPhotoOffers?: Pick<CatalogProduct, "sku" | "uom" | "image">[];
   starters?: {
     counts: { departmentCounts: Record<string, number>; groupCounts: Record<string, number> };
     departments: WebsiteCategory[];
@@ -71,6 +72,8 @@ export function readCatalogSeed(): CatalogSeed | null {
     }
     return {
       photoPreviews,
+      nextPhotoOffers: Array.isArray(seed.nextPhotoOffers) ? seed.nextPhotoOffers.slice(0, 12).filter(
+        (row: CatalogProduct | null) => row && typeof row.sku === "string" && typeof row.uom === "string" && typeof row.image === "string") : [],
       path: seed.apiPath, data: seed.result, documentPath: seed.documentPath, starters: readStarters(seed.starters),
       category: seed.category, departmentId: seed.departmentId, categories: seed.categories,
       expires: (nav?.responseStart ?? 0) + Math.max(0, Math.min(15_000, seed.maxAgeMs))

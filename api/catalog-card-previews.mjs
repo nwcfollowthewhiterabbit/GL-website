@@ -20,20 +20,32 @@ export function cardPreviewsHandler(peek = readBrowseSnapshot.peek, photoFor = f
       Array.isArray(pair) && pair.length === 2 && pair.every(text => typeof text === "string" && text.length > 0 && text.length <= 180))) {
       return res.status(400).json({ error: "invalid_catalog_offers" });
     }
-    const snapshot = peek();
-    if (!snapshot) return res.status(503).set("Retry-After", "1").json({ error: "catalog_snapshot_unavailable" });
-    const published = offerMap(snapshot.index);
-    const photos = [];
-    const native = [];
-    let pending = false;
-    for (const key of new Set(offers.map(pair => JSON.stringify(pair)))) {
-      const product = published.get(key);
-      if (!product?.image) continue;
-      const data = photoFor(product, "small");
-      if (data) photos.push({ sku: product.sku, uom: product.uom, image: product.image, data });
-      else if (photoFor.pending(product)) pending = true;
-      else if (!photoFor.supports(product)) native.push({ sku: product.sku, uom: product.uom, image: product.image });
+    const keys = [...new Set(offers.map(pair => JSON.stringify(pair)))];
+    function read() {
+      const snapshot = peek();
+      if (!snapshot) return;
+      const published = offerMap(snapshot.index);
+      const photos = [], native = [], waiting = [];
+      for (const key of keys) {
+        const product = published.get(key);
+        if (!product?.image) continue;
+        const data = photoFor(product, "small");
+        const identity = { sku: product.sku, uom: product.uom, image: product.image };
+        if (data) photos.push({ ...identity, data });
+        else if (photoFor.pending(product)) waiting.push(product);
+        else native.push(identity);
+      }
+      return { photos, native, waiting };
     }
-    return res.json({ photos, pending, native });
+    function send(result) {
+      if (!result) return res.status(503).set("Retry-After", "1").json({ error: "catalog_snapshot_unavailable" });
+      return res.json({ photos: result.photos, native: result.native, pending: result.waiting.length > 0 });
+    }
+    const result = read();
+    // Only the asynchronous browser batch waits. SSR and the public index never wait for a supplier.
+    if (result && !result.photos.length && result.waiting.length && photoFor.waitFor) {
+      return photoFor.waitFor(result.waiting, 900).then(() => send(read()));
+    }
+    return send(result);
   };
 }

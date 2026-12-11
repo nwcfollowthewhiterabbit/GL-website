@@ -223,18 +223,24 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const products = invalidCategory ? [] : catalog.displayed?.data.products || [];
   const catalogState = invalidCategory ? "unavailable" : catalog.state;
   const [photoIntent, setPhotoIntent] = useState({ current: "", target: "" });
+  const nextPhotoPath = useMemo(() => {
+    if (!requestedList || page * PAGE_SIZE >= (catalog.displayed?.data.total || 0)) return "";
+    const query = new URLSearchParams(requestedList.split("?")[1]);
+    query.set("page", String(page + 1));
+    return "/api/catalog/products?" + query;
+  }, [requestedList, page, catalog.displayed?.data.total]);
+  const targetPhotoPath = photoIntent.current === requestedList && photoIntent.target ? photoIntent.target : nextPhotoPath;
   const ahead = useMemo(() => {
-    if (!browse.index || browse.error || photoIntent.current !== requestedList || !photoIntent.target) return [];
-    return selectCatalogPage(browse.index, photoIntent.target)?.products || [];
-  }, [browse.index, browse.error, photoIntent, requestedList]);
+    if (!targetPhotoPath || browse.error) return [];
+    if (browse.index) return selectCatalogPage(browse.index, targetPhotoPath)?.products || [];
+    if (targetPhotoPath === nextPhotoPath && seed?.path === requestedList && seed.expires > performance.now()) return seed.nextPhotoOffers || [];
+    return [];
+  }, [targetPhotoPath, nextPhotoPath, browse.index, browse.error, requestedList, seed]);
   const photoFor = useCatalogCardPhotos(catalogVisible && catalogState === "ready" ? products : [], ahead, seed?.photoPreviews);
   const prepareNextPhotos = useCallback(() => {
-    if (!requestedList || page * PAGE_SIZE >= (catalog.displayed?.data.total || 0)) return;
-    const url = new URL(requestedList, location.origin);
-    url.searchParams.set("page", String(page + 1));
-    const target = url.pathname + url.search;
-    setPhotoIntent(prior => prior.current === requestedList && prior.target === target ? prior : { current: requestedList, target });
-  }, [requestedList, page, catalog.displayed?.data.total]);
+    if (nextPhotoPath) setPhotoIntent(prior => prior.current === requestedList && prior.target === nextPhotoPath
+      ? prior : { current: requestedList, target: nextPhotoPath });
+  }, [requestedList, nextPhotoPath]);
 
   const lastCatalogPath = useRef("/catalog");
 

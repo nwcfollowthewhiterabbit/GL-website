@@ -25,7 +25,6 @@ test("Photo batch resolves only exact offers in an already-current snapshot, and
     return product.image === first.image ? compact : undefined;
   }
   photo.pending = p => p === waiting;
-  photo.supports = p => p !== native;
   const handler = cardPreviewsHandler(snapshot.peek, photo);
   const offers = [first, second, native, waiting].map(identity);
   assert.equal(request(handler, offers).statusCode, 503); assert.equal(builds, 0);
@@ -39,7 +38,7 @@ test("Photo batch resolves only exact offers in an already-current snapshot, and
   assert.equal(request(handler, offers).statusCode, 503); assert.equal(builds, 1);
   products = [{ ...first, image: "/files/new.jpg" }, native];
   await snapshot();
-  assert.deepEqual(request(handler, offers).data, { photos: [], pending: false, native: [native] });
+  assert.deepEqual(request(handler, offers).data, { photos: [], pending: false, native: products });
   assert.equal(builds, 2);
 });
 
@@ -48,4 +47,22 @@ test("Only SKU and selling unit may be submitted, with a hard cap on batch size"
   for (const input of [undefined, "each", Array(25).fill(identity(first)), [["x", "Each", "url"]], [["x", ""]], [["", "Case"]], [[1,"Each"]], [["x".repeat(181),"Each"]]]) {
     assert.equal(request(handler, input).statusCode, 400);
   }
+});
+
+test("An empty cold batch can finish ongoing preparation before sending; publication is checked again after waiting", async () => {
+  let products = [first, second], ready = false;
+  const peek = () => ({ index: { products } });
+  const photo = () => ready ? compact : undefined;
+  photo.pending = () => !ready;
+  let waited = 0;
+  photo.waitFor = async (offers, timeout) => {
+    waited++;
+    assert.equal(timeout, 900);
+    assert.equal(offers.length, 2);
+    products = [second];
+    ready = true;
+  };
+  const result = await request(cardPreviewsHandler(peek, photo), [identity(first), identity(second)]);
+  assert.equal(waited, 1);
+  assert.deepEqual(result.data, { photos: [{ ...second, data: compact }], native: [], pending: false });
 });
