@@ -15,7 +15,7 @@ from pathlib import Path
 
 HOST = "testing.greenleafpacific.com"
 PAGES = {
-    "/": "index.html",
+    "/": "home/index.html",
     "/account": "index.html",
     "/terms": "terms/index.html",
     "/payment-security": "payment-security/index.html",
