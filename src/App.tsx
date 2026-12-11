@@ -149,7 +149,7 @@ export function App({ initialRoute }: AppProps = {}) {
   const [catalogSuggestionsLoading, setCatalogSuggestionsLoading] = useState(false);
   const [quoteSubmitting, setQuoteSubmitting] = useState(false);
   const [quoteResult, setQuoteResult] = useState<QuoteResult | null>(null);
-  const storefront = useStorefrontContent(catalogVisible);
+  const storefront = useStorefrontContent(catalogVisible, route.view === "catalog" && !!route.home);
   const account = useCustomerAccount(route.view === "account");
   const { theme, toggleTheme } = useTheme();
   const websiteNavigationCategories = storefront.departments;
@@ -628,7 +628,7 @@ export function App({ initialRoute }: AppProps = {}) {
         <HeroSection banners={storefront.banners} />
       ) : null}
       {route.view === "catalog" && route.home && (
-        <HomeCollection products={storefront.homeProducts} />
+        <HomeCollection products={storefront.homeProducts} status={storefront.featuredStatus} onRetry={storefront.retryFeatured} />
       )}
       {route.view === "policy" ? (
         <PolicyPage policy={route.policy} />

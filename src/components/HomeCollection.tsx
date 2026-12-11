@@ -5,16 +5,28 @@ import { productPath } from "../lib/routes";
 import type { CatalogProduct } from "../types";
 import "../styles/home-collection.css";
 
-export function HomeCollection({ products }: { products: CatalogProduct[] }) {
+type Props = {
+  products: CatalogProduct[];
+  status: "loading" | "ready" | "failed";
+  onRetry: () => void;
+};
+
+export function HomeCollection({ products, status, onRetry }: Props) {
   return (
     <div className="shell home-collection">
+      {status === "loading" && <p role="status">Loading featured products…</p>}
+      {status === "failed" && <p role="status">Featured products could not be loaded. <button className="secondary-button" onClick={onRetry}>Try again</button></p>}
       {products.length > 0 && (
         <section aria-labelledby="home-featured-heading">
           <h2 id="home-featured-heading">Featured products</h2>
           <div className="home-collection__products">
             {products.map((product) => (
               <a className="home-product" key={offerKey(product)} href={productPath(product.sku, product.uom)}>
-                <ProductPhoto product={product} size="card" sizes="(max-width: 720px) 45vw, 280px" />
+                {product.homePreview ? (
+                  <img src={product.homePreview} alt="" decoding="async" />
+                ) : (
+                  <ProductPhoto product={product} size="card" sizes="(max-width: 720px) 45vw, 280px" eager />
+                )}
                 <strong>{product.name}</strong>
                 <span>{availabilityLabel(product)}</span>
               </a>

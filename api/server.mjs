@@ -3,7 +3,7 @@ import { listWood, woodDetails, woodMedia } from "./wood-collection.mjs";
 import "dotenv/config";
 import express from "express";
 import { createHash } from "node:crypto";
-import { publishedImageHandler, serveImage } from "./product-photo.mjs";
+import { featuredPhotoData, publishedImageHandler, serveImage } from "./product-photo.mjs";
 import {
   isPublishedProductImage,
   getPublishedCatalogSkus,
@@ -346,6 +346,32 @@ app.get("/api/catalog/related", async (req, res) => {
     res.json({ products });
   } catch (error) {
     serviceFailure(res, "erpnext_related_products_unavailable", error);
+  }
+});
+
+app.get("/api/catalog/home-featured", async (_req, res) => {
+  try {
+    const result = await getFeaturedCatalogProducts(8);
+    res.set("Cache-Control", "private, no-cache, must-revalidate");
+    if (result.source !== "erp_website_featured_product") return res.json({ source: result.source, products: [] });
+    const products = result.products.slice(0, 4);
+    const cards = products.map(product => ({ ...product }));
+    // Slow or missing photographs must never hold up the whole home page.
+    let timer;
+    const deadline = new Promise(resolve => { timer = setTimeout(resolve, 400); });
+    try {
+      await Promise.race([deadline, Promise.all(cards.map(async card => {
+        try {
+          const preview = await featuredPhotoData(card, isPublishedProductImage);
+          if (preview) card.homePreview = preview;
+        } catch { /* The browser can still use the normal product photograph. */ }
+      }))]);
+      return res.json({ source: result.source, products: cards });
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (error) {
+    serviceFailure(res, "erpnext_catalog_unavailable", error);
   }
 });
 

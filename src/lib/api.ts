@@ -86,6 +86,10 @@ export async function fetchRelatedCatalogProducts(sku: string, limit = 4) {
   return data.products || [];
 }
 
+export function fetchHomeFeaturedProducts() {
+  return getJson<{ source: string; products: CatalogProduct[] }>("/api/catalog/home-featured");
+}
+
 export async function fetchFeaturedCatalogProducts(limit = 8) {
   const search = new URLSearchParams({ limit: String(limit) });
   return getJson<{ source: string; products: CatalogProduct[] }>(`/api/catalog/featured?${search.toString()}`);

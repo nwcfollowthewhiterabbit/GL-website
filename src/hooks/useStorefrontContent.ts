@@ -6,6 +6,7 @@ import { websiteCategories } from "../data/websiteCategories";
 import {
   fetchCustomerCornerSettingsResource,
   fetchFeaturedCatalogProducts,
+  fetchHomeFeaturedProducts,
   fetchWebsiteBannersResource,
   fetchWebsiteCatalogsResource,
   fetchWebsiteDepartmentsResource,
@@ -41,7 +42,7 @@ const initialSources: StorefrontContentSources = {
   customerCorner: "loading"
 };
 
-export function useStorefrontContent(catalogVisible: boolean) {
+export function useStorefrontContent(catalogVisible: boolean, home: boolean) {
   const [departments, setDepartments] = useState<WebsiteCategory[]>(websiteCategories);
   const [banners, setBanners] = useState<WebsiteBanner[]>(heroBanners as WebsiteBanner[]);
   const [catalogs, setCatalogs] = useState<WebsiteCatalogDownload[]>(
@@ -52,6 +53,8 @@ export function useStorefrontContent(catalogVisible: boolean) {
   );
   const [customerCorner, setCustomerCorner] = useState<CustomerCornerSettings>(fallbackCustomerCornerSettings);
   const [featured, setFeatured] = useState<{ source: string; products: CatalogProduct[] } | null>(null);
+  const [featuredStatus, setFeaturedStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [featuredAttempt, setFeaturedAttempt] = useState(0);
   const [sources, setSources] = useState<StorefrontContentSources>(initialSources);
 
   useEffect(() => {
@@ -117,11 +120,18 @@ export function useStorefrontContent(catalogVisible: boolean) {
   useEffect(() => {
     if (!catalogVisible) return;
     let active = true;
-    fetchFeaturedCatalogProducts(8).then((result) => {
-      if (active) setFeatured(result);
-    }).catch(() => {});
+    setFeaturedStatus("loading");
+    setFeatured(null);
+    (home ? fetchHomeFeaturedProducts() : fetchFeaturedCatalogProducts(8)).then((result) => {
+      if (active) {
+        setFeatured(result);
+        setFeaturedStatus("ready");
+      }
+    }).catch(() => {
+      if (active) setFeaturedStatus("failed");
+    });
     return () => { active = false; };
-  }, [catalogVisible]);
+  }, [catalogVisible, home, featuredAttempt]);
 
   useEffect(() => {
     const fallbackSources = Object.entries(sources).filter(([, source]) => source.includes("fallback") || source.includes("local_static"));
@@ -136,6 +146,8 @@ export function useStorefrontContent(catalogVisible: boolean) {
     catalogs,
     manufacturers,
     customerCorner,
+    featuredStatus,
+    retryFeatured: () => setFeaturedAttempt(previous => previous + 1),
     recommendedProducts: featured?.products || [],
     homeProducts: featured?.source === "erp_website_featured_product" ? featured.products.slice(0, 4) : [],
     sources

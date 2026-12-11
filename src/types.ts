@@ -23,6 +23,7 @@ export type WoodDetail = WoodProduct & {
 };
 
 export type CatalogProduct = {
+  homePreview?: string;
   wood?: WoodSelection;
   sku: string;
   name: string;

@@ -5,14 +5,22 @@ export type ColorTheme = "light" | "dark";
 const storageKey = "green-leaf-theme";
 
 function documentTheme(): ColorTheme {
-  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const applied = document.documentElement.dataset.theme;
+  if (applied === "dark" || applied === "light") return applied;
+  try {
+    const saved = window.localStorage.getItem(storageKey);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch { /* Browser storage may be unavailable. */ }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 export function useTheme() {
   const [theme, setTheme] = useState<ColorTheme>("light");
 
   useLayoutEffect(() => {
-    setTheme(documentTheme());
+    const current = documentTheme();
+    document.documentElement.dataset.theme = current;
+    setTheme(current);
   }, []);
 
   function toggleTheme() {

@@ -1,4 +1,5 @@
 (() => {
+  if (document.documentElement.dataset.theme) return;
   const storageKey = "green-leaf-theme";
   let theme = "light";
 

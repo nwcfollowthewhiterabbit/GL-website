@@ -117,35 +117,34 @@ async function streamOriginal(upstream, res, type) {
   return pipeline(Readable.fromWeb(upstream.body), limiter, res);
 }
 
-export async function serveImage(filename, res, width) {
+async function readPhoto(filename, width) {
   const key = JSON.stringify([filename, width]);
   const saved = width && cache.get(key);
-  res.set({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"});
   const upstream = await requestSource(filename, saved);
   if (saved && upstream.status === 304) {
     const storable = !noStore(upstream);
     if (storable) remember(key, saved);
     else remove(key);
-    return sendVariant(res, saved, storable);
+    return { item: saved, storable };
   }
   if (saved) remove(key);
   const type = upstream.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (upstream.status !== 200 || !upstream.body || !/^image\/(?:jpeg|png|gif|webp|avif)$/.test(type)) {
     await upstream.body?.cancel();
-    return res.status(404).end();
+    return { status: 404 };
   }
   const length = Number(upstream.headers.get("content-length"));
   if (length > maxFile) {
     await upstream.body.cancel();
-    return res.status(413).end();
+    return { status: 413 };
   }
-  if (!width || !length || length > maxInput) return streamOriginal(upstream, res, type);
+  if (!width || !length || length > maxInput) return { upstream, type };
 
   const chunks = [];
   let received = 0;
   for await (const chunk of upstream.body) {
     received += chunk.length;
-    if (received > maxInput) return res.status(413).end();
+    if (received > maxInput) return { status: 413 };
     chunks.push(chunk);
   }
   const item = await makeVariant(Buffer.concat(chunks, received), type, width);
@@ -154,7 +153,32 @@ export async function serveImage(filename, res, width) {
   item.outputTag = '"' + createHash("sha256").update(item.body).digest("base64url") + '"';
   const storable = !noStore(upstream);
   if (storable) remember(key, item);
-  return sendVariant(res, item, storable);
+  return { item, storable };
+}
+
+
+export async function serveImage(filename, res, width) {
+  res.set({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"});
+  const photo = await readPhoto(filename, width);
+  if (photo.status) return res.status(photo.status).end();
+  if (photo.upstream) return streamOriginal(photo.upstream, res, photo.type);
+  return sendVariant(res, photo.item, photo.storable);
+}
+
+// Called only for ERP-managed homepage cards. Keep external URLs and large or
+// unavailable originals on their usual path. Never include a private ERP file.
+export async function featuredPhotoData(product, isPublished) {
+  if (!product.image?.startsWith("/files/")) return undefined;
+  const filename = product.image.slice("/files/".length);
+  if (!await isPublished(filename)) return undefined;
+  let data;
+  await withEncoder(async () => {
+    const photo = await readPhoto(filename, 480);
+    if (photo.upstream) await photo.upstream.body.cancel();
+    if (!photo.storable || !photo.item || photo.item.body.length > 24 * 1024) return;
+    data = "data:" + photo.item.type + ";base64," + photo.item.body.toString("base64");
+  });
+  return data;
 }
 
 export function publishedImageHandler(isPublished) {

@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import test from "node:test";
 import express from "express";
 import sharp from "sharp";
-import { publishedImageHandler } from "../api/product-photo.mjs";
+import { featuredPhotoData, publishedImageHandler } from "../api/product-photo.mjs";
 
 test("product photos follow catalogue publication, delivery widths and origin changes", async t => {
   const pixels = {width: 1200, height: 600, channels: 3, background: "orange"};
@@ -41,6 +41,13 @@ test("product photos follow catalogue publication, delivery widths and origin ch
   const get = (suffix, headers) => fetch(url + suffix, {headers});
   const bytes = async res => Buffer.from(await res.arrayBuffer());
 
+  const card = { image: "/files/item.png" };
+  const visible = filename => filename === "item.png" && published;
+  const preview = await featuredPhotoData(card, visible);
+  assert.ok(preview.startsWith("data:image/"));
+  assert.deepEqual(Buffer.from(preview.split(",")[1], "base64"), await bytes(await get("?w=480")));
+  assert.equal(await featuredPhotoData(card, () => false), undefined);
+  assert.equal(await featuredPhotoData({image: "https://example.test/photo.jpg"}, visible), undefined);
   assert.deepEqual(await bytes(await get("")), source);
   assert.equal((await get("?w=161")).status, 400);
   for (const width of [160, 480, 960]) {
