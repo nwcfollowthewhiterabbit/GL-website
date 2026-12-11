@@ -147,8 +147,9 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
       const srcset = [160, 480, 960].map(width => productPhotoUrl(product, width).replaceAll(",", "%2C") + " " + width + "w").join(", ");
       responsive = ' srcset="' + escapeHtml(srcset) + '" sizes="' + cardSizes + '"';
     }
-    return '<article class="product-card"><a class="product-card__image" href="' + escapeHtml(target) + '" aria-label="' + escapeHtml(product.name) +
-      '"><img alt=""' + (inline ? ' data-catalog-photo="' + index + '"' + (index === 0 ? ' data-catalog-first-photo' : '') : '') + ' src="' + escapeHtml(src) + '"' + responsive + ' loading="' + (inline || index < 3 ? "eager" : "lazy") + '" decoding="async"></a>' +
+    const firstInline = Boolean(inline && index === 0);
+    return '<article class="product-card"' + (inline ? ' data-catalog-inline-card' : '') + '><a class="product-card__image" href="' + escapeHtml(target) + '" aria-label="' + escapeHtml(product.name) +
+      '"><img alt=""' + (inline ? ' data-catalog-photo="' + index + '"' + (index === 0 ? ' data-catalog-first-photo' : '') : '') + ' src="' + escapeHtml(src) + '"' + responsive + ' loading="' + (inline || index < 3 ? "eager" : "lazy") + '" decoding="' + (firstInline ? "sync" : "async") + '"></a>' +
       '<div class="product-card__body"><h3><a href="' + escapeHtml(target) + '">' + escapeHtml(product.name) +
       '</a></h3><p>' + escapeHtml(product.sku) + ' · ' + escapeHtml(product.uom) + '</p></div></article>';
   }).join("");

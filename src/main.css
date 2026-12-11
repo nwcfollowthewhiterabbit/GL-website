@@ -874,6 +874,10 @@ textarea:focus-visible {
     align-items: start;
   }
 }
+/* A streamed response can end in the middle of the inline img's src. The
+   parser creates the article and its image slot before it can create the img. */
+[data-catalog-inline-card]:not(:has(img)) { visibility: hidden; }
+
 .catalog-preview-menu { display: grid; gap: 4px; padding: 12px; }
 .catalog-nav-button { text-decoration: none; }
 .catalog-nav-button[aria-disabled="true"] { opacity: .55; }

@@ -136,7 +136,7 @@ test("SSR starts precisely the adjacent filtered/sorted page and hands off avail
   const expected = products.filter(p=>p.category==="Tableware").toReversed().slice(12);
   assert.deepEqual(seed.nextPhotoOffers, expected.map(({sku,uom,image})=>({sku,uom,image})));
   for (const p of expected) assert(seed.photoPreviews.some(row=>row.sku===p.sku&&row.image===p.image&&row.data===small));
-  assert.equal((html.match(/<article class="product-card">/g)||[]).length,12);
+  assert.equal((html.match(/<article class="product-card"[^>]*>/g)||[]).length,12);
 });
 
 test("Verified supplier bootstrap is selected by catalogue identity, origin policy, checksum and expiry", async t => {
@@ -204,6 +204,7 @@ test("A missing first photo gets a bounded SSR opportunity only for the current 
   localPhoto.waitFor = async () => {};
   const fallback = await render(local, localPhoto);
   assert(fallback.includes('/api/files/test.jpg?w=480')); assert(!fallback.includes('data-catalog-first-photo'));
+  assert(!fallback.includes('data-catalog-inline-card'));
 });
 
 test("A cold batch returns finished local bytes while a second local source is still blocked", async () => {
@@ -240,10 +241,16 @@ test("The first two missing local media use one SSR budget, while ready or suppl
     orders:{featured:[0,1], name_asc:[0,1], name_desc:[1,0]}},expiresAt:Date.now()+10000}),photos);
   const markup = await render([local, local2]);
   assert(markup.includes('data-catalog-photo="0"') && markup.includes('data-catalog-photo="1"'));
+  assert.equal((markup.match(/data-catalog-inline-card/g) || []).length, 2);
+  assert.match(markup, /data-catalog-photo="0"[^>]*decoding="sync"/);
+  assert.match(markup, /data-catalog-photo="1"[^>]*decoding="async"/);
   assert.deepEqual(calls[0].skus,[local.sku,local2.sku]);assert(calls[0].ms > 0 && calls[0].ms <= 220);
   await render([local,local2]);assert.equal(calls.length,1);
   ready.delete(local2.sku);await render([local,local2]);assert.deepEqual(calls[1].skus,[local2.sku]);assert(calls[1].ms<=125);
-  ready.clear();await render([product,next]);assert.equal(calls.length,2);
+  ready.clear();
+  const native = await render([product,next]);
+  assert.doesNotMatch(native, /data-catalog-inline-card|decoding="sync"/);
+  assert.equal(calls.length,2);
 });
 
 test("A first-screen item already queued for the next page overtakes speculative requests", async () => {
