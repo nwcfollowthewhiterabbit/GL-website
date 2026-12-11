@@ -46,12 +46,14 @@ const loadItem = async (sku, options = {}) => {
 };
 assert.equal((await findCatalogReference(" rew-3445745 ", loadItem))?.sku, "REW-3445745");
 assert.equal(await findCatalogReference("INTERNAL-UNKNOWN", () => assert.fail("private SKU lookup")), null);
+const credentialedPhoto = new URL("https://example.test/private.jpg");
+credentialedPhoto.username = "example";
 const photoOffers = [
   { sku: "PHOTO-1", uom: "Each", image: "/files/single photo.jpg" },
   { sku: "PHOTO-1", uom: "Case", image: "/files/case photo, red.jpg" },
   { sku: "PHOTO-2", uom: "Each", image: "/image/catalog/plate.jpg" },
   { sku: "PHOTO-3", uom: "Each", image: "https://example.test/catalog/bowl.jpg" },
-  { sku: "PHOTO-4", uom: "Each", image: "https://user:pass@example.test/private.jpg" },
+  { sku: "PHOTO-4", uom: "Each", image: credentialedPhoto.href },
   { sku: "PHOTO-5", uom: "Each", image: "/private/files/staff.jpg" },
   { sku: "PHOTO-6", uom: "Each", image: "/catalog-reviewed/../internal.png" }
 ];
