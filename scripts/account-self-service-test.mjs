@@ -60,7 +60,7 @@ function fixture() {
   const service = createAccountSelfService({
     store, config, now: () => clock, origin: () => "https://testing.greenleafpacific.com",
     resolveAccess: async () => access,
-    createCustomer: async (data) => { customers.push(data); return { name: `CUSTOMER-${customers.length}` }; },
+    createCustomer: async (data) => { customers.push(data); return { name: `CUSTOMER-${customers.length}`, website_origin: data.website_origin }; },
     hashPassword: async (password) => `hashed:${hash(password)}`,
     deliver: async (message) => { if (deliveryFails) throw new Error("failure-with-sensitive-provider-details"); deliveries.push(message); },
     onDeliveryError: () => undefined
@@ -161,7 +161,16 @@ for (const user of [{ enabled: false, userType: "Website User" }, { enabled: fal
   f.access({ user: null, customerNames: ["ONE", "TWO"] });
   await f.service.request("register", "buyer@example.com");
   const result = await f.service.complete("register", f.details());
-  check(result.error === "customer_access_unavailable" && !f.credentials.size, "Ambiguous Customer links never auto-select the first company");
+  check(result.ok && f.credentials.get("buyer@example.com")?.customer === "CUSTOMER-1", "Shared mailbox gets its own new Customer");
+  check(f.customers.length === 1 && !f.customers[0].email_id && f.customers[0].website_origin.startsWith("web-signup:website-credential-"), "Independent profile is marked and no shared email is added to the customer master");
+  await f.service.request("reset", "buyer@example.com");
+  check((await f.service.complete("reset", f.details())).ok && f.credentials.get("buyer@example.com").customer === "CUSTOMER-1", "Recovery preserves the separate profile");
+}
+{
+  const f = fixture();
+  f.access({ user: null, customerNames: ["ONE", "TWO"], separateProfile: "MY-EXISTING-PROFILE" });
+  await f.service.request("register", "buyer@example.com");
+  check((await f.service.complete("register", f.details())).ok && f.customers.length === 0 && f.credentials.get("buyer@example.com").customer === "MY-EXISTING-PROFILE", "A retry following ERP creation reuses the same independent profile");
 }
 for (const customerNames of [[], ["EXISTING-CUSTOMER"]]) {
   const f = fixture();

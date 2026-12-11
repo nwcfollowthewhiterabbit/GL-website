@@ -211,6 +211,25 @@ async function getCustomersForContacts(contacts) {
   return rows;
 }
 
+// A shared mailbox may belong to several trading customers. Only the newly
+// created website profile carries this verified-mailbox registration marker.
+export function registrationCredentialName(email) {
+  return "website-credential-" + crypto.createHash("sha256").update(normalizeEmail(email)).digest("hex").slice(0, 32);
+}
+
+export function separateProfileOrigin(email) {
+  return "web-signup:" + registrationCredentialName(email);
+}
+
+async function getSeparateProfile(email) {
+  const [rows] = await getErpPool().execute(
+    "SELECT name, disabled FROM `tabCustomer` WHERE BINARY website_origin = BINARY :origin LIMIT 2",
+    { origin: separateProfileOrigin(email) }
+  );
+  if (rows.length > 1 || Number(rows[0]?.disabled)) throw new Error("website_profile_unavailable");
+  return rows[0]?.name || null;
+}
+
 async function getFallbackCustomersByEmail(email) {
   const [rows] = await getErpPool().execute(
     `
@@ -251,7 +270,9 @@ export async function resolveCustomerAccessByEmail(emailValue) {
     return { email: "", user: null, contacts: [], customers: [], customerNames: [], profile: null, source: "empty" };
   }
 
-  const [user, contacts] = await Promise.all([getUserByEmail(email), getContactsByEmail(email)]);
+  const [user, contacts, separateProfile] = await Promise.all([
+    getUserByEmail(email), getContactsByEmail(email), getSeparateProfile(email)
+  ]);
   let customers = await getCustomersForContacts(contacts);
   let source = customers.length ? "user_contact_customer" : "customer_email_fallback";
   if (!customers.length) customers = await getFallbackCustomersByEmail(email);
@@ -260,6 +281,7 @@ export async function resolveCustomerAccessByEmail(emailValue) {
   return {
     email,
     user,
+    separateProfile,
     contacts: contacts.map((contact) => ({
       name: contact.name,
       firstName: contact.first_name || "",
@@ -279,10 +301,10 @@ export async function resolveCustomerAccessByEmail(emailValue) {
 
 export function isProvisionedWebsiteCustomerAccess(access, customerValue) {
   const customer = clean(customerValue);
-  if (!customer || !access?.customerNames?.includes(customer)) return false;
-
-  const email = normalizeEmail(access.email);
-  if (!email) return false;
+  const email = normalizeEmail(access?.email);
+  if (!customer || !email || (access.user && !access.user.enabled)) return false;
+  if (customer === access.separateProfile) return true;
+  if (!access.customerNames?.includes(customer)) return false;
   const linked = (access.contacts || []).filter(contact => contact.customerNames?.includes(customer));
   const customerEmailMatches = access.customers?.some(
     (entry) => entry.name === customer && normalizeEmail(entry.email) === email

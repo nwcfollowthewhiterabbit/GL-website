@@ -104,6 +104,10 @@ assert.equal(isProvisionedWebsiteCustomerAccess({
   contacts: [{ email: "buyer@example.com", customerNames: ["OTHER"] }]
 }, "CUSTOMER-0001"), false, "a contact linked only to another Customer cannot provision this one");
 
+assert.equal(isProvisionedWebsiteCustomerAccess({ ...backendContactAccess, separateProfile: "NEW", customerNames: ["ONE", "TWO"] }, "NEW"), true);
+assert.equal(isProvisionedWebsiteCustomerAccess({ ...backendContactAccess, separateProfile: "NEW", customerNames: ["ONE", "TWO"] }, "ONE"), false);
+assert.equal(isProvisionedWebsiteCustomerAccess({ ...backendContactAccess, separateProfile: "NEW", user: { enabled: false } }, "NEW"), false);
+
 const tampered = getAccountSession({
   headers: { cookie: `${ACCOUNT_SESSION_COOKIE}=${encodeURIComponent(`${token}x`)}` }
 });

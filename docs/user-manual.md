@@ -68,6 +68,10 @@ You can also register using the email of your active ERP account. The website
 uses a separate password; registration and password recovery do not change your
 ERP password or permissions. Disabled accounts require help from support.
 
+If your verified email is shared by several ERP customers, registration creates a
+separate profile for new website quotes. Linking an existing trading account and
+its history requires Green Leaf to confirm which customer you represent.
+
 ## Request a Quotation
 
 1. Sign in and open **Quote basket**.

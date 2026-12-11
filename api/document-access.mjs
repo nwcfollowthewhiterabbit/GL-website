@@ -13,16 +13,18 @@ const blank = field => `COALESCE(TRIM(${field}), '') = ''`;
 // Count all matching contacts, including secondary addresses, before deciding
 // whether one specific primary address and Customer link can prove ownership.
 // A company default can be filled automatically by ERP. It cannot prove intent.
+const separateProfile = "BINARY COALESCE(c.website_origin, '') = BINARY CONCAT('web-signup:', credential.name)";
+
 export const identitySql = `WITH matching_contact AS (
-  SELECT MIN(ct.name) AS name
+  SELECT MIN(ct.name) AS name, COUNT(*) AS matches
   FROM \`tabContact\` ct
   WHERE ${emailMatches("ct.email_id")} OR ${emailMatches("ct.user")}
     OR EXISTS (SELECT 1 FROM \`tabContact Email\` ce
                WHERE ce.parent = ct.name AND ce.parenttype = 'Contact' AND ${emailMatches("ce.email_id")})
-  HAVING COUNT(*) <= 1
 ), personal AS (
   SELECT c.name AS customer, c.customer_name, c.customer_group, c.territory,
          credential.name AS credential_id, credential.creation AS registered,
+         (${separateProfile}) AS separate_profile,
          ct.name AS linked_contact, ct.mobile_no, ct.phone,
          CASE WHEN c.customer_type = 'Individual' THEN ct.name END AS contact
   FROM \`tabCustomer\` c
@@ -30,12 +32,13 @@ export const identitySql = `WITH matching_contact AS (
     AND BINARY credential.customer = BINARY c.name AND ${emailMatches("credential.email")}
     AND credential.creation IS NOT NULL
   CROSS JOIN matching_contact mc
-  LEFT JOIN \`tabContact\` ct ON ct.name = mc.name AND ${emailMatches("ct.email_id")}
+  LEFT JOIN \`tabContact\` ct ON NOT (${separateProfile}) AND ct.name = mc.name AND ${emailMatches("ct.email_id")}
     AND (${blank("ct.user")} OR ${emailMatches("ct.user")})
     AND EXISTS (SELECT 1 FROM \`tabDynamic Link\` dl
                 WHERE dl.parenttype = 'Contact' AND dl.parent = ct.name AND dl.link_doctype = 'Customer'
                   AND BINARY dl.link_name = BINARY c.name)
   WHERE c.name = :customer AND BINARY c.name = BINARY :customer
+    AND (mc.matches <= 1 OR (${separateProfile}))
 )`;
 
 const sameContact = alias => `BINARY ${alias}.contact_person = BINARY p.contact`;
@@ -58,7 +61,7 @@ const quotes = `, visible_quotes AS (
          ${emailMatches("JSON_UNQUOTE(JSON_EXTRACT(q.website_payload, '$.customer.email'))")}
          AND BINARY JSON_UNQUOTE(JSON_EXTRACT(q.website_payload, '$.id')) = BINARY q.website_quote_id
          AND (
-           (JSON_EXTRACT(q.website_payload, '$.websiteAccount') IS NULL
+           (p.separate_profile = 0 AND JSON_EXTRACT(q.website_payload, '$.websiteAccount') IS NULL
             AND TIMESTAMPDIFF(SECOND, p.registered, q.creation) >= 43200
             AND BINARY JSON_UNQUOTE(JSON_EXTRACT(q.website_payload, '$.marker')) = BINARY CONCAT('Green Leaf Website Quote #', q.website_quote_id))
            OR (

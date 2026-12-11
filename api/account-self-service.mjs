@@ -3,7 +3,7 @@ import mysql from "mysql2/promise";
 import { getErpPool, getErpDbConfig } from "./erpnext-db.mjs";
 import { createDoc } from "./erpnext-rest.mjs";
 import { assertWebsiteMigrationsApplied } from "./migrations/runner.mjs";
-import { createAccountSessionToken, hashWebsitePassword, isAccountLoginAvailable, normalizeAccountEmail, sameAccountEmail, resolveCustomerAccessByEmail } from "./account-service.mjs";
+import { createAccountSessionToken, hashWebsitePassword, isAccountLoginAvailable, normalizeAccountEmail, sameAccountEmail, resolveCustomerAccessByEmail, registrationCredentialName, separateProfileOrigin } from "./account-service.mjs";
 import { accountEmailConfiguration, deliverAccountEmail } from "./account-email.mjs";
 import { logEvent } from "./observability.mjs";
 import { legacySyncRules } from "./legacy-sync-rules.mjs";
@@ -107,7 +107,7 @@ export function createAccountChallengeStore(pool = getErpPool()) {
           await connection.execute(`INSERT INTO \`${CREDENTIALS}\`
             (name,creation,modified,modified_by,owner,docstatus,idx,customer,email,password_hash,enabled,session_version)
             VALUES (:name,:now,:now,'Administrator','Administrator',0,0,:customer,:email,:passwordHash,1,1)`, {
-            name: `website-credential-${digest(challenge.email).slice(0, 32)}`, now: sqlDate(now), customer, email: challenge.email, passwordHash
+            name: registrationCredentialName(challenge.email), now: sqlDate(now), customer, email: challenge.email, passwordHash
           });
         } else {
           const [updated] = await connection.execute(`UPDATE \`${CREDENTIALS}\` SET password_hash=:passwordHash,modified=:now,
@@ -204,10 +204,9 @@ export function createAccountSelfService({
         if (purpose === "reset" && (!credential || Number(credential.enabled) !== 1 || Number(credential.session_version) !== Number(challenge.credential_version))) return invalidToken();
         const access = await resolveAccess(challenge.email);
         if (access.user && !access.user.enabled) return { ok: false, error: "customer_access_unavailable" };
-        if (purpose === "register" && access.customerNames?.length > 1) {
-          return { ok: false, error: "customer_access_unavailable" };
-        }
-        let customer = purpose === "reset" ? credential.customer : access.customerNames?.[0];
+        const sharedMailbox = access.customerNames?.length > 1;
+        let customer = purpose === "reset" ? credential.customer :
+          access.separateProfile || (!sharedMailbox && access.customerNames?.[0]);
         // Never accept Customer IDs or email from the completing browser. The verified token is the identity.
         if (!customer && purpose === "register") {
           const created = await createCustomer({
@@ -215,10 +214,15 @@ export function createAccountSelfService({
             customer_group: process.env.ERP_CUSTOMER_GROUP || legacySyncRules.quote.defaults.customerGroup,
             territory: process.env.ERP_TERRITORY || legacySyncRules.quote.defaults.territory,
             customer_type: "Company",
-            email_id: challenge.email,
+            // A separate profile has its own contact without adding the shared
+            // email to another ERP Contact or claiming any earlier Customer.
+            ...(sharedMailbox ? {} : { email_id: challenge.email }),
             mobile_no: phone,
-            website_origin: "greenleaf-storefront"
+            website_origin: sharedMailbox ? separateProfileOrigin(challenge.email) : "greenleaf-storefront"
           });
+          if (sharedMailbox && created.website_origin !== separateProfileOrigin(challenge.email)) {
+            throw new Error("website_profile_creation_failed");
+          }
           customer = created.name;
         }
         if (!customer) return { ok: false, error: "customer_access_unavailable" };

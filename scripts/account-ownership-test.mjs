@@ -12,7 +12,7 @@ import { createPaymentSessionForAccount, paymentStatusForAccount } from "../api/
 const docs = "name company docstatus status creation currency grand_total contact_person contact_email";
 const lines = "name parent parenttype parentfield idx item_code item_name description qty uom stock_uom rate amount";
 const schema = {
-  Customer: "name customer_name customer_group territory customer_type customer_primary_contact email_id",
+  Customer: "name customer_name customer_group territory customer_type customer_primary_contact email_id website_origin",
   Contact: "name email_id user is_primary_contact mobile_no phone",
   "Contact Email": "parent parenttype email_id",
   "Dynamic Link": "parent parenttype link_doctype link_name",
@@ -29,6 +29,7 @@ const alice = { email: "alice@example.test", customer: "ACME" };
 const bob = { ...alice, email: "bob@example.test" };
 const role = { ...alice, email: "orders@example.test" };
 const registered = "2025-01-01 00:00:00.000000";
+const separate = { email: "shared@example.test", customer: "Private web profile" };
 const other = { ...alice, customer: "Elsewhere" };
 const direct = { contact_person: "Alice", contact_email: alice.email.toUpperCase() };
 const foreign = { contact_person: "Bob", contact_email: bob.email };
@@ -43,7 +44,12 @@ export async function seedOwnership(execute) {
     `INSERT INTO \`tab${table}\` (${Object.keys(row).join(",")}) VALUES (${Object.keys(row).map(k => ":" + k).join(",")})`, row);
   await add("Customer", { name: "ACME", customer_type: "Company", customer_primary_contact: "Bob", email_id: bob.email });
   await add("Customer", { name: "Elsewhere", customer_type: "Individual" });
-  for (const account of [alice, bob, role, other]) {
+  await add("Customer", {name: separate.customer, customer_type: "Company", website_origin: "web-signup:" + separate.email});
+  for (const name of ["Shared One", "Shared Two"]) {
+    await add("Contact", {name, email_id: separate.email});
+    await add("Dynamic Link", {parent: name, parenttype: "Contact", link_doctype: "Customer", link_name: "ACME"});
+  }
+  for (const account of [alice, bob, role, other, separate]) {
     await add("Website Customer Credential", { ...account, name: account.email, creation: registered, enabled: 1 });
   }
   for (const [name, { email }] of [["Alice", alice], ["Bob", bob], ["Team", role]]) {
@@ -72,6 +78,9 @@ export async function seedOwnership(execute) {
     website_customer_email: account.email, website_source: "greenleaf-storefront", website_quote_id: id,
     website_payload: JSON.stringify({ id, marker: "Green Leaf Website Quote #" + id, customer: { email: account.email }, ...(owner ? { websiteAccount: owner } : {}) })
   });
+  await doc(0, "shared-mailbox-new", {party_name: separate.customer, ...web(separate, "shared-mailbox-new")});
+  await doc(0, "shared-mailbox-old", {party_name: "ACME", ...web(separate, "shared-mailbox-old")});
+  await doc(0, "shared-mailbox-unbound", {party_name: separate.customer, ...web(separate, "shared-mailbox-unbound", null)});
   await doc(0, "web", { ...foreign, ...web(alice, "web"), docstatus: 0, enq_det: "private notes" });
   await doc(0, "bob", { ...direct, ...web(bob, "bob", null) });
   await doc(0, "other", { party_name: "Elsewhere", ...web(other, "other") });
@@ -125,6 +134,11 @@ export async function checkOwnership(execute) {
     assert.equal((await getCustomerProfileForAccount(other)).phone, "Alice-phone");
     assert.equal((await getCustomerProfileForAccount(bob)).phone, "");
     const names = rows => rows.map(r => r.name).sort();
+    assert.ok(await getCustomerProfileForAccount(separate));
+    assert.deepEqual(names(await getCustomerQuotesForAccount(separate)), ["shared-mailbox-new"]);
+    assert.equal(await getAccountQuotationDetail(separate, "shared-mailbox-old"), null);
+    assert.deepEqual(await getCustomerOrdersForAccount(separate), []);
+    assert.deepEqual(await getCustomerInvoicesForAccount(separate), []);
     for (const [kind, [list, detail, own, colleague]] of [
       [getCustomerQuotesForAccount, getAccountQuotationDetail, ["web"], ["bob"]],
       [getCustomerOrdersForAccount, getAccountOrderDetail, ["order"], ["order-bob"]],
