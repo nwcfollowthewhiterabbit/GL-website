@@ -15,18 +15,33 @@ if (root.firstElementChild && !root.querySelector("[data-catalog-preview], [data
 } else {
   const initialCatalog = readCatalogSeed();
   const mount = () => createRoot(root).render(<App initialCatalog={initialCatalog} />);
-  // Replacing a link between pointerdown and click cancels a native navigation.
-  // Let any press already in progress finish on its original server-rendered link.
-  if (root.querySelector(".catalog-preview-menu a:active")) {
-    const finish = () => {
-      window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", finish);
-      window.removeEventListener("blur", finish);
-      window.setTimeout(mount, 0);
-    };
-    window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
-    window.addEventListener("blur", finish);
-  } else mount();
-}
+  const mountAfterPress = () => {
+    // Replacing a link between pointerdown and click cancels a native navigation.
+    // Let any press already in progress finish on its original server-rendered link.
+    if (root.querySelector(".catalog-preview-menu a:active")) {
+      const finish = () => {
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+        window.removeEventListener("blur", finish);
+        window.setTimeout(mount, 0);
+      };
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+      window.addEventListener("blur", finish);
+    } else mount();
+  };
 
+  const preload = document.querySelector<HTMLLinkElement>("link[data-catalog-app-style]");
+  if (preload) {
+    // The initial HTML is already styled. Join its preload without making the
+    // rest of the application CSS a render blocker for the first product.
+    const sheet = document.createElement("link");
+    sheet.rel = "stylesheet";
+    sheet.media = "print";
+    sheet.href = preload.href;
+    sheet.crossOrigin = preload.crossOrigin;
+    sheet.onload = () => { sheet.media = "all"; mountAfterPress(); };
+    sheet.onerror = mountAfterPress;
+    document.head.append(sheet);
+  } else mountAfterPress();
+}

@@ -156,6 +156,8 @@ export async function catalogPreview(documentPath, getRoutes, loadPage, readInde
   const listing = cards ? '<div class="product-grid">' + cards + '</div>'
     : '<p role="status">No matching offers on this catalog page.</p>';
   const menu = starters ? catalogDepartmentMenu(starters.departments.filter(d => d.itemGroups.length), documentPath) : "";
+  // Template contents are HTML text, so quotes in the JSON need no entity encoding.
+  const seedText = JSON.stringify(seed).replaceAll("&", "&amp;").replaceAll("<", "&lt;");
   return '<main data-catalog-preview class="shell section"><h1>' + escapeHtml(heading) + '</h1><div class="catalog-preview-layout">' + menu + listing + '</div>' +
-    '</main><template id="catalog-initial-data">' + escapeHtml(JSON.stringify(seed)) + '</template>';
+    '</main><template id="catalog-initial-data">' + seedText + '</template>';
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { catalogPreviewStyles } from "./catalog-preview-styles.mjs";
 import { siteProfile, robotsText, sitemapXml, nginxForProfile } from "./site-profile.mjs";
 import { quoteTransactionDate } from "../api/quote-service.mjs";
 
@@ -7,6 +8,18 @@ await import("./legacy-route-test.mjs");
 await import("./catalog-navigation-test.mjs");
 await import("./catalog-preview-test.mjs");
 await import("./browse-index-test.mjs");
+
+// The no-JavaScript catalog keeps the same responsive rules and native links.
+const previewStyle = catalogPreviewStyles([
+  ':root{--ink:#222}body{color:var(--ink)}.product-card,.other{display:flex}',
+  '@media (max-width:680px){.product-card__image img[src$="missing.svg"]{object-fit:contain}.checkout{display:grid}}',
+  '@media print{.payment{display:block}}@font-face{font-family:Catalog;src:url(/font.woff2)}'
+].join(""));
+assert.match(previewStyle, /:root\{--ink/);
+assert.match(previewStyle, /\.product-card\{display:flex/);
+assert.match(previewStyle, /@media \(max-width:680px\).*missing\.svg.*object-fit:contain/);
+assert.doesNotMatch(previewStyle, /@font-face/);
+assert.doesNotMatch(previewStyle, /\.other|\.checkout|@media print|\.payment/);
 
 const testing = siteProfile({});
 assert.equal(testing.publicSiteUrl, "https://testing.greenleafpacific.com");

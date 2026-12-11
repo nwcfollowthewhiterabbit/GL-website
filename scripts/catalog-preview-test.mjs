@@ -23,6 +23,8 @@ for (const [path, expected] of [
   assert.match(html, /<a class="product-card__image" href="\/products\/A%26B\?uom=1%2FCase"/);
   assert.match(html, /src="\/api\/files\/photo.jpg\?w=480"/);
   assert.doesNotMatch(html, /<img onerror=/);
+  assert.match(html, /<template id="catalog-initial-data">\{"documentPath":/);
+  assert.match(html, /Safe &lt;\/template>/);
   const seedJson = html.match(/<template id="catalog-initial-data">(.+)<\/template>/)[1];
   const seed = JSON.parse(seedJson.replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
   assert.equal(seed.documentPath, path);

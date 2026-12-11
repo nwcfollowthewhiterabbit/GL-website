@@ -1,4 +1,5 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { catalogPreviewStyles } from "./catalog-preview-styles.mjs";
 import { catalogDepartmentMenu } from "../api/catalog-preview.mjs";
 import { websiteCategories } from "../src/data/websiteCategoriesSeed.mjs";
 import { siteProfile, robotsText, sitemapXml, nginxForProfile } from "./site-profile.mjs";
@@ -10,8 +11,13 @@ const [shell, nginx] = await Promise.all([
 const indexedShell = shell.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/gi, "")
   .replace("</head>", `<meta name="robots" content="${profile.robots}"><meta name="storefront-origin" content="${profile.publicSiteUrl}"></head>`);
 const fallbackMenu = '<div data-catalog-fallback class="shell">' + catalogDepartmentMenu(websiteCategories) + '</div>';
-const catalogShell = indexedShell.replace('<div id="root"></div>',
-  '<div id="root"><!--# include virtual="/internal/catalog-preview" -->' + fallbackMenu + '</div>');
+const stylesheet = indexedShell.match(/<link rel="stylesheet" crossorigin href="(\/assets\/[A-Za-z0-9_-]+\.css)">/);
+if (!stylesheet) throw new Error("Catalog stylesheet missing from Vite build");
+const critical = catalogPreviewStyles(await readFile("dist" + stylesheet[1], "utf8"));
+const appStyle = '<link rel="preload" as="style" data-catalog-app-style crossorigin href="' + stylesheet[1] + '">';
+const catalogShell = indexedShell.replace(stylesheet[0], () => appStyle + "<style>" + critical + "</style>").replace('<div id="root"></div>',
+  '<div id="root"><!--# include virtual="/internal/catalog-preview" -->' + fallbackMenu + '</div>')
+  .replace("</body>", "<noscript>" + stylesheet[0] + "</noscript></body>");
 const returnShell = indexedShell.replace(`<meta name="robots" content="${profile.robots}">`,
   '<meta name="robots" content="noindex, nofollow, noarchive">')
   .replace("<head>", '<head><meta name="referrer" content="no-referrer">');
