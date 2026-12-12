@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { whenBannerDecoded } from "../lib/bannerTransition.mjs";
 import { productPlaceholder } from "../lib/catalog";
 import type { WebsiteBanner } from "../types";
 
@@ -15,23 +16,43 @@ type HeroSectionProps = {
   banners: WebsiteBanner[];
 };
 
+function artworkKey(slide: WebsiteBanner) {
+  return JSON.stringify([slide.id, slide.image, slide.mobileImage]);
+}
+
 export function HeroSection({ banners }: HeroSectionProps) {
-  const [activeSlide, setActiveSlide] = useState(0);
+  const [selection, setSelection] = useState({ banners, index: 0 });
+  const [shown, setShown] = useState<WebsiteBanner | undefined>(banners[0]);
   const imageRef = useRef<HTMLImageElement>(null);
-  const slide = banners[activeSlide] || banners[0];
+  const pendingRef = useRef<HTMLImageElement>(null);
+  const index = selection.banners === banners ? selection.index : 0;
+  const target = banners[index] || banners[0];
+  const pending = shown && target && artworkKey(shown) !== artworkKey(target) ? target : undefined;
+  const slide = pending ? shown : target;
 
   useEffect(() => {
-    setActiveSlide(0);
-  }, [banners]);
+    if (!shown && target) setShown(target);
+  }, [shown, target]);
+
+  useEffect(() => {
+    const image = pendingRef.current;
+    if (!image || !pending) return;
+    return whenBannerDecoded(image, () => {
+      if (pendingRef.current === image) setShown(pending);
+    });
+  }, [pending]);
 
   useEffect(() => {
     const image = imageRef.current;
-    if (!image || banners.length <= 1) return;
+    if (!image || pending || banners.length <= 1) return;
     let timer: number | undefined;
     function startDisplayTime() {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        setActiveSlide((value) => (value + 1) % banners.length);
+        setSelection(previous => {
+          const current = previous.banners === banners ? previous.index : 0;
+          return current === index ? { banners, index: (index + 1) % banners.length } : previous;
+        });
       }, 6500);
     }
     image.addEventListener("load", startDisplayTime);
@@ -40,20 +61,17 @@ export function HeroSection({ banners }: HeroSectionProps) {
       window.clearTimeout(timer);
       image.removeEventListener("load", startDisplayTime);
     };
-  }, [slide, activeSlide, banners.length]);
+  }, [slide, pending, banners, index]);
 
-  function previousSlide() {
-    setActiveSlide((value) => (value - 1 + banners.length) % banners.length);
-  }
-
-  function nextSlide() {
-    setActiveSlide((value) => (value + 1) % banners.length);
+  function step(offset: number) {
+    setSelection(previous => {
+      const from = previous.banners === banners ? previous.index : 0;
+      return { banners, index: (from + offset + banners.length) % banners.length };
+    });
   }
 
   if (!slide) return null;
-  const mobileSources = slide.mobileImage
-    ? `${slide.mobileImage}?w=480 480w, ${slide.mobileImage}?w=960 960w`
-    : compactImages[slide.image];
+  const pictures = pending ? [slide, pending] : [slide];
 
   return (
     <section className="shell hero">
@@ -65,20 +83,25 @@ export function HeroSection({ banners }: HeroSectionProps) {
           target={slide.openInNewTab ? "_blank" : undefined}
           rel={slide.openInNewTab ? "noreferrer" : undefined}
         >
-          <picture key={slide.id || slide.image}>
-            {mobileSources && <source media="(max-width: 980px)" srcSet={mobileSources} sizes="100vw" />}
-            <img ref={imageRef} src={slide.image} alt="" width={1920} height={500} fetchPriority="high"
-              onError={(event) => {
-                const image = event.currentTarget;
-                const source = image.parentElement?.querySelector("source");
-                if (source?.srcset) {
-                  source.srcset = "";
-                  return;
-                }
-                if (image.getAttribute("src") !== productPlaceholder) image.src = productPlaceholder;
-              }}
-            />
-          </picture>
+          {pictures.map(item => {
+            const preparing = item === pending;
+            const mobileSources = item.mobileImage
+              ? `${item.mobileImage}?w=480 480w, ${item.mobileImage}?w=960 960w`
+              : compactImages[item.image];
+            return (
+              <picture key={artworkKey(item)} style={preparing ? { display: "none" } : undefined}>
+                {mobileSources && <source media="(max-width: 980px)" srcSet={mobileSources} sizes="100vw" />}
+                <img ref={preparing ? pendingRef : imageRef} src={item.image} alt="" width={1920} height={500} fetchPriority="high"
+                  onError={(event) => {
+                    const image = event.currentTarget;
+                    const source = image.parentElement?.querySelector("source");
+                    if (source?.srcset && window.matchMedia(source.media).matches) source.srcset = "";
+                    else if (image.getAttribute("src") !== productPlaceholder) image.src = productPlaceholder;
+                  }}
+                />
+              </picture>
+            );
+          })}
           <span className="hero-slide__caption">
             <strong>{slide.title}</strong>
             {slide.copy && <span>{slide.copy} <ArrowRight size={16} aria-hidden="true" /></span>}
@@ -86,21 +109,21 @@ export function HeroSection({ banners }: HeroSectionProps) {
         </a>
         {banners.length > 1 ? (
           <div className="hero-slider__controls">
-            <button type="button" className="icon-button" onClick={previousSlide} aria-label="Previous hero slide">
+            <button type="button" className="icon-button" onClick={() => step(-1)} aria-label="Previous hero slide">
               <ArrowLeft />
             </button>
             <div className="hero-slider__dots" aria-label="Select hero slide">
               {banners.map((item, index) => (
                 <button
                   type="button"
-                  className={activeSlide === index ? "is-active" : ""}
+                  className={artworkKey(item) === artworkKey(slide) ? "is-active" : ""}
                   key={item.id || item.label}
-                  onClick={() => setActiveSlide(index)}
+                  onClick={() => setSelection({ banners, index })}
                   aria-label={`Show ${item.label || item.title}`}
                 />
               ))}
             </div>
-            <button type="button" className="icon-button" onClick={nextSlide} aria-label="Next hero slide">
+            <button type="button" className="icon-button" onClick={() => step(1)} aria-label="Next hero slide">
               <ArrowRight />
             </button>
           </div>

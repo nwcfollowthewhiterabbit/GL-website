@@ -2,7 +2,7 @@
 
 ## Homepage banners
 
-Manage campaigns in ERP **Website Banner** as before. Enabled banners using public ERP PNG, JPEG or WebP images automatically have smaller versions for phones. Keep important text and artwork in the source image; the website preserves the full image and its proportions. Replacing the ERP image updates the mobile versions too. Existing local banner files keep their previous mobile versions.
+Manage campaigns in ERP **Website Banner** as before. Enabled banners using public ERP PNG, JPEG or WebP images automatically have smaller versions for phones. Keep important text and artwork in the source image; the website preserves the full image and its proportions. When switching campaigns, the current image and caption remain visible until the next image is ready. Replacing the ERP image updates the mobile versions too. Existing local banner files keep their previous mobile versions.
 
 ## Advertising conversion measurement
 

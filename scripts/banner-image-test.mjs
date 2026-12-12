@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
 import { createServer as createVite } from "vite";
 import { bannerFilename, bannerImageHandler, bannerImages } from "../api/banner-image.mjs";
+import { whenBannerDecoded } from "../src/lib/bannerTransition.mjs";
 import { heroBanners } from "../src/data/heroBannersSeed.mjs";
 
 test("recognize ERP public uploads without accepting private paths, redirects or external hosts", () => {
@@ -101,4 +102,49 @@ test("render device-size sources, desktop artwork and the four bundled legacy al
     assert.ok(render(legacy).includes(original.replace(/\.jpg$/, "-small.webp")));
     assert.ok(render(legacy).includes('src="' + original + '"'));
   }
+});
+
+test("keep the displayed banner until the requested artwork decodes, including a fallback source", async () => {
+  const image = Object.assign(new EventTarget(), {
+    currentSrc: "mobile.webp", complete: false, naturalWidth: 0,
+    decode: () => Promise.reject(new Error("unavailable"))
+  });
+  const shown = [];
+  const stop = whenBannerDecoded(image, () => shown.push(image.currentSrc));
+  assert.deepEqual(shown, []);
+  image.complete = true;
+  image.naturalWidth = 480;
+  image.dispatchEvent(new Event("load"));
+  await Promise.resolve();
+  assert.deepEqual(shown, [], "a failed decode cannot replace visible artwork");
+  let finish;
+  image.currentSrc = "original.jpg";
+  image.decode = () => new Promise(resolve => { finish = resolve; });
+  image.dispatchEvent(new Event("load"));
+  assert.deepEqual(shown, []);
+  finish();
+  await Promise.resolve();
+  assert.deepEqual(shown, ["original.jpg"]);
+  stop();
+});
+
+test("cached artwork is ready immediately and a superseded decode cannot restore a previous slide", async () => {
+  let finish;
+  const image = Object.assign(new EventTarget(), {
+    currentSrc: "first.webp", complete: true, naturalWidth: 480,
+    decode: () => new Promise(resolve => { finish = resolve; })
+  });
+  const shown = [];
+  const stop = whenBannerDecoded(image, () => shown.push("superseded"));
+  stop();
+  finish();
+  await Promise.resolve();
+  image.currentSrc = "current.webp";
+  image.decode = () => Promise.resolve();
+  const cleanup = whenBannerDecoded(image, () => shown.push("current"));
+  await Promise.resolve();
+  image.dispatchEvent(new Event("load"));
+  await Promise.resolve();
+  assert.deepEqual(shown, ["current"]);
+  cleanup();
 });
