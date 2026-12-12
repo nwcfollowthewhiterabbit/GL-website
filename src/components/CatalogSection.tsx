@@ -175,7 +175,7 @@ export function CatalogSection({
       <div className="section-heading">
         <div>
           <h1>Commercial catalog</h1>
-          <p>Choose products and selling units for your quote basket. Sales will confirm pricing, availability and delivery.</p>
+          <p>Choose products and selling units for your cart. Sales will confirm pricing, availability and delivery.</p>
         </div>
         <a className="secondary-button wood-entry" href="/wooden-furniture">Wooden Furniture <ChevronRight size={17} /></a>
       </div>
@@ -378,7 +378,7 @@ export function CatalogSection({
                           Details
                         </button>
                         <button type="button" className="primary-button" disabled={changing || cached} onClick={() => onAddToQuote(product)}>
-                          <ShoppingCart size={18} /> Add to basket
+                          <ShoppingCart size={18} /> Add to cart
                         </button>
                       </div>
                     </div>

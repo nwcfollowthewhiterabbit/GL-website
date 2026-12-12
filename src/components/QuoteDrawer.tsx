@@ -62,11 +62,11 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
   }, [isOpen]);
 
   return <>
-    <button type="button" className={`quote-backdrop ${isOpen ? "is-open" : ""}`} aria-label="Close quote basket" onClick={onClose} tabIndex={-1} />
-    <aside ref={drawerRef} className={`quote-drawer ${isOpen ? "is-open" : ""}`} role="dialog" aria-modal={isOpen || undefined} aria-label="Quote basket" aria-hidden={!isOpen} inert={!isOpen}>
+    <button type="button" className={`quote-backdrop ${isOpen ? "is-open" : ""}`} aria-label="Close cart" onClick={onClose} tabIndex={-1} />
+    <aside ref={drawerRef} className={`quote-drawer ${isOpen ? "is-open" : ""}`} role="dialog" aria-modal={isOpen || undefined} aria-label="Cart" aria-hidden={!isOpen} inert={!isOpen}>
       <div className="quote-drawer__header">
-        <div><span>Request a quotation</span><h2>Quote basket</h2><p>{quoteResult ? "Your request has been received" : `${quoteCount} item${quoteCount === 1 ? "" : "s"} selected`}</p></div>
-        <button ref={closeRef} type="button" className="icon-button" onClick={onClose} aria-label="Close quote basket"><ArrowRight /></button>
+        <div><span>Request a quotation</span><h2>Cart</h2><p>{quoteResult ? "Your request has been received" : `${quoteCount} item${quoteCount === 1 ? "" : "s"} selected`}</p></div>
+        <button ref={closeRef} type="button" className="icon-button" onClick={onClose} aria-label="Close cart"><ArrowRight /></button>
       </div>
       <div className="quote-drawer__progress" aria-label="Quote request steps">
         <span className={quoteLines.length || quoteResult ? "is-complete" : ""}>Products</span>
@@ -93,7 +93,7 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
                 <button type="button" className="icon-button" onClick={() => onRemoveLine(offerKey(line))} disabled={isSubmitting || Boolean(quoteResult)} aria-label={`Remove ${line.name}`}><Trash2 /></button>
               </div>
             </article>)}
-          </> : quoteResult ? <div className="quote-confirmation-empty"><ClipboardCheck size={22} /><strong>Thank you for your request</strong><p>A sales manager will call you about your quotation and delivery or collection in Fiji.</p></div> : <div className="quote-empty"><strong>No products selected</strong><p>Add products from the catalog, then send your basket to Green Leaf for a quote.</p><a className="secondary-button" href="/catalog" onClick={onClose}>Browse catalog</a></div>}
+          </> : quoteResult ? <div className="quote-confirmation-empty"><ClipboardCheck size={22} /><strong>Thank you for your request</strong><p>A sales manager will call you about your quotation and delivery or collection in Fiji.</p></div> : <div className="quote-empty"><strong>No products selected</strong><p>Add products from the catalog, then send your cart to Green Leaf for a quote.</p><a className="secondary-button" href="/catalog" onClick={onClose}>Browse catalog</a></div>}
         </div>
         <div className="quote-form">
           {quoteResult ? <div className="quote-result" role="status">
@@ -103,7 +103,7 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
             <div className="quote-result__actions"><a className="secondary-button" href="/account#quotes" onClick={onClose}>View quote history</a><button type="button" className="secondary-button" onClick={onNewQuote}><RotateCcw size={16} /> New request</button></div>
           </div> : !isAuthenticated ? <div className="quote-signin-notice">
             <UserRound size={24} /><strong>{isAccountLoading ? "Checking your account..." : "Sign in to request a quote"}</strong>
-            <p>Delivery and collection are available in Fiji only. Create an account or sign in to send this basket and track your request. Your selected products will stay in the basket.</p>
+            <p>Delivery and collection are available in Fiji only. Create an account or sign in to send this cart and track your request. Your selected products will stay in the cart.</p>
             {!isAccountLoading ? <a className="quote-button" href="/account?basket=1" onClick={onClose}>Sign in or create account <ArrowRight size={17} /></a> : null}
           </div> : <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
             <div className="quote-drawer__section-title"><span>Your details</span></div>

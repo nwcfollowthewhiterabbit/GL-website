@@ -7,7 +7,7 @@ render. Local seed используется только как явно обо�
 
 ## Quote request
 
-Browser basket -> verified account -> backend SKU/quantity/identity validation -> idempotency marker -> draft ERPNext
+Browser cart -> verified account -> backend SKU/quantity/identity validation -> idempotency marker -> draft ERPNext
 Quotation -> response reference. Исправление выполняется sales process в ERP.
 
 ## Account

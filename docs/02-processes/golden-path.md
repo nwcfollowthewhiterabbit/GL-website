@@ -6,8 +6,8 @@
 
 ```text
 ERP-visible item
--> customer adds quantity to Order basket
--> customer registers/verifies email or signs in (basket persists)
+-> customer adds quantity to Cart
+-> customer registers/verifies email or signs in (cart persists)
 -> API validates customer and SKU lines
 -> API resolves ERP price and idempotency marker
 -> draft Quotation is created once

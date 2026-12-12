@@ -44,7 +44,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
         title: "Where we store and share information",
         paragraphs: [
           "We store account and contact details, quotations and order records electronically in our website and business systems. We store website passwords as hashes. Our hosting and email providers help us run these services and send account messages.",
-          "Your browser saves your basket on this device and uses a session cookie when you sign in. Sign out after using a shared device. Never include card details in a request. The website has no card entry form.",
+          "Your browser saves your cart on this device and uses a session cookie when you sign in. Sign out after using a shared device. Never include card details in a request. The website has no card entry form.",
           "When arranging delivery, Green Leaf may share the contact and delivery information needed to fulfil your order.",
           "Online payments are currently unavailable. When this service opens, starting a payment will send the amount, currency, payment reference and your contact email to Windcave. You will enter card details on Windcave’s own page. We will keep the payment reference, amount and result with our records to reconcile your invoice."
         ]
@@ -72,7 +72,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "Pricing and availability",
         items: [
-          "We cannot give a final total in the basket. Prices, availability and delivery depend on the items, quantities and destination. We quote in Fiji dollars (FJD).",
+          "We cannot give a final total in the cart. Prices, availability and delivery depend on the items, quantities and destination. We quote in Fiji dollars (FJD).",
           "For each item we multiply the price per selling unit by the number of units. We add the lines, deduct any agreed discounts and include applicable delivery, handling, installation or other agreed charges and VAT. Tax already included in a price is counted only once.",
           "Sales confirms the total and delivery terms in your quotation before you decide whether to order. Ask for an updated quotation if the quantities or destination change."
         ]
@@ -80,7 +80,7 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "Requesting a quotation",
         items: [
-          "Sign in to submit your basket to Green Leaf sales. You can follow the request in your customer account.",
+          "Sign in to submit your cart to Green Leaf sales. You can follow the request in your customer account.",
           "A sales manager will call you to check quantities, availability and delivery or collection in Fiji. You can accept the quotation by phone. Your verbal agreement is enough. We record your decision against the quotation.",
           "For special-order items, sales will also confirm lead times and any applicable deposit with you."
         ]

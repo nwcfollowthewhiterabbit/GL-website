@@ -49,7 +49,7 @@ Enter the full item code in **All products**. If the item is missing from the cu
 1. Open `/catalog`.
 2. Choose a department under **Departments**. On a phone, open **Categories** and select a department. **All products** returns to the full listing.
 3. Open a product to view its SKU, availability and selling unit.
-4. Add products to your **Quote basket**. You can browse and build a basket before signing in.
+4. Add products to your **Cart**. You can browse and build a cart before signing in.
 
 The address bar keeps the current department, group, search, sort order and page. The Back and Forward buttons restore that selection. Choosing the current department again clears its selected subgroup. Changing filters takes you to the first page.
 
@@ -61,15 +61,15 @@ The **Brands**, **Service** and **Contact** links open their sections of the cat
 
 In the **Details** preview, use Tab to move between actions. Press Escape to close it and return to the product.
 
-The catalog, basket and quotation requests under review show units and quantities. Sales confirms pricing when issuing a quotation.
+The catalog, cart and quotation requests under review show units and quantities. Sales confirms pricing when issuing a quotation.
 
 If you follow an older product link, the website opens its current listing when a match exists. For an archived item, send the displayed SKU to the sales team to check availability. For an order placed on the previous website, use the **Orders from the previous website** link on the account page and provide your order number.
 
 ## Choose wooden furniture
 
 1. Open [Wooden Furniture](https://testing.greenleafpacific.com/wooden-furniture). Browse by category or search by name, current SKU or previous item code.
-2. Open a model to see its photographs and specifications. Select the required options and any extras, then choose **Add to quote basket**.
-3. For a second finish or size, choose the other options and add the model again. Check that the basket shows the two selections on separate lines. Adjust the quantity for each.
+2. Open a model to see its photographs and specifications. Select the required options and any extras, then choose **Add to cart**.
+3. For a second finish or size, choose the other options and add the model again. Check that the cart shows the two selections on separate lines. Adjust the quantity for each.
 4. If you see **Confirm before quoting**, include the requested details in your notes. For example, specify the finished dimensions, timber or accessories you need. Add any engraving text. If the unit is **Case**, tell Sales how many individual pieces you need. Mention the model and finish when a note applies to one line only.
 5. Sign in and send your request. Sales will confirm the specification, availability, price and any extra charges before issuing a quotation.
 
@@ -81,7 +81,7 @@ If an option is no longer available, remove the affected line and add the model 
 2. Enter your email and request the verification link. Check your spam folder.
 3. Open the link within 30 minutes. Use the most recent verification email; when a new link is issued, the previous link expires.
 4. Enter your company, contact name, phone and a password of 10–128 characters.
-5. Complete registration. You are signed in and your basket is kept in this browser.
+5. Complete registration. You are signed in and your cart is kept in this browser.
 
 If you already have a website account, sign in or use **Forgot password**.
 You can also register using the email of your active ERP account. The website
@@ -94,8 +94,8 @@ its history requires Green Leaf to confirm which customer you represent.
 
 ## Request a Quotation
 
-1. Sign in and open **Quote basket**.
-2. Review the selling unit next to each item and enter the number of those packs. Two pack sizes of one SKU appear on separate lines. When an item must be ordered in multiples, the catalog shows the multiple and the basket quantity buttons use that step. If a saved basket asks you to choose a current selling unit, open its link and add the desired pack. Its original quantity is retained.
+1. Sign in and open **Cart**.
+2. Review the selling unit next to each item and enter the number of those packs. Two pack sizes of one SKU appear on separate lines. When an item must be ordered in multiples, the catalog shows the multiple and the cart quantity buttons use that step. If a saved cart asks you to choose a current selling unit, open its link and add the desired pack. Its original quantity is retained.
 3. Give sales a contact name and phone number. Enter a delivery location in Fiji, or type “collection” for pickup in Fiji. You can order from abroad for a recipient in Fiji. Green Leaf cannot deliver outside Fiji.
 4. Tick the box confirming delivery or collection in Fiji. If you edit the location, tick it again. If the place name is ambiguous, include the town or island and end the address with Fiji. Refresh an older tab if the box is missing.
 5. Select **Request a quote** and keep the reference.
@@ -103,7 +103,7 @@ its history requires Green Leaf to confirm which customer you represent.
 The website creates one draft quotation for sales review. It does not confirm an
 order, reserve stock or collect payment. Sales confirms availability, final
 pricing, VAT and delivery. Invalid/unavailable lines must be corrected before
-submission. If you receive a temporary error, keep the basket details as they are
+submission. If you receive a temporary error, keep the cart details as they are
 and retry from the same tab. If ERP already received the request, the website
 returns the existing quotation reference.
 
@@ -127,7 +127,7 @@ Online card payments are currently unavailable.
 4. Use **Orders**, **Quotations**, and **Invoices** to switch document types.
 5. Select **View** to open document lines and the current customer-facing
    status.
-6. Select **Sign out** when finished on a shared device. This closes the current browser session. Your other devices stay signed in. Contact and delivery fields are cleared when you sign out or reload. Your product basket stays in this browser.
+6. Select **Sign out** when finished on a shared device. This closes the current browser session. Your other devices stay signed in. Contact and delivery fields are cleared when you sign out or reload. Your product cart stays in this browser.
 
 You see only documents linked to your own account. A colleague at the same company has a separate history. If a document is missing, contact Green Leaf sales with its reference so they can check the link. Use a personal email address and keep your sign-in details private.
 

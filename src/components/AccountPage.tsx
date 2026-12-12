@@ -361,7 +361,7 @@ export function AccountPage({
               </>
             )}
             {status ? <p className="quote-panel__status" role="status">{status}</p> : null}
-            <p className="account-auth__note">Your basket stays on this device while you register or sign in.</p>
+            <p className="account-auth__note">Your cart stays on this device while you register or sign in.</p>
           </form>
         </div>
       ) : null}
@@ -399,7 +399,7 @@ export function AccountPage({
 
         <div className="account-next-actions account-panel--wide">
           <a className="secondary-button" href="/catalog">Browse products <ArrowRight size={16} /></a>
-          <button className="quote-button" type="button" onClick={onOpenQuote}>Open quote basket</button>
+          <button className="quote-button" type="button" onClick={onOpenQuote}>Open cart</button>
         </div>
         {status ? <p className="account-feedback account-panel--wide" role="status">{status}</p> : null}
         <nav className="account-tabs account-panel--wide" aria-label="Account history">
@@ -463,7 +463,7 @@ export function AccountPage({
                 <strong>No quote requests yet</strong>
                 <p>{isAuthenticated ? "Your submitted quote requests appear here immediately for sales review." : "Sign in to load quotation history for this customer account."}</p>
                 <button className="secondary-button" type="button" onClick={onOpenQuote}>
-                  Open quote basket <ArrowRight size={16} />
+                  Open cart <ArrowRight size={16} />
                 </button>
               </div>
             )}

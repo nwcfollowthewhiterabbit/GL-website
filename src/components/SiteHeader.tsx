@@ -107,7 +107,7 @@ export function SiteHeader({ quoteCount, theme, onToggleTheme, onOpenQuote }: Si
               {quoteCount ? <span className="cart-badge">{quoteCount}</span> : null}
             </button>
             <button type="button" className="primary-button" onClick={onOpenQuote}>
-              Quote basket <ArrowRight />
+              Cart <ArrowRight />
             </button>
           </div>
         </div>

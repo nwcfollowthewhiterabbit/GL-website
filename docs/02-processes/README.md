@@ -2,7 +2,7 @@
 
 Текущие сквозные процессы:
 
-1. Catalog -> Order basket -> ERPNext Quotation.
+1. Catalog -> Cart -> ERPNext Quotation.
 2. Customer login -> scoped ERP documents -> customer-facing status.
 3. Eligible ERP document -> Windcave HPP -> verified result -> ERP update.
 4. Commit -> CI -> website-only deploy -> public validation.

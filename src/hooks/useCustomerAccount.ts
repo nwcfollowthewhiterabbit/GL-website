@@ -181,7 +181,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
       if (generation !== requestGeneration.current) return;
       applySession(account);
       setPassword("");
-      setStatus("Signed in. Your basket is ready when you are.");
+      setStatus("Signed in. Your cart is ready when you are.");
     } catch {
       setStatus("Sign-in could not be completed. Please try again.");
     } finally { setIsLoading(false); }
@@ -222,7 +222,7 @@ export function useCustomerAccount(isAccountRoute: boolean) {
           const account = await fetchAccountSession();
           if (generation !== requestGeneration.current) return;
           applySession(account);
-          setStatus("Account created. You can now send your basket for a quote.");
+          setStatus("Account created. You can now send your cart for a quote.");
         } catch { setStatus("Account created. Sign in with your email and new password."); }
       } else {
         notifyAccountChange();

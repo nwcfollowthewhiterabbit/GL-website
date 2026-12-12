@@ -53,7 +53,7 @@ export function WoodenFurniturePage({ route, onAdd }: Props) {
       </nav>
       {!route.id && <header className="wood-intro">
         <h1>Wooden Furniture</h1>
-        <p>Explore furniture, joinery and serving pieces. Choose a design and add it to your quote basket. Our team will confirm finishes, availability and delivery.</p>
+        <p>Explore furniture, joinery and serving pieces. Choose a design and add it to your cart. Our team will confirm finishes, availability and delivery.</p>
       </header>}
       {error ? <div role="alert"><p>{error}</p>
           <button className="secondary-button" type="button" onClick={() => setAttempt(count => count + 1)}>Try again</button>
@@ -199,8 +199,8 @@ function Product({ product, onAdd, back }: { product: WoodDetail; onAdd: Props["
               {missing.includes(option.label) && <p className="wood-error" role="alert" id={`wood-error-${index}`}>Choose an option for {option.label}.</p>}
             </fieldset>
           ))}
-          <button className="primary-button" type="submit"><ShoppingCart size={18} /> Add to quote basket</button>
-          <p className="wood-hint">Adjust the quantity in your basket. Sales will confirm pricing, availability and delivery before you order.</p>
+          <button className="primary-button" type="submit"><ShoppingCart size={18} /> Add to cart</button>
+          <p className="wood-hint">Adjust the quantity in your cart. Sales will confirm pricing, availability and delivery before you order.</p>
         </form>
         {product.specifications.length > 0 && <section className="wood-specs">
           <h2>Product details</h2>

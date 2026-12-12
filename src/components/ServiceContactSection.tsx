@@ -31,7 +31,7 @@ export function ServiceContactSection({ onOpenQuote }: ServiceContactSectionProp
               <Wrench size={20} />
             </span>
             <h3>Trade procurement</h3>
-            <p>Build a quote basket from the catalog. Sales confirms pricing, availability and delivery for every quotation, including in-stock and special-order items.</p>
+            <p>Build a cart from the catalog. Sales confirms pricing, availability and delivery for every quotation, including in-stock and special-order items.</p>
             <div className="contact-strip">
               <CheckCircle2 size={18} /> Quotation support from Green Leaf sales
             </div>
@@ -83,10 +83,10 @@ export function ServiceContactSection({ onOpenQuote }: ServiceContactSectionProp
         <div className="shell final-cta__inner">
           <div>
             <span>Ready to source hospitality supplies?</span>
-            <h2>Choose products and quantities for your quote basket.</h2>
+            <h2>Choose products and quantities for your cart.</h2>
           </div>
           <button className="primary-button" onClick={onOpenQuote}>
-            Open order basket <ArrowRight size={18} />
+            Open cart <ArrowRight size={18} />
           </button>
         </div>
       </section>

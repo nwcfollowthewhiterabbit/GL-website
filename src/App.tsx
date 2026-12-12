@@ -498,7 +498,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   function validateQuoteForm(requireLines: boolean) {
     if (requireLines && quoteLines.some((line) => !line.unitConfirmed)) return "Select the current selling unit for each saved product.";
     if (requireLines && quoteLines.some((line) => line.packingUnit && line.qty % line.packingUnit !== 0)) {
-      return "Adjust each quantity to the selling multiple shown in your basket.";
+      return "Adjust each quantity to the selling multiple shown in your cart.";
     }
     if (requireLines && !quoteLines.length) return "Add at least one product.";
     if (!quoteCompany.trim()) return "Company name is required.";
@@ -513,7 +513,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
 
   async function submitQuote() {
     if (quoteSubmitting) return;
-    if (!account.session) { setQuoteStatus("Sign in or create an account to request a quote. Your basket is saved."); return; }
+    if (!account.session) { setQuoteStatus("Sign in or create an account to request a quote. Your cart is saved."); return; }
     const validationError = validateQuoteForm(true);
     if (validationError) {
       setQuoteResult(null);
@@ -522,7 +522,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
     }
 
     const sessionIsCurrent = account.captureSession();
-    const unconfirmed = "The request could not be confirmed. Your basket is saved. Try again from this tab to check the same request.";
+    const unconfirmed = "The request could not be confirmed. Your cart is saved. Try again from this tab to check the same request.";
     setQuoteSubmitting(true);
     setQuoteResult(null);
     setQuoteStatus("Sending your quote request...");
@@ -568,7 +568,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
         setQuoteStatus("A furniture option has changed. Remove the affected item, open its product page and choose the options again.");
       } else if (data.error === "invalid_pack_quantity") {
         const line = data.missing?.find((item) => item.reason === "invalid_pack_quantity");
-        setQuoteStatus(`${line?.sku || "This item"} must be ordered in multiples of ${line?.packingUnit || "the displayed pack"}. Review its quantity in the basket.`);
+        setQuoteStatus(`${line?.sku || "This item"} must be ordered in multiples of ${line?.packingUnit || "the displayed pack"}. Review its quantity in the cart.`);
       } else if (data.mode === "validation_failed") {
         setQuoteStatus("A selected product, pack or quantity has changed. Remove the affected line and choose a current selling unit from the catalog.");
       } else if (data.mode === "validated_dry_run") {
@@ -577,13 +577,13 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
       } else {
         const errors: Record<string, string> = {
           erpnext_quote_unavailable: unconfirmed,
-          account_login_required: "Your session has expired. Sign in again; your basket is saved.",
-          authentication_required: "Your session has expired. Sign in again; your basket is saved.",
-          account_email_mismatch: "Your account has changed. Reload this page before submitting your basket.",
-          invalid_quote_lines: "Review the products and quantities in your basket.",
+          account_login_required: "Your session has expired. Sign in again; your cart is saved.",
+          authentication_required: "Your session has expired. Sign in again; your cart is saved.",
+          account_email_mismatch: "Your account has changed. Reload this page before submitting your cart.",
+          invalid_quote_lines: "Review the products and quantities in your cart.",
           invalid_customer_details: "Check your contact and delivery details."
         };
-        setQuoteStatus(errors[data.error || ""] || "The request was not submitted. Check your basket and try again.");
+        setQuoteStatus(errors[data.error || ""] || "The request was not submitted. Check your cart and try again.");
       }
     } catch {
       if (!sessionIsCurrent()) return;

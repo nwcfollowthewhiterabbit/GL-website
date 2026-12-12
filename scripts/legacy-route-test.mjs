@@ -112,7 +112,7 @@ try {
   assert.match(contactText, /<h1>Plate, round<\/h1>/);
   assert.match(contactText, /White, 20cm/);
   assert.match(contactText, /Contact sales to confirm availability/);
-  assert.doesNotMatch(contactText, /add to basket/i);
+  assert.doesNotMatch(contactText, /add to cart/i);
   const archive = await fetch(base + "/previous-products/105069");
   const archiveText = await archive.text();
   assert.match(archiveText, /Oval Cascading Bowl/);

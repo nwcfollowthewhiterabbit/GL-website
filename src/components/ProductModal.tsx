@@ -90,7 +90,7 @@ export function ProductModal({ product: selected, publishedOffers, stockDisplayR
           )}
           {failed && <button type="button" className="secondary-button" onClick={() => setAttempt(value => value + 1)}>Try again</button>}
           <button className="quote-button" disabled={!verified} onClick={() => { if (verified) { onClose(); onAddToQuote(verified); } }}>
-            Add to basket
+            Add to cart
           </button>
           <RelatedProducts key={product.sku} sku={product.sku} onSelect={(item) => { onClose(); onSelectRelated(item); }} />
         </div>
