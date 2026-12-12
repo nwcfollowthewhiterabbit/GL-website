@@ -1,0 +1,355 @@
+{
+  "source_commit": "82f84701ddefb3e4f2b00a7a1ddaa52d29c4b314",
+  "previous_source_commit": "dabb326bfaad639089e6b9026ba3738c2c881b84",
+  "source_ci": {
+    "conclusion": "success",
+    "databaseId": 48967525051,
+    "headSha": "82f84701ddefb3e4f2b00a7a1ddaa52d29c4b314",
+    "status": "completed",
+    "url": "https://github.com/nwcfollowthewhiterabbit/GL-website/actions/runs/48967525051"
+  },
+  "completed_utc": "2026-12-12T11:40:05.837114+00:00",
+  "profiles": {
+    "candidate": {
+      "browser_completed_utc": "2026-12-12T11:23:50.261Z",
+      "widths_px": [
+        390,
+        1365
+      ],
+      "cases_per_width": [
+        6,
+        6
+      ],
+      "unexpected_write_attempts": 0,
+      "read_only_photo_posts": [
+        {
+          "method": "POST",
+          "origin": "https://greenleafpacific.com",
+          "pathname": "/api/catalog/card-previews",
+          "attempted": 1,
+          "byStatus": {
+            "200": 1
+          }
+        },
+        {
+          "method": "POST",
+          "origin": "https://greenleafpacific.com",
+          "pathname": "/api/catalog/card-previews",
+          "attempted": 1,
+          "byStatus": {
+            "200": 1
+          }
+        }
+      ],
+      "browser_verified": true,
+      "screenshots_sha256": {
+        "390/home": "653f7bad74bf4c51bbadac8b2a86d9b2d385d0a2e4a62ab90c03715b14e14515",
+        "390/empty-cart": "5efb963ef3ee846d2c7f3e51f3e33d47ef20c58321cc5d06a6226ade29234ed8",
+        "390/populated-cart": "bfc7ef05c4c3a55f8506ea5eaf667d5d25e91ce2eab68c5c0c515e093b103b4d",
+        "390/saved-cart": "50a36bfc69d01fd6a323937f1e1264c5ad267d0273a9118872bbaef7cd36e1c3",
+        "1365/home": "b0207c2c3f08dfb0fdb556336f7b0d88ce0fa11d073950e669c2a4f65b68b802",
+        "1365/empty-cart": "29da25442959a322068d518f50e189dfbe84879098fe0e445b59f264e0b33edd",
+        "1365/populated-cart": "23bbe7251eb7a502b88f894e3a7fd59ccd9d2881a265c1650096c2008663c4b3",
+        "1365/saved-cart": "38d6a64b153682e198417ebb31307db5a405573f3e6ad9fae4e264fe12df5e6e"
+      },
+      "bundle_sha256": [
+        "53e305df392e289bbf2761090c835234e9148595e846f9ef7e688b5441e9c2f3"
+      ]
+    },
+    "stage": {
+      "browser_completed_utc": "2026-12-12T11:27:22.442Z",
+      "widths_px": [
+        390,
+        1365
+      ],
+      "cases_per_width": [
+        6,
+        6
+      ],
+      "unexpected_write_attempts": 0,
+      "read_only_photo_posts": [
+        {
+          "method": "POST",
+          "origin": "http://localhost:19494",
+          "pathname": "/api/catalog/card-previews",
+          "attempted": 1,
+          "byStatus": {
+            "200": 1
+          }
+        },
+        {
+          "method": "POST",
+          "origin": "http://localhost:19494",
+          "pathname": "/api/catalog/card-previews",
+          "attempted": 2,
+          "byStatus": {
+            "200": 2
+          }
+        }
+      ],
+      "browser_verified": true,
+      "screenshots_sha256": {
+        "390/home": "36952c75743945dc8da9c204db2aaae4ed2a05d5699b887dbcfffd8e4c346ddc",
+        "390/empty-cart": "b593b47a53448511c9dd9be30192d6bdb9b7602afa0a960b21fbaee5a48dbb78",
+        "390/populated-cart": "053479c09c5d632517f8253400066e54eeffe0e27bc15b47959b92fd7359b980",
+        "390/saved-cart": "449f3d57d1e8453aee919950e13abc26a95a3456bd435fdf43a4aac7f09e4f0f",
+        "1365/home": "f72a98b693c25276493b9c212917b8caeb69d1d0bb2b33abae77387232e5e945",
+        "1365/empty-cart": "e952d7510a628480425451f98843bd0a0bb0418be439df5b6831fbe754bc5c5f",
+        "1365/populated-cart": "04af2c8682f2933139db4a2d2a019eb9827c9bd0a0114842d6b0757bc3ea95fe",
+        "1365/saved-cart": "5eb5b24d608b06f6e05dc99e88dd71a7f02ee92aa242412244016b0edbf108b1"
+      },
+      "bundle_sha256": [
+        "53e305df392e289bbf2761090c835234e9148595e846f9ef7e688b5441e9c2f3"
+      ],
+      "deployed_utc": "2026-12-12T11:24:43.263191+00:00"
+    },
+    "testing": {
+      "browser_completed_utc": "2026-12-12T11:29:43.429Z",
+      "widths_px": [
+        390,
+        1365
+      ],
+      "cases_per_width": [
+        6,
+        6
+      ],
+      "unexpected_write_attempts": 0,
+      "read_only_photo_posts": [
+        {
+          "method": "POST",
+          "origin": "https://testing.greenleafpacific.com",
+          "pathname": "/api/catalog/card-previews",
+          "attempted": 1,
+          "byStatus": {
+            "200": 1
+          }
+        },
+        {
+          "method": "POST",
+          "origin": "https://testing.greenleafpacific.com",
+          "pathname": "/api/catalog/card-previews",
+          "attempted": 1,
+          "byStatus": {
+            "200": 1
+          }
+        }
+      ],
+      "browser_verified": true,
+      "screenshots_sha256": {
+        "390/home": "7f9a788cf9a8f74c5e934f3c6a22464c3ac1c4df7fa0389bd3e4b8068aa0944a",
+        "390/empty-cart": "75663917c421f3524cca74afa98e2eb579a789076207c98a6ecc952c17c7f4cf",
+        "390/populated-cart": "e446ff84ac98a8e19a01a4f544901bc3962491513737892e1d03f73ce783b6a8",
+        "390/saved-cart": "50a36bfc69d01fd6a323937f1e1264c5ad267d0273a9118872bbaef7cd36e1c3",
+        "1365/home": "9329e979a33b4aa3b049266e9bc92c88895a7bd021f2ec9e3203a2371acee736",
+        "1365/empty-cart": "fc299dec27d5f61dbcc3cac1b523b5633e8ceb1661b5c6eefe89e7d36369dbfa",
+        "1365/populated-cart": "77e11c7379e1321cd8f0e51525ea3e30075d3c9a5dfb9e2d6d3726358c4ca1d5",
+        "1365/saved-cart": "aac5cbf02c1e3cfac42eed7897fe65bc51210b15360f161926c85a2b814f5bf0"
+      },
+      "bundle_sha256": [
+        "53e305df392e289bbf2761090c835234e9148595e846f9ef7e688b5441e9c2f3"
+      ],
+      "deployed_utc": "2026-12-12T11:28:30.056086+00:00"
+    },
+    "apex": {
+      "browser_completed_utc": "2026-12-12T11:38:39.161Z",
+      "widths_px": [
+        390,
+        1365
+      ],
+      "cases_per_width": [
+        6,
+        6
+      ],
+      "unexpected_write_attempts": 0,
+      "read_only_photo_posts": [
+        {
+          "method": "POST",
+          "origin": "https://greenleafpacific.com",
+          "pathname": "/api/catalog/card-previews",
+          "attempted": 1,
+          "byStatus": {
+            "200": 1
+          }
+        },
+        {
+          "method": "POST",
+          "origin": "https://greenleafpacific.com",
+          "pathname": "/api/catalog/card-previews",
+          "attempted": 0,
+          "byStatus": {}
+        }
+      ],
+      "browser_verified": true,
+      "screenshots_sha256": {
+        "390/home": "cd89cc1459417bb384c7cd4feea3033543586d95eeb0bb9e658d9ea9679498a5",
+        "390/empty-cart": "75663917c421f3524cca74afa98e2eb579a789076207c98a6ecc952c17c7f4cf",
+        "390/populated-cart": "51c05bfa5623729a62cd472d1d09899805192aaf2460cd59e71575f5a90b4cf1",
+        "390/saved-cart": "4d97b4730d9591e85fcedc176aee357ff9fecb6068dffc084d9136ee34cd71f3",
+        "1365/home": "8fe38f364eaa5c54e4dc357fde7974e949c23c7980b9a27930dddfbcaf03d8d2",
+        "1365/empty-cart": "03f3c00db1b95ddd51b182fcb17b5d762893105fca128b0c7fab3f65e692f2ab",
+        "1365/populated-cart": "f21c084f9893dd1f7a9b91e3845ccb3529111bfcdb6dd496f4660a6329cb3dde",
+        "1365/saved-cart": "69c45f15502c1b02755600d36d9b5d7fbe1b5d8501794411e12302769f5eea5c"
+      },
+      "bundle_sha256": [
+        "53e305df392e289bbf2761090c835234e9148595e846f9ef7e688b5441e9c2f3"
+      ],
+      "deployed_utc": "2026-12-12T11:36:23.167607+00:00"
+    }
+  },
+  "runtime": {
+    "profiles": {
+      "stage": {
+        "healthy": true,
+        "images": {
+          "web": "sha256:207ef1233134cbe9d2efd0ff491ddd6f1ed14e05b61f7a5cba63dc44982cb032",
+          "api": "sha256:38608cb17f86fe379a58859a8fce99390c7d6e2b30ea51e4d7b173c268d060ca"
+        },
+        "paymentFlags": {
+          "PAYMENT_ENABLED": false,
+          "PAYMENT_ERP_WRITE_ENABLED": false
+        }
+      },
+      "testing": {
+        "healthy": true,
+        "images": {
+          "web": "sha256:207ef1233134cbe9d2efd0ff491ddd6f1ed14e05b61f7a5cba63dc44982cb032",
+          "api": "sha256:38608cb17f86fe379a58859a8fce99390c7d6e2b30ea51e4d7b173c268d060ca"
+        },
+        "paymentFlags": {
+          "PAYMENT_ENABLED": false,
+          "PAYMENT_ERP_WRITE_ENABLED": false
+        }
+      },
+      "apex": {
+        "healthy": true,
+        "images": {
+          "web": "sha256:61f1790bb026c42c697e1f58fabe42e9083e1044dab5b61bf4a56e561aded5f4",
+          "api": "sha256:38608cb17f86fe379a58859a8fce99390c7d6e2b30ea51e4d7b173c268d060ca"
+        },
+        "paymentFlags": {
+          "PAYMENT_ENABLED": false,
+          "PAYMENT_ERP_WRITE_ENABLED": false
+        }
+      }
+    },
+    "recoveryArchives": {
+      "api": {
+        "sha256": "b3e01984cc0ad4ed4c879eed70678fb8270623f7955839923f053f02e7b1c1e8",
+        "bytes": 133534476,
+        "fileAvailable": true,
+        "gzipAndLayerDigestsVerified": true,
+        "dockerLoadTested": false
+      },
+      "web": {
+        "sha256": "1e467aa2f76fa9e6d1361b87c94e764476c80eb147b2777f83b1d26e7b746b9c",
+        "bytes": 35796920,
+        "fileAvailable": true,
+        "gzipAndLayerDigestsVerified": true,
+        "dockerLoadTested": false
+      }
+    },
+    "previousApexImagesRetained": true,
+    "candidateContainersAndNetworksRemoved": true,
+    "candidateAndPrivateTLSListenersClosed": true,
+    "stableCaddyUpstream": 18597,
+    "sourceSHA": "82f84701ddefb3e4f2b00a7a1ddaa52d29c4b314",
+    "sourceCI": "https://github.com/nwcfollowthewhiterabbit/GL-website/actions/runs/48967525051",
+    "completedUtc": "2026-12-12T11:40:05.837114+00:00",
+    "apexSwitchedUtc": "2026-12-12T11:36:23.167607+00:00",
+    "candidateCleanedUtc": "2026-12-12T11:39:30.178440+00:00",
+    "localOwnedTunnelsClosed": [
+      19494,
+      19611
+    ],
+    "checkpointDirectories": {
+      "stage": "/home/csrss/backups/website-image-checkpoints/stage-6ldjwcgq",
+      "testing": "/home/csrss/backups/website-image-checkpoints/production-s87kmy6p"
+    },
+    "previousApexPinFile": "cloud:/home/csrss/releases/gl-cart-wording-20261212/apex-prior-pins",
+    "evidence": {
+      "build.json": "b9ec08ee952897789f8669a453563ebdf616a96e1508ac4f75bd4985df2690a7",
+      "ci.json": "8afbdf45821b4906134723656c7249f3cf1ee0a6769b16551125c77f62d622bd",
+      "candidate-cold.json": "426a7318d507384237409c37cb466d273b02a22403308a22d47b06dc0c905da4",
+      "candidate-checks.json": "62ace3737aec02a358b20df8685c864c0924605454b04373c8a5b07a5cbcdf81",
+      "stage-browser.json": "319dfd4f9783e210144f283b16b2ce34ae32c927a4fa4c83385b5c22b94382f0",
+      "stage-checks.json": "f7bee5a75bf7db589b5a3df93246327725b830506f053f48c77511f9461ed144",
+      "stage-state.json": "f3a6c1bcb23f1697fa380abfdf906943831517f0ee74f2e52f59c8f9037e81fc",
+      "testing-browser.json": "ec8a7ccde99471e9098825493675e125a03301a597a91b3918deff81f400d2c6",
+      "testing-checks.json": "6ab29bcc2437457904ce3d5c491691375bb7c4d53363b11f63b44797d14fd0bb",
+      "production-state.json": "1480563a145a1b3d9b0f78298c80869014644e1e1a77d356de9b5c787874539b",
+      "testing-monitor-live.json": "657594834c7f0da5cf0957d3d7d5bc39d1b78abb191b409a1bdb882668cdf884",
+      "candidate-browser.json": "559786102144eca7de721f6d1aab5f52300a5ed9c13afe1322b09eedee360e54",
+      "apex-deploy.json": "f3dcc02b2ddf70a7d714a74c9da419ffea6451016501d22c7b7cd2b6c1b458db",
+      "apex-browser.json": "1f067240cf0f397866251f0cbdada274c65a6590a38d130c09ca61e6cd4566dc",
+      "apex-checks.json": "9bfffcb866267361a89ddc29e8e0ebfe91feb89e27c4188aa0c6331fa9fad14b",
+      "apex-monitor-live.json": "3986847c8a6a0d14ac31e11d8d3e0723b5ffe4b60c10757a25c7451990be9597",
+      "apex-profile.json": "11f88544ca6f1d78cf82eeacd0fc5f395e67538770eafc325117c3fe8ea3daab",
+      "edge.json": "e01a331742a862932c569db46b331210ba013f8a64304ceee9b842fc2c1403e7",
+      "candidate-cleaned.json": "6e3c75a0e684f8f7f9df8671d02007ba6d91bc1277b36e52420ca48c198d8437"
+    },
+    "limitations": [
+      "Business actions and ad conversions were not submitted. Chrome intercepted Google; account fixtures were local.",
+      "Site image recovery archives were re-hashed and checked against their published layer digests. No fresh docker load, ERP restore or database backup was performed."
+    ]
+  },
+  "cross_release_cart": {
+    "checkedUtc": "2026-12-12T11:38:24.603392+00:00",
+    "origin": "https://greenleafpacific.com",
+    "beforeSourceSHA": "dabb326bfaad639089e6b9026ba3738c2c881b84",
+    "afterSourceSHA": "82f84701ddefb3e4f2b00a7a1ddaa52d29c4b314",
+    "before": {
+      "lines": [
+        {
+          "sku": "REW-3445731",
+          "qty": 1,
+          "uom": "50/Case"
+        }
+      ],
+      "heading": "Quote basket"
+    },
+    "after": {
+      "lines": [
+        {
+          "sku": "REW-3445731",
+          "qty": 1,
+          "uom": "50/Case"
+        }
+      ],
+      "heading": "Cart",
+      "ariaHidden": "false",
+      "bundle": "/assets/index-3qs0ZhcK.js"
+    },
+    "passed": true,
+    "session": "gl-cart-wording",
+    "baselineLogSHA256": "e863e4005c3482bfb106495bb4fdf97ad0c5f715d56116da123019e8dca681f5",
+    "afterSnapshot": "worktree/.playwright-cli/page-2026-12-12T11-38-02-405Z.yml",
+    "afterSnapshotSHA256": "665192d3025b7c44c5cba73f86f0358d5461e8920a1f4ac6277b4ca7beca870c",
+    "actions": [
+      "Added one product to isolated browser before release",
+      "Reloaded same public origin after release",
+      "Opened Cart with existing quantity",
+      "Read existing browser storage and rendered heading"
+    ],
+    "submitted": false
+  },
+  "unchanged_contracts": [
+    "greenleaf.quoteLines storage",
+    "basket=1 return parameter",
+    "quote retry identity/default notes",
+    "API and product catalog source"
+  ],
+  "failed_attempts": [
+    "The first browser adapter blocked the ordinary read-only photo POST; only its exact same-origin, bounded JSON read route was then allowed. No blocked business action was submitted.",
+    "The pre-release external observer had earlier network errors; fresh independent verification and its normal service rerun passed before mutation.",
+    "The second candidate HTTP gate reached the existing 300 requests/15-minute catalog limit. Promotion stopped. The normal Retry-After interval was respected without changing limits or runtime, then the gate was retried."
+  ],
+  "limits": [
+    "Account checks used local browser fixtures; no real account authentication, quotation, payment or advertising attribution was tested.",
+    "Existing image recovery artifacts and affected configuration were retained; there was no new ERP backup or fresh restore test."
+  ],
+  "receipt_hashes": {
+    "runtime-release-final.json": "1ab9092cfa5a36aa28e67db63dc8666e783abe8fc5b34da1b92dfa820f2500bd",
+    "cross-release-cart.json": "13df6932bf2147e375a186b3882c0d9d1cf617f364cfcb44abee9f24598a5259",
+    "harness-manifest-v2.json": "c12671879bdb4c4866784296d3b72f9879f00cc2ece2a3425576588b24d426ac"
+  }
+}
