@@ -310,6 +310,7 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
         ${ranks}
         i.name AS sku,
         i.item_name AS name,
+        i.brand,
         i.item_group AS category,
         price.uom, i.sales_uom, price.packing_unit,
         ${publication.imageValue} AS image,
@@ -365,6 +366,7 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
         stockDisplay: row.stock_display_override || categoryRule.stockDisplay,
         sku: row.sku,
         name: withoutEmbeddedPrices(displayItemName(row.sku, sellingName(row.name || row.sku, row.sales_uom, row.uom))) || row.sku,
+        brand: (row.brand || "").trim(),
         category: row.category || "All Item Groups",
         uom: row.uom || "Nos",
         packingUnit: Number(row.packing_unit || 0),

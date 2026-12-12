@@ -50,6 +50,12 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
         ]
       },
       {
+        title: "Advertising measurement",
+        paragraphs: [
+          "We use Google Ads on public storefront pages to measure clicks on our telephone links and confirmed quotation requests. Google may use cookies and online identifiers to attribute these actions to an ad. Each quotation event identifies the request with a random code. Your name, contact details and quotation contents are excluded from the event."
+        ]
+      },
+      {
         title: "Access and enquiries",
         paragraphs: [
           "Contact buy@greenleafpacific.com to ask about personal information associated with your business account or request a correction. Records are kept only for as long as reasonably required for service, security, legal, tax and accounting purposes. Marketing messages will require a separate opt-in."

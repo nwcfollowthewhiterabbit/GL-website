@@ -16,7 +16,7 @@ function fieldsFor(product) {
     const caption = sku + " " + name;
     const description = product.description || "";
     const plain = /[<&]/.test(description) ? productDescription(description, "") : description;
-    fields = { sku, name, caption, text: [caption, normalized(product.uom), normalized(product.category), normalized(plain)].join(" ") };
+    fields = { sku, name, caption, text: [caption, normalized(product.brand), normalized(product.uom), normalized(product.category), normalized(plain)].join(" ") };
     searchFields.set(product, fields);
   }
   return fields;

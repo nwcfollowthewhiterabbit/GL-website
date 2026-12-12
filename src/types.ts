@@ -28,6 +28,7 @@ export type CatalogProduct = {
   wood?: WoodSelection;
   sku: string;
   name: string;
+  brand?: string;
   category: string;
   stockDisplay?: string;
   status?: string;
@@ -84,6 +85,7 @@ export type WebsiteBanner = {
   title: string;
   copy: string;
   image: string;
+  mobileImage?: string;
   href: string;
   openInNewTab?: boolean;
 };

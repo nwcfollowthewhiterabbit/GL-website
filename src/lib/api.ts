@@ -1,3 +1,4 @@
+import { trackQuoteConversion } from "./googleAds.mjs";
 import type {
   AccountLoginResponse,
   AccountConfig,
@@ -295,7 +296,8 @@ export async function createQuoteRequest(payload: QuoteRequestPayload): Promise<
   });
   const result = await response.json() as QuoteRequestResponse;
   const reference = typeof result.quotation === "string" ? result.quotation : result.quotation?.name;
-  if (response.ok && reference && (result.mode === "created" || result.mode === "idempotent") && typeof window !== "undefined") {
+  if (response.ok && typeof reference === "string" && reference.trim() && (result.mode === "created" || result.mode === "idempotent") && typeof window !== "undefined") {
+    if (result.id === id) trackQuoteConversion(id);
     if (pageQuote?.id === id) pageQuote = undefined;
     try {
       const cached = JSON.parse(window.localStorage.getItem(storageKey) || "null");

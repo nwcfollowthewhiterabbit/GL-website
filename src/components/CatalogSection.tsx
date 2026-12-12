@@ -218,7 +218,7 @@ export function CatalogSection({
                 <input
                   ref={searchInputRef}
                   maxLength={100}
-                  placeholder="Search product name, SKU, dimensions"
+                  placeholder="Search by name, brand, SKU or dimensions"
                   value={searchTerm}
                   onFocus={() => {
                     setSearchActivated(true);

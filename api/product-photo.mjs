@@ -165,6 +165,10 @@ export async function serveImage(filename, res, width) {
   return sendVariant(res, photo.item, photo.storable);
 }
 
+export function serveImageVariant(filename, res, width) {
+  return withEncoder(() => serveImage(filename, res, width));
+}
+
 // Called only for ERP-managed homepage cards. Keep external URLs and large or
 // unavailable originals on their usual path. Never include a private ERP file.
 export async function featuredPhotoData(product, isPublished) {
@@ -188,7 +192,7 @@ export function publishedImageHandler(isPublished) {
     if (!await isPublished(filename)) return res.status(404).end();
     if (req.query.w === undefined) return serveImage(filename, res);
     if (!sizes.has(req.query.w)) return res.status(400).end();
-    if (!await withEncoder(() => serveImage(filename, res, Number(req.query.w)))) {
+    if (!await serveImageVariant(filename, res, Number(req.query.w))) {
       return res.redirect(307, `/api/files/${encodeURIComponent(filename)}`);
     }
   };

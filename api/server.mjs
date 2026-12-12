@@ -2,6 +2,7 @@ import cors from "cors";
 import { woodCollectionResponse, woodDetails, woodMedia } from "./wood-collection.mjs";
 import "dotenv/config";
 import express from "express";
+import { bannerImageHandler } from "./banner-image.mjs";
 import { createHash } from "node:crypto";
 import { cardPreviewsHandler } from "./catalog-card-previews.mjs";
 import { firstCatalogPhoto } from "./catalog-first-photos.mjs";
@@ -43,6 +44,7 @@ import {
   processWindcaveNotification
 } from "./payment-orchestration-service.mjs";
 import {
+  getEnabledBannerImage,
   getWebsiteBanners,
   getWebsiteCatalogs,
   getWebsiteCustomerCornerSettings,
@@ -279,6 +281,15 @@ app.get("/api/storefront/departments", async (_req, res) => {
     res.json(applyStorefrontFallbackPolicy(await getWebsiteDepartments(), "departments"));
   } catch (error) {
     serviceFailure(res, "erpnext_website_departments_unavailable", error);
+  }
+});
+
+const bannerImage = bannerImageHandler(getEnabledBannerImage);
+app.get("/api/storefront/banners/:id/image", async (req, res) => {
+  try {
+    await bannerImage(req, res);
+  } catch (error) {
+    serviceFailure(res, "erpnext_banner_image_unavailable", error);
   }
 });
 

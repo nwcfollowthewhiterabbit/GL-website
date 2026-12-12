@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test:foundation": "python3 -m unittest discover -s tests -p \"test_*.py\"",
     "test:account": "node scripts/account-auth-test.mjs",
-    "test:integration": "node scripts/integration-contract-test.mjs && node --test scripts/product-photo-test.mjs scripts/catalog-first-photos-test.mjs scripts/catalog-card-previews-test.mjs && node --experimental-strip-types --test scripts/catalog-browse-client-test.mjs",
+    "test:integration": "node scripts/integration-contract-test.mjs && node --test scripts/product-photo-test.mjs scripts/banner-image-test.mjs scripts/catalog-first-photos-test.mjs scripts/catalog-card-previews-test.mjs && node --experimental-strip-types --test scripts/catalog-browse-client-test.mjs scripts/google-ads-test.mjs",
     "test:observability": "node scripts/observability-test.mjs",
     "test:payments": "node scripts/payment-service-test.mjs && node scripts/payment-routes-test.mjs && node scripts/payment-integrity-test.mjs && node --test scripts/payment-preflight-test.mjs",
     "test:erpnext-layer": "node scripts/erpnext-website-layer-test.mjs",

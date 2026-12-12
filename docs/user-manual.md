@@ -1,5 +1,13 @@
 # Green Leaf Pacific Website User Guide
 
+## Homepage banners
+
+Manage campaigns in ERP **Website Banner** as before. Enabled banners using public ERP PNG, JPEG or WebP images automatically have smaller versions for phones. Keep important text and artwork in the source image; the website preserves the full image and its proportions. Replacing the ERP image updates the mobile versions too. Existing local banner files keep their previous mobile versions.
+
+## Advertising conversion measurement
+
+The main public website measures clicks on telephone links and successfully accepted quotation requests for Google Ads. A telephone click is not proof of a connected call, and a quotation request is not a sale or payment. A failed submission is not counted, and retrying the same accepted request uses the same conversion reference. Contact details and quotation contents are not included in these events. Testing addresses do not send advertising conversions. Verify campaign reporting in the Google Ads account; ad blockers or browser settings can prevent measurement.
+
 ## Matching products
 
 Product pages and catalog previews show up to four **Pairs well with** suggestions. Select a suggestion to view its product details and selling unit.
@@ -45,7 +53,7 @@ Enter the full item code in **All products**. If the item is missing from the cu
 
 The address bar keeps the current department, group, search, sort order and page. The Back and Forward buttons restore that selection. Choosing the current department again clears its selected subgroup. Changing filters takes you to the first page.
 
-Choose a department to filter the offers, then choose an item group below the department list to narrow the results. **All products** clears the department and group selection. The numbers count published offers by selling unit. Each department link opens a shareable page. The first 12 offers in each department can appear while the rest of the catalog loads. Sorting and pagination use the full catalog once available. The site saves the public catalog in your browser when browser storage is available and checks for updates when you reopen it. Names and SKUs are searched in the same saved catalog. Results and suggestions update as you type within the selected department or group.
+Choose a department to filter the offers, then choose an item group below the department list to narrow the results. **All products** clears the department and group selection. The numbers count published offers by selling unit. Each department link opens a shareable page. The first 12 offers in each department can appear while the rest of the catalog loads. Sorting and pagination use the full catalog once available. The site saves the public catalog in your browser when browser storage is available and checks for updates when you reopen it. Search by name, SKU or brand, including a brand with part of the product name. Results and suggestions update as you type within the selected department or group. A brand must be recorded on the ERP item to match its brand field.
 
 **All products** starts with **Most purchased**. Products appearing on more posted sales invoices in the past 90 full Fiji calendar days come first. Each invoice counts once per item, including when the buyer orders multiple packs. You can also choose **Catalog order** or sort by name.
 

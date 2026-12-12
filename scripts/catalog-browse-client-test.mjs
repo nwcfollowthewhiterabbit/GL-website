@@ -30,8 +30,8 @@ test("Department membership, group descendants, selling units, sorting and pagin
 const searchOffers = [
   { sku: "TRAY", name: "Buffet tray", category: "Plates", description: "Pairs with STEAM-7 and 200 &times; 100 mm" },
   { sku: "STEAM-71", name: "Compact steam cleaner", category: "Tools" },
-  { sku: "STEAM-7", name: "Professional Cleaner", category: "Tools", uom: "Box" },
-  { sku: "STEAM-7", name: "Professional Cleaner", category: "Tools", uom: "Each" },
+  { sku: "STEAM-7", name: "Professional Cleaner", brand: "Tiger Hotel", category: "Tools", uom: "Box" },
+  { sku: "STEAM-7", name: "Professional Cleaner", brand: "Tiger Hotel", category: "Tools", uom: "Each" },
   { sku: "ALT", name: "Steam-7", category: "Tools" }
 ].map(product => ({ uom: "Each", ...product }));
 const searchIndex = {
@@ -72,6 +72,17 @@ test("Partial terms can span public title and SKU, in any order, or public descr
   assert.equal(searchPage({ q: "steam unheard" }).total, 0);
   const changed = { ...searchIndex, products: searchOffers.map(product => ({ ...product, sku: "REPLACED", name: "Updated", description: "" })) };
   assert.equal(selectCatalogPage(changed, searchPath({ q: "steam-7" })).total, 0);
+});
+
+test("A brand finds each published selling unit and combines with product terms and category filters", () => {
+  for (const q of ["tIgEr", "TIGER HOTEL", "hotel prof"]) {
+    assert.deepEqual(searchPage({ q }).products, [searchOffers[2], searchOffers[3]]);
+    assert.deepEqual(suggestions({ q }).map(item => item.uom), ["Box", "Each"]);
+  }
+  assert.deepEqual(searchPage({ q: "tiger", category: "Plates" }).products, []);
+  const rebranded = { ...searchIndex, products: searchOffers.map(product => ({ ...product, brand: "" })) };
+  assert.equal(selectCatalogPage(rebranded, searchPath({ q: "tiger" })).total, 0);
+  assert.equal(selectCatalogPage(rebranded, searchPath({ q: "prof" })).total, 2);
 });
 
 test("Local suggestions keep exact product identities and follow the same search scope", () => {

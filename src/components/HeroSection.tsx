@@ -51,6 +51,9 @@ export function HeroSection({ banners }: HeroSectionProps) {
   }
 
   if (!slide) return null;
+  const mobileSources = slide.mobileImage
+    ? `${slide.mobileImage}?w=480 480w, ${slide.mobileImage}?w=960 960w`
+    : compactImages[slide.image];
 
   return (
     <section className="shell hero">
@@ -63,7 +66,7 @@ export function HeroSection({ banners }: HeroSectionProps) {
           rel={slide.openInNewTab ? "noreferrer" : undefined}
         >
           <picture key={slide.id || slide.image}>
-            {compactImages[slide.image] && <source media="(max-width: 980px)" srcSet={compactImages[slide.image]} />}
+            {mobileSources && <source media="(max-width: 980px)" srcSet={mobileSources} sizes="100vw" />}
             <img ref={imageRef} src={slide.image} alt="" width={1920} height={500} fetchPriority="high"
               onError={(event) => {
                 const image = event.currentTarget;

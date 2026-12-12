@@ -27,7 +27,7 @@ assert.equal(catalogProductImage("ANOTHER", frameTitle, wrongFrameUrl), wrongFra
 
 const pool = getErpPool();
 const row = {
-  sku: "SAMPLE", name: "Sample cups - $137.25", offer_count: 1, category: "Cups", uom: "50/Case",
+  sku: "SAMPLE", name: "Sample cups - $137.25", brand: "Tiger Hotel", offer_count: 1, category: "Cups", uom: "50/Case",
   price: 137.25, currency: "FJD", price_mode_override: "Price List", packing_unit: 2,
   available_quantity: "27.000000000", conversion_factor: "2.000000000", availability: "available",
   description: "<p>Foam - $450</p><p>10cm US$1,200.20 cushion, 180*94*83-$5000</p><p>5mm glass -FJD&nbsp;20.50</p><p>Metal 29.99 FJD, 20 USD frame</p>"
@@ -92,11 +92,15 @@ try {
   assert.equal(metadata, 2);
   assert.deepEqual((await getCatalogFacetInfo()).topGroups, [{ item_group: "Cups", item_count: 1 }]);
   assert.deepEqual(await getPublishedCatalogSkus(), [row.sku]);
-  const standard = await getCatalogProducts({ q: "sample" });
-  const obsolete = await getCatalogProducts({ q: "sample", sort: "price_desc", minPrice: 150, maxPrice: 160 });
+  const standard = await getCatalogProducts({ q: "tiger" });
+  const obsolete = await getCatalogProducts({ q: "tiger", sort: "price_desc", minPrice: 150, maxPrice: 160 });
   assert.deepEqual(lookups[0], lookups[1]);
   assert.deepEqual(standard, obsolete);
   assert.equal(standard.total, 1);
+  assert.equal(standard.products[0].brand, "Tiger Hotel");
+  assert.match(lookups[0].sql, /i\.brand,/);
+  assert.match(lookups[0].sql, /OR item\.brand LIKE :q/);
+  assert.equal(lookups[0].params.q, "%tiger%");
   assert.match(lookups[0].sql, /b\.reserved_stock/);
   assert.ok(lookups[0].params.stockCompany);
   const results = await Promise.all(Array.from({ length: 7 }, () => getCatalogProducts({ q: "parallel" })));
@@ -104,6 +108,7 @@ try {
   for (const result of results) assert.deepEqual(result, standard);
   const allProducts = await getCatalogProducts({ pageSize: 12 });
   const popularSql = lookups.at(-1).sql;
+  assert.doesNotMatch(popularSql, /item\.brand LIKE/);
   assert.match(popularSql, /LEFT JOIN gl_storefront_purchase_frequency_90d frequency ON frequency.item_code = i.name/);
   assert.match(popularSql, /ORDER BY COALESCE\(frequency.purchase_count, 0\) DESC,[^\n]+i.name,[^\n]+price.uom\s+LIMIT :limit OFFSET :offset/);
   assert.doesNotMatch(popularSql, /tabSales Invoice/);

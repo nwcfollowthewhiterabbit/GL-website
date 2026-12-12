@@ -1,10 +1,12 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { readCatalogSeed } from "./hooks/useCatalogPage";
 import { App } from "./App";
+import { installGoogleAds } from "./lib/googleAds.mjs";
 import { capturePaymentReturn } from "./lib/payment";
 import { parseStorefrontRoute } from "./lib/routes";
 
 if (parseStorefrontRoute().view === "payment-return") capturePaymentReturn();
+installGoogleAds();
 
 const root = document.getElementById("root");
 

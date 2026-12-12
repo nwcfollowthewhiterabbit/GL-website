@@ -1,5 +1,6 @@
 import { slugify } from "../src/lib/catalogNavigation.mjs";
 import { getErpPool } from "./erpnext-db.mjs";
+import { bannerImages } from "./banner-image.mjs";
 
 async function tableExists(tableName) {
   const [rows] = await getErpPool().execute(
@@ -106,11 +107,19 @@ export async function getWebsiteBanners() {
       label: banner.label || banner.title || banner.name,
       title: banner.title || banner.label || banner.name,
       copy: banner.copy || "",
-      image: banner.image || "",
+      ...bannerImages(banner.name, banner.image || ""),
       href: banner.href || "/catalog",
       openInNewTab: Boolean(Number(banner.open_in_new_tab || 0))
     }))
   };
+}
+
+export async function getEnabledBannerImage(id) {
+  const [[row]] = await getErpPool().execute(
+    "SELECT image FROM `tabWebsite Banner` WHERE name = :id AND IFNULL(enabled, 1) = 1 LIMIT 1",
+    { id }
+  );
+  return row?.image;
 }
 
 export async function getWebsiteCatalogs() {

@@ -41,6 +41,14 @@ class IntegrityTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertNotIn("private-marker", json.dumps(result))
 
+    def test_testing_rejects_script_policy_overrides(self):
+        original = self.headers["content-security-policy"]
+        for extra in ("script-src-elem https://www.googletagmanager.com", "script-src 'self'",
+                      "script-src-attr 'unsafe-inline'"):
+            with self.subTest(extra=extra):
+                self.headers["content-security-policy"] = original + "; " + extra
+                self.assertFalse(inspect(self.dist, self.read)["passed"])
+
     def test_missing_headers_or_files_fail(self):
         del self.headers["referrer-policy"]
         self.assertFalse(inspect(self.dist, self.read)["passed"])

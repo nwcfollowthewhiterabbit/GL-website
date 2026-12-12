@@ -75,11 +75,16 @@ def inspect(dist, read=fetch):
             actual, headers = read(path)
             policy = headers.get("content-security-policy", "")
             directives = [" ".join(d.lower().split()) for d in policy.split(";")]
+            script_policy = [d for d in directives if d.startswith("script-src ") or d == "script-src"]
+            element_policy = [d for d in directives if d.startswith("script-src-elem ") or d == "script-src-elem"]
+            attribute_policy = [d for d in directives if d.startswith("script-src-attr ") or d == "script-src-attr"]
             conditions = {
                 "same_bytes": actual == expected,
                 "html": headers.get("content-type", "").lower().split(";")[0] == "text/html",
                 "expected_scripts": "/theme-init.js" in parser.paths and len(parser.paths) == 2 and not parser.unexpected,
-                "same_origin_scripts": "script-src 'self'" in directives,
+                "same_origin_scripts": (script_policy == ["script-src 'self'"]
+                                        and element_policy in ([], ["script-src-elem 'self'"])
+                                        and attribute_policy in ([], ["script-src-attr 'none'"])),
                 "no_framing": "frame-ancestors 'none'" in directives,
                 "nosniff": headers.get("x-content-type-options", "").lower() == "nosniff",
                 "hsts": bool(re.search(r"max-age=[1-9][0-9]*", headers.get("strict-transport-security", ""))),

@@ -70,7 +70,7 @@ export async function publicSellingUnitsSql({ exactSku = false, skuCount = 0, gr
         ${exactSku ? "AND ip.item_code = :exactSku" : ""}
         ${skuCount ? `AND ip.item_code IN (${skuPlaceholders(skuCount)})` : ""}
         ${groupPlaceholders ? `AND item.item_group IN (${groupPlaceholders})` : ""}
-        ${search ? "AND (item.name LIKE :q OR item.item_name LIKE :q OR item.item_group LIKE :q OR item.description LIKE :q)" : ""}
+        ${search ? "AND (item.name LIKE :q OR item.item_name LIKE :q OR item.brand LIKE :q OR item.item_group LIKE :q OR item.description LIKE :q)" : ""}
         ${featured ? "AND IFNULL(item.website_featured, 0) = 1" : ""}
         ${imageFilter}
         AND ip.docstatus = 0 AND ip.selling = 1

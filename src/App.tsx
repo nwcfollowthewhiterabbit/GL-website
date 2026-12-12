@@ -24,6 +24,7 @@ import { catalogActionPath, catalogRouteMap, isPublicCatalogGroup, resolveCatalo
 import { useCustomerAccount } from "./hooks/useCustomerAccount";
 import { useStorefrontContent } from "./hooks/useStorefrontContent";
 import { type CatalogSeed, useCatalogBrowseIndex, useCatalogPage, useFreshCatalogSeed } from "./hooks/useCatalogPage";
+import { needsFreshAdsDocument } from "./lib/googleAds.mjs";
 import { useRouteScroll } from "./hooks/useRouteScroll";
 import { useTheme } from "./hooks/useTheme";
 import {
@@ -158,7 +159,10 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
 
   useEffect(() => {
     window.history.scrollRestoration = "manual";
-    const handlePopState = () => setRoute(parseStorefrontRoute());
+    const handlePopState = () => {
+      if (needsFreshAdsDocument(window.location)) window.location.reload();
+      else setRoute(parseStorefrontRoute());
+    };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
@@ -320,7 +324,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
     setQuoteNotes("");
     setQuoteResult(null);
     setQuoteStatus("");
-    if (account.session && new URLSearchParams(window.location.search).get("basket") === "1") setQuoteOpen(true);
+    if (account.session && new URLSearchParams(window.location.search).get("basket") === "1") showRequestedBasket(true);
   }, [account.session?.email]);
 
   const quoteCount = quoteLines.reduce((sum, line) => sum + line.qty, 0);
@@ -339,7 +343,35 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const productCount = catalog.displayed?.data.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(productCount / PAGE_SIZE));
 
+  function loadDocumentAcrossAdsBoundary(path: string, replace = false) {
+    if (!needsFreshAdsDocument(new URL(path, window.location.href))) return false;
+    if (replace) window.location.replace(path);
+    else window.location.assign(path);
+    return true;
+  }
+
+  function showRequestedBasket(afterSignIn: boolean) {
+    const publicBasket = "/catalog?basket=1";
+    if (account.session && needsFreshAdsDocument(new URL(publicBasket, window.location.href))) {
+      if (quoteLines.length) {
+        try { window.localStorage.setItem("greenleaf.quoteLines", JSON.stringify(quoteLines)); }
+        catch {
+          // Keep an in-memory basket available if it cannot survive a new document.
+          setQuoteOpen(true);
+          return;
+        }
+      }
+      if (afterSignIn) window.location.replace(publicBasket);
+      else window.location.assign(publicBasket);
+      return;
+    }
+    setQuoteOpen(true);
+  }
+
+  const openQuoteBasket = () => showRequestedBasket(false);
+
   function navigate(path: string, nextRoute = parseStorefrontRoute(path, "")) {
+    if (loadDocumentAcrossAdsBoundary(path)) return;
     if (catalogVisible) lastCatalogPath.current = location.pathname + location.search + location.hash;
     window.history.pushState({}, "", path);
     if (nextRoute.view === "product") {
@@ -382,6 +414,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
     const nextUrl = catalogActionPath(hasTaxonomy ? menuRoutes : null, currentUrl, action);
     if (!nextUrl || nextUrl === currentUrl) return;
     const path = nextUrl + (location.hash === "#catalog" ? "#catalog" : "");
+    if (loadDocumentAcrossAdsBoundary(path, replace)) return;
     const state = homeLayout ? { homeCatalogDocument: performance.timeOrigin } : {};
     if (replace) window.history.replaceState(state, "", path);
     else window.history.pushState(state, "", path);
@@ -566,7 +599,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
         quoteCount={quoteCount}
         theme={theme}
         onToggleTheme={toggleTheme}
-        onOpenQuote={() => setQuoteOpen(true)}
+        onOpenQuote={openQuoteBasket}
       />
       {homeLayout ? (
         <HeroSection banners={storefront.banners} />
@@ -607,7 +640,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
           onLogin={account.login}
           onRefreshAccount={account.refresh}
           onLogout={account.logout}
-          onOpenQuote={() => setQuoteOpen(true)}
+          onOpenQuote={openQuoteBasket}
           detail={account.detail}
           isDetailLoading={account.isDetailLoading}
           onViewQuote={account.viewQuote}
@@ -663,7 +696,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
             onAddToQuote={addToQuote}
           />
           {catalogVisible && !homeLayout && <HeroSection banners={storefront.banners} />}
-          <CatalogServiceBand onOpenQuote={() => setQuoteOpen(true)} />
+          <CatalogServiceBand onOpenQuote={openQuoteBasket} />
         </>
       )}
       {catalogVisible && !homeLayout ? (
@@ -671,7 +704,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
       ) : null}
       {route.view === "catalog" ? <LegacyContentSection manufacturers={storefront.manufacturers} /> : null}
       {route.view === "how-we-operate" || route.view === "about" || route.view === "account" || route.view === "payment-return" ? null : (
-        <ServiceContactSection onOpenQuote={() => setQuoteOpen(true)} />
+        <ServiceContactSection onOpenQuote={openQuoteBasket} />
       )}
       <SiteFooter departments={websiteNavigationCategories} />
       <ProductModal product={previewProduct} publishedOffers={browse.error ? null : browse.index?.products ?? null}
