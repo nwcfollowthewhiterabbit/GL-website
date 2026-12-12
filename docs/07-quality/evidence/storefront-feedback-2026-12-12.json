@@ -1,0 +1,137 @@
+{
+  "source_commit": "dabb326bfaad639089e6b9026ba3738c2c881b84",
+  "previous_source_commit": "36dcbdef9ab6aa596d997ee24b563e118670e50a",
+  "ci": {
+    "url": "https://github.com/nwcfollowthewhiterabbit/GL-website/actions/runs/48957124125",
+    "result": "success"
+  },
+  "build_utc": "2026-12-12T09:23:03.826399+00:00",
+  "built_images": {
+    "api": "sha256:c3f93deff21db647d9a214efccb74103308490d628d2377685ae893b823b29b8",
+    "web": "sha256:76a65199ba185a2b2631f90c4586a2465efd67f74e8fe3c038b71c08b6a907de"
+  },
+  "profiles": {
+    "candidate": {
+      "browser_completed_utc": "2026-12-12T09:25:25.174Z",
+      "browser_verified": true,
+      "widths_px": [
+        390,
+        1365
+      ],
+      "mobile_banners": 7,
+      "google_loader_intercepted": [
+        1,
+        1
+      ],
+      "google_requests_sent": 0,
+      "cold_catalog_first_attempt_passed": false,
+      "cold_catalog_repeat_passed": true
+    },
+    "stage": {
+      "browser_completed_utc": "2026-12-12T09:26:19.963Z",
+      "browser_verified": true,
+      "widths_px": [
+        390,
+        1365
+      ],
+      "mobile_banners": 4,
+      "google_loader_intercepted": [
+        0,
+        0
+      ],
+      "google_requests_sent": 0,
+      "deployed_utc": "2026-12-12T09:25:20.895116+00:00",
+      "checkpoint_id": "stage-2jl_fuct",
+      "checkpoint_scope": "image_only",
+      "erp_runtime_unchanged": true
+    },
+    "testing": {
+      "browser_completed_utc": "2026-12-12T09:31:04.553Z",
+      "browser_verified": true,
+      "widths_px": [
+        390,
+        1365
+      ],
+      "mobile_banners": 7,
+      "google_loader_intercepted": [
+        0,
+        0
+      ],
+      "google_requests_sent": 0,
+      "deployed_utc": "2026-12-12T09:29:53.927516+00:00",
+      "checkpoint_id": "production-4u4dm24b",
+      "checkpoint_scope": "image_only",
+      "erp_runtime_unchanged": true,
+      "integrity_resources_verified": 9
+    },
+    "apex": {
+      "origin": "https://greenleafpacific.com",
+      "deployed_utc": "2026-12-12T09:32:51.408767+00:00",
+      "active_images": {
+        "web": "sha256:0d6bb94a5d8a211000456a74c93b3450cd2c896ce5fec11e4bc68c4acab7ec58",
+        "api": "sha256:c3f93deff21db647d9a214efccb74103308490d628d2377685ae893b823b29b8"
+      },
+      "browser_completed_utc": "2026-12-12T09:33:55.100Z",
+      "widths_px": [
+        390,
+        1365
+      ],
+      "mobile_banners": 7,
+      "previous_frame_until_decoded": true,
+      "rapid_navigation_final_selection": true,
+      "google_requests_sent": 0,
+      "integrity_resources_verified": 9,
+      "private_tls_test_listener_removed": true,
+      "stable_route_restored": true,
+      "previous_images_retained": true,
+      "candidate_removed_utc": "2026-12-12T09:34:47.636027+00:00",
+      "functional_checks_passed": true
+    }
+  },
+  "artifacts_sha256": {
+    "apex-browser.json": "63c89ee53c8454b83f06904675716a52d9b582003d03fe5e5006a330ae83329d",
+    "apex-checks.json": "b7994291529dbb121e5ba1ead577d1f2899424b19faec6afe422dd1e414a6b31",
+    "apex-deploy.json": "29691a81ab8909b636256fd78e5d68d0775012ac615f051fe943054347a4e274",
+    "apex-monitor-live.json": "1452cfba27fa023651294bbf0ea0cddd10bf90ecba50e68afb137de25c53a01c",
+    "apex-profile.json": "e79e71ee03ccb1028835dabba3becc122a89eea5239375c2e3b5dded10b0eba7",
+    "build.json": "c8e7c37fb13b6e0f531431e95577b378cff9c806bd7652b7dd53bd49afe5d963",
+    "candidate-browser.json": "24c05b460908298cd04857df27820c12317822f69eb86395055f9091326c19fe",
+    "candidate-checks.json": "b0be636a50230427d450f8151a51f2723e08d73cd701836b18f7d4abab903bc0",
+    "candidate-cleaned.json": "e84beaa3298fd8dffca38d67a737a6bf5a8a3feb6ff946bf183acbdd49fa6927",
+    "candidate-cold-first-attempt.json": "2d6b9f6b37be960fec49d07c4a6df8c1d746fa5c75863982b329bd689c0fede8",
+    "candidate-cold.json": "9813704bc68d06820fbe4721da5e9c478aba9a9b6cb2a3de961a6924d53c6eed",
+    "ci.json": "4135afa6706e8969b796831be359ebb07558e1d610676b0aa6fd595c94224f55",
+    "production-deploy.json": "2ff12cd82db320226c24e50d510a543d77fa4eaeb7b9bc45d7899fc468786f30",
+    "r1-unpromoted-summary.json": "70f87dae72e7e92ce28deb4e5e1d96218f7d44bdfc50aa278b9b365e4b6a4b09",
+    "rollback-preflight.json": "e122999fc895b41717dd3eb3e40884bbaf486661ef58806c23ae4ca75681dc0c",
+    "stage-browser.json": "9dbb5bcc85c512e3df9112611e00009347729ea17930e87560bc8dc8f17a9244",
+    "stage-checks.json": "f8bd21a773822af854009daace5feea6344804a64986f55917aff456f1769cca",
+    "stage-deploy.json": "f048b8d6cd536146d697e52111f7ea716542c6a0c7923dfe6b4795b95ab2a8e3",
+    "testing-browser.json": "21519ea40b145b83ca4d2d8028f5e0e0a3f66ee3b1446f5bb9b6441c342d1db1",
+    "testing-checks.json": "5b2ae734ad8c28a33063c0b0a718489b03ca9d715dd6346cc5dd1a13c2dcd083",
+    "testing-monitor-live.json": "3af239ec0c98f45ea45629329221ff13b35ac044c3516c9a2361d1af3b38650c"
+  },
+  "first_candidate": {
+    "commit": "17c438b255bd5561b29f096949d57a1fd2ebc677",
+    "stage_rollback_utc": "2026-12-12T09:17:10Z",
+    "candidate_removed_utc": "2026-12-12T09:17:46Z",
+    "public_testing_or_apex_changed": false
+  },
+  "catalog_snapshot": {
+    "published_skus": 5404,
+    "native_brand_present": 3,
+    "blank_brand": 5401,
+    "blank_with_manufacturer_hint": 598
+  },
+  "workbook_v3": {
+    "sha256": "dcf727929c70d6d5619581bc78e8da72261cdb76ab693cbb5b91a1c18d3f4156",
+    "verified_utc": "2026-12-12T09:30:42.763150+00:00",
+    "decision_count": 5,
+    "optional_improvement_count": 2
+  },
+  "measurement_limits": [
+    "Browser acceptance intercepted the Google loader. No live Google Ads conversion, customer quotation, call or payment was generated for these checks.",
+    "An in-memory basket that cannot be saved remains usable in its private document. Its quotation can be submitted without Google measurement."
+  ],
+  "scope": "Browser and HTTP acceptance, active artifacts and cleanup; no real ad or payment transactions."
+}
