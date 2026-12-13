@@ -4,6 +4,8 @@ import { fetchWoodCollection, fetchWoodProduct, ResourceNotFound } from "../lib/
 import { productPlaceholder } from "../lib/catalog";
 import type { StorefrontRoute } from "../lib/routes";
 import { searchWood, woodPath } from "../lib/wood";
+import { trackProductEvent } from "../lib/metaPixel.mjs";
+import { WhatsAppLink } from "./WhatsAppLink";
 import type { CatalogProduct, WoodDetail, WoodProduct, WoodSelection } from "../types";
 
 type Props = {
@@ -35,6 +37,7 @@ export function WoodenFurniturePage({ route, onAdd }: Props) {
           if (signal.aborted) return;
           document.title = `${product.name} | Wooden Furniture | Green Leaf Pacific`;
           setDetail(product);
+          trackProductEvent("ViewContent", product.sku);
         })
       : fetchWoodCollection({cardPreviews:true, signal}).then(({ products }) => {
           if (!signal.aborted) setProducts(products);
@@ -47,6 +50,7 @@ export function WoodenFurniturePage({ route, onAdd }: Props) {
 
   return (
     <section className="shell section wood">
+      <WhatsAppLink product={detail} />
       <nav className="wood-crumbs" aria-label="Breadcrumb">
         <a href="/catalog#catalog">Catalog</a><span aria-hidden="true">/</span>
         {route.id ? <a href={woodPath("", route.category, route.search)}>Wooden Furniture</a> : <span>Wooden Furniture</span>}

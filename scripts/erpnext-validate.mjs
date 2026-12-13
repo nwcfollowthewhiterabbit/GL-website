@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { includedWarehouses, stockParams } from "../api/sellable-stock.mjs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { getErpDbConfig, getErpPool } from "../api/erpnext-db.mjs";
@@ -10,7 +11,6 @@ const requiredRoles = (process.env.ERPNEXT_REQUIRED_ROLES || "Sales User,Stock U
   .map((role) => role.trim())
   .filter(Boolean);
 const requiredPriceList = process.env.DEFAULT_PRICE_LIST || "Standard Selling";
-const requiredWarehouses = ["Showroom - GL", "Furniture Showroom (Upstairs) - GL"];
 const fixturePath = fileURLToPath(new URL("../erpnext/fixtures/custom_fields.json", import.meta.url));
 
 function status(ok) {
@@ -58,9 +58,13 @@ async function main() {
   console.log(`- Price list ${requiredPriceList}: ${status(priceListExists)}`);
   if (!priceListExists) failures.push(`price-list:${requiredPriceList}`);
 
-  for (const warehouse of requiredWarehouses) {
-    const warehouseExists = await exists("SELECT name FROM `tabWarehouse` WHERE name = :warehouse LIMIT 1", { warehouse });
-    console.log(`- Optional excluded warehouse ${warehouse}: ${warehouseExists ? "present" : "not present"}`);
+  for (const warehouse of includedWarehouses) {
+    const warehouseExists = await exists(`SELECT name FROM \`tabWarehouse\`
+      WHERE name = :warehouse AND company = :stockCompany AND IFNULL(disabled, 0) = 0
+        AND IFNULL(is_group, 0) = 0 AND IFNULL(is_rejected_warehouse, 0) = 0 LIMIT 1`,
+      { warehouse, stockCompany: stockParams().stockCompany });
+    console.log(`- Store warehouse ${warehouse}: ${status(warehouseExists)}`);
+    if (!warehouseExists) failures.push(`warehouse:${warehouse}`);
   }
 
   const catalogItems = await count(

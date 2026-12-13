@@ -252,15 +252,20 @@ async function main() {
       mobile: false
     }, ".product-card");
     assert(mobile.productCards > 0 && desktop.productCards > 0, "Catalog has no product cards");
+    await waitForSelector(page.send, "#ideas a[download]");
     const catalogueDownloadState = await page.send("Runtime.evaluate", {
       returnByValue: true,
       expression: `({
-        section: Boolean(document.querySelector(".catalog-downloads")),
-        links: document.querySelectorAll('a[href="/catalog#catalogs"]').length
+        navigation: Boolean(document.querySelector('.nav a[href="/catalog#ideas"]')),
+        paired: Array.from(document.querySelectorAll('#ideas article')).every(card => {
+          const download = card.querySelector('a[download]');
+          const view = card.querySelector('a[target="_blank"]:not([download])');
+          return download && view && download.href === view.href && view.protocol === "https:";
+        })
       })`
     });
-    assert(!catalogueDownloadState.result.result.value.section, "Supplier catalogue download block is still visible");
-    assert(catalogueDownloadState.result.result.value.links === 0, "Navigation still links to the removed catalogue block");
+    assert(catalogueDownloadState.result.result.value.navigation, "Browse for ideas navigation link missing");
+    assert(catalogueDownloadState.result.result.value.paired, "Catalogue links must view and download the same PDF");
 
     const initialTheme = await page.send("Runtime.evaluate", {
       returnByValue: true,
@@ -657,7 +662,7 @@ async function main() {
         tabCount: document.querySelectorAll(".account-tab").length,
         hasStorefrontHero: Boolean(document.querySelector(".hero")),
         hasRecommendations: Boolean(document.querySelector(".recommended-section")),
-        hasCatalogs: Boolean(document.querySelector(".catalog-downloads")),
+        hasCatalogs: Boolean(document.querySelector("#ideas")),
         hasManufacturers: Boolean(document.querySelector(".brands-section")),
         hasServicePromotion: Boolean(document.querySelector(".service-section, .location-section, .final-cta"))
       })`
@@ -904,12 +909,12 @@ async function main() {
         trigger.click();
         await new Promise(requestAnimationFrame);
         const links = [...document.getElementById(trigger.getAttribute("aria-controls")).querySelectorAll("a")];
-        return trigger.getAttribute("aria-expanded") === "true" && links.map(link => link.textContent).join(",") === "Brands,Service,Account,Contact" &&
+        return trigger.getAttribute("aria-expanded") === "true" && links.map(link => link.textContent).join(",") === "Brands,Browse for ideas,Service,Account,Contact" &&
           links.every(link => link.getBoundingClientRect().width > 0) && !nav.querySelector("a[href^='/catalog/']");
       })()`,
       awaitPromise: true
     });
-    assert(mobileNavigation.result.result.value, "Mobile Menu must expose the four site links");
+    assert(mobileNavigation.result.result.value, "Mobile Menu must expose all five site links");
     await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     const desktopNavigation = await page.send("Runtime.evaluate", {
       returnByValue: true,
@@ -917,7 +922,7 @@ async function main() {
         const nav = document.querySelector("nav[aria-label='Main navigation']");
         const links = [...nav.querySelectorAll("#site-navigation-links a")];
         return !nav.querySelector(".nav__menu-toggle").getBoundingClientRect().width &&
-          links.length === 4 && links.every(link => link.getBoundingClientRect().width > 0) &&
+          links.length === 5 && links.every(link => link.getBoundingClientRect().width > 0) &&
           document.querySelectorAll(".department-choices a[href^='/catalog/']").length > 0;
       })()`
     });

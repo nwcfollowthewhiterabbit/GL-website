@@ -1,3 +1,4 @@
+import { OfferPrice } from "./OfferPrice";
 import { ProductPhoto } from "./ProductPhoto";
 import { ArrowRight } from "lucide-react";
 import { availabilityLabel, offerKey } from "../lib/catalog";
@@ -28,6 +29,7 @@ export function HomeCollection({ products, status, onRetry }: Props) {
                   <ProductPhoto product={product} size="card" sizes="(max-width: 720px) 45vw, 280px" eager />
                 )}
                 <strong>{product.name}</strong>
+              <OfferPrice product={product} />
                 <span>{availabilityLabel(product)}</span>
               </a>
             ))}

@@ -1,3 +1,4 @@
+import { OfferPrice, TradeApplication } from "./OfferPrice";
 import { ProductPhoto } from "./ProductPhoto";
 import { RelatedProducts } from "./RelatedProducts";
 import { ArrowLeft, CheckCircle2, Clock3, PackageCheck, Ruler, ShoppingCart, Tag } from "lucide-react";
@@ -81,6 +82,8 @@ export function ProductDetailPage({
             <aside className="product-quote-panel" aria-label="Order this product">
               <span className="product-quote-panel__label">Order preparation</span>
               <strong>{sellingUnitLabel(product)}</strong>
+              <OfferPrice product={product} />
+              <TradeApplication />
               <p>{orderStep(product) > 1 && `Order in multiples of ${orderStep(product)}. `}Add this product to your cart and request a quote. Sales will confirm the pack size, minimum quantity, price, stock and delivery before you order.</p>
               <button type="button" className="quote-button product-page__quote" onClick={() => onAddToQuote(product)}>
                 <ShoppingCart size={18} /> Add to cart

@@ -1,12 +1,14 @@
 import { legacySyncRules } from "./legacy-sync-rules.mjs";
 import { skuPlaceholders } from "./selling-units.mjs";
 
-export const excludedWarehouses = legacySyncRules.catalog.defaults.excludedWarehouses;
+export const { includedWarehouses, excludedWarehouses } = legacySyncRules.catalog.defaults;
+export const stockOnly = includedWarehouses.length > 0;
+const warehouses = stockOnly ? includedWarehouses : excludedWarehouses;
 
 export function stockParams() {
   return {
-    stockCompany: process.env.ERP_COMPANY || legacySyncRules.quote.defaults.company,
-    ...Object.fromEntries(excludedWarehouses.map((name, i) => [`excludedWarehouse${i}`, name]))
+    stockCompany: legacySyncRules.quote.defaults.company,
+    ...Object.fromEntries(warehouses.map((name, i) => [`stockWarehouse${i}`, name]))
   };
 }
 
@@ -14,7 +16,9 @@ export function stockParams() {
 // warehouse. reserved_stock includes open holds across channels. reserved_qty
 // is planning demand and can overlap those holds.
 export function stockJoin({ exactSku = false, skuCount = 0 } = {}) {
-  const excluded = excludedWarehouses.map((_, i) => `:excludedWarehouse${i}`).join(", ");
+  const names = warehouses.map((_, i) => `:stockWarehouse${i}`).join(", ");
+  const eligible = stockOnly ? `w.name IN (${names})`
+    : `w.name NOT IN (${names}) AND LOWER(w.name) NOT LIKE '%showroom%'`;
   return `LEFT JOIN (
     SELECT b.item_code,
            MAX(GREATEST(IFNULL(b.actual_qty, 0) - GREATEST(IFNULL(b.reserved_stock, 0), 0), 0)) AS free_qty
@@ -23,12 +27,21 @@ export function stockJoin({ exactSku = false, skuCount = 0 } = {}) {
     WHERE w.company = :stockCompany
       AND IFNULL(w.disabled, 0) = 0 AND IFNULL(w.is_group, 0) = 0
       AND IFNULL(w.is_rejected_warehouse, 0) = 0
-      AND w.name NOT IN (${excluded})
-      AND LOWER(w.name) NOT LIKE '%showroom%'
+      AND ${eligible}
       ${exactSku ? "AND b.item_code = :exactSku" : ""}
       ${skuCount ? `AND b.item_code IN (${skuPlaceholders(skuCount)})` : ""}
     GROUP BY b.item_code
   ) stock ON stock.item_code = i.name`;
+}
+
+// Apply before ranking, paging and counting. One complete pack must be
+// available at one eligible warehouse, even for exact URLs and saved carts.
+export function stockOfferSql(itemFields, groupFields) {
+  if (!stockOnly) return "1 = 1";
+  const item = itemFields.website_stock_display_override ? "NULLIF(i.website_stock_display_override, '')" : "NULL";
+  const group = groupFields.website_stock_display ? "ig.website_stock_display" : "NULL";
+  return `stock.free_qty >= price.conversion_factor * GREATEST(1, price.packing_unit)
+    AND COALESCE(${item}, ${group}, 'Availability') <> 'Special Order'`;
 }
 
 // ERP quantities and conversion factors have nine decimal places. Work in

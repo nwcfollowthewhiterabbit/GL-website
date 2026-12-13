@@ -1,5 +1,19 @@
 # Green Leaf Pacific Website User Guide
 
+## Shop and request trade access
+
+The standard catalog lists available packs at Shops 1, 2, 3, 8 and the Showroom. Stock already reserved is excluded. Made-to-order wood designs have their own collection. Select **Apply for a trade login** to open an email to Sales, fill in your business details and send it. Once Sales has linked your company and assigned a selling list, sign in with your work email. A website login alone does not grant a special rate.
+
+On priced items, check the selling unit, net rate and amount including standard VAT. The cart shows the total including VAT for the selected quantity. **Request a quote** means Sales needs to confirm the price. Add items to your cart and send your request as usual. There is no card charge. The WhatsApp shortcut opens a chat. On a product it prepares the name and item code for you to review before sending.
+
+## Browse for ideas and matching items
+
+Open **Browse for ideas** in the catalog. Choose **View** to open the PDF or **Download PDF** to save it. Some external file hosts open a PDF viewer first. Use its download button in that case. In ERP, use **Website Catalog**, enter the brand in **Source Label** and supply a public HTTPS PDF link. Reuse the same label for every edition. The most recently updated enabled edition is shown. Disable obsolete editions.
+
+Use **Website Related Product** in ERP to link items. The product page and the cart show available matches under **Pairs well with**. The cart skips items you already selected.
+
+Meta Pixel measures public page views, product views, additions to the cart and accepted quotation requests on the main website. A quotation request is a lead. Test sites do not send these events.
+
 ## Homepage banners
 
 Manage campaigns in ERP **Website Banner** as before. Enabled banners using public ERP PNG, JPEG or WebP images automatically have smaller versions for phones. Keep important text and artwork in the source image; the website preserves the full image and its proportions. When switching campaigns, the current image and caption remain visible until the next image is ready. Replacing the ERP image updates the mobile versions too. Existing local banner files keep their previous mobile versions.
@@ -61,7 +75,7 @@ The **Brands**, **Service** and **Contact** links open their sections of the cat
 
 In the **Details** preview, use Tab to move between actions. Press Escape to close it and return to the product.
 
-The catalog, cart and quotation requests under review show units and quantities. Sales confirms pricing when issuing a quotation.
+The catalog and cart show selling units and eligible trade prices. Sales confirms final pricing when issuing a quotation.
 
 If you follow an older product link, the website opens its current listing when a match exists. For an archived item, send the displayed SKU to the sales team to check availability. For an order placed on the previous website, use the **Orders from the previous website** link on the account page and provide your order number.
 

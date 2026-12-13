@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { OfferPrice, TradeApplication } from "./OfferPrice";
+import { useEffect, useRef, useState } from "react";
 import { ProductPhoto } from "./ProductPhoto";
 import { RelatedProducts } from "./RelatedProducts";
+import { WhatsAppLink } from "./WhatsAppLink";
+import { trackProductEvent } from "../lib/metaPixel.mjs";
 import { X } from "lucide-react";
 import { useModalFocus } from "../hooks/useModalFocus";
 import { availabilityLabel, orderStep, plainTextDescription } from "../lib/catalog";
@@ -48,11 +51,19 @@ export function ProductModal({ product: selected, publishedOffers, stockDisplayR
     return () => { active = false; window.clearTimeout(timer); };
   }, [selected, publishedOffers, attempt]);
 
-  if (!selected) return null;
-  const indexed = publishedOffers?.find(offer => offer.sku === selected.sku && offer.uom === selected.uom);
+  const indexed = selected && publishedOffers?.find(offer => offer.sku === selected.sku && offer.uom === selected.uom);
   const verified = publishedOffers
     ? indexed && stockDisplayRule ? { ...indexed, stockDisplay: indexed.stockDisplayOverride || stockDisplayRule } : indexed
     : checked?.selection === selected ? checked.product : null;
+  const viewedSku = verified?.sku;
+  const viewed = useRef<CatalogProduct | null>(null);
+  useEffect(() => {
+    if (!selected) viewed.current = null;
+    if (!viewedSku || viewed.current === selected) return;
+    viewed.current = selected;
+    trackProductEvent("ViewContent", viewedSku);
+  }, [selected, viewedSku]);
+  if (!selected) return null;
   const product = verified || selected;
   const checking = !publishedOffers && checked?.selection !== selected;
   const failed = !publishedOffers && checked?.selection === selected && checked.failed;
@@ -69,6 +80,8 @@ export function ProductModal({ product: selected, publishedOffers, stockDisplayR
         <div className="product-modal__body">
           <span className="tag">{product.category}</span>
           <h2 id="product-preview-title">{product.name}</h2>
+              {verified && <OfferPrice product={verified} />}
+              <TradeApplication />
           <dl>
             <div>
               <dt>SKU</dt>
@@ -92,6 +105,7 @@ export function ProductModal({ product: selected, publishedOffers, stockDisplayR
           <button className="quote-button" disabled={!verified} onClick={() => { if (verified) { onClose(); onAddToQuote(verified); } }}>
             Add to cart
           </button>
+          <WhatsAppLink inline product={product} />
           <RelatedProducts key={product.sku} sku={product.sku} onSelect={(item) => { onClose(); onSelectRelated(item); }} />
         </div>
       </article>

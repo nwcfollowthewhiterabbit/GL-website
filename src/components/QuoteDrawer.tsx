@@ -1,10 +1,13 @@
+import { OfferPrice } from "./OfferPrice";
 import { ProductPhoto } from "./ProductPhoto";
+import { RelatedProducts } from "./RelatedProducts";
 import { useEffect, useRef } from "react";
 import { ArrowRight, Building2, CheckCircle2, ClipboardCheck, Mail, MapPin, Minus, Phone, Plus, RotateCcw, Send, StickyNote, Trash2, UserRound } from "lucide-react";
 import { nextOrderQuantity, offerKey, orderStep, sellingUnitLabel } from "../lib/catalog";
-import type { QuoteLine, QuoteResult } from "../types";
+import type { CatalogProduct, QuoteLine, QuoteResult } from "../types";
 
 type QuoteDrawerProps = {
+  onSelectRelated: (product: CatalogProduct) => void;
   isOpen: boolean;
   isAuthenticated: boolean;
   isAccountLoading: boolean;
@@ -85,6 +88,7 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
                 {line.wood && Object.entries(line.wood.choices).map(([label, values]) => (
                   <p key={label} className="wood-basket-choice"><b>{label}</b> {values.join(", ")}</p>
                 ))}
+                {line.unitConfirmed && !line.wood && <OfferPrice product={line} qty={line.qty} />}
                 {line.unitConfirmed ? <strong>{sellingUnitLabel(line)}</strong> : <a href={`/catalog?${new URLSearchParams({ q: line.sku })}`}>Choose the current selling unit</a>}{orderStep(line) > 1 && <small>Order in multiples of {orderStep(line)}</small>}</div>
               <div className="qty-control">
                 <button type="button" className="icon-button" onClick={() => onSetLineQty(offerKey(line), nextOrderQuantity(line, line.qty, -1))} disabled={line.qty <= orderStep(line) || isSubmitting || Boolean(quoteResult)} aria-label={`Decrease quantity of ${line.name}`}><Minus /></button>
@@ -93,6 +97,10 @@ export function QuoteDrawer(props: QuoteDrawerProps) {
                 <button type="button" className="icon-button" onClick={() => onRemoveLine(offerKey(line))} disabled={isSubmitting || Boolean(quoteResult)} aria-label={`Remove ${line.name}`}><Trash2 /></button>
               </div>
             </article>)}
+            {isOpen && !isSubmitting && !quoteResult && (
+              <RelatedProducts cart={quoteLines.map(line => line.sku)}
+                onSelect={item => { onClose(); props.onSelectRelated(item); }} />
+            )}
           </> : quoteResult ? <div className="quote-confirmation-empty"><ClipboardCheck size={22} /><strong>Thank you for your request</strong><p>A sales manager will call you about your quotation and delivery or collection in Fiji.</p></div> : <div className="quote-empty"><strong>No products selected</strong><p>Add products from the catalog, then send your cart to Green Leaf for a quote.</p><a className="secondary-button" href="/catalog" onClick={onClose}>Browse catalog</a></div>}
         </div>
         <div className="quote-form">

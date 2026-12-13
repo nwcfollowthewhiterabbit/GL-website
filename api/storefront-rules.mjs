@@ -5,7 +5,8 @@ import { getErpPool, availableCustomFields } from "./erpnext-db.mjs";
 import { EXCLUDED_STOREFRONT_GROUPS, getCatalogPublicationSql } from "./catalog-publication-rules.mjs";
 
 export { hasCustomField, availableCustomFields } from "./erpnext-db.mjs";
-import { publicPriceSummarySql, storePriceParams } from "./selling-units.mjs";
+import { publicSellingUnitsSql, storePriceParams } from "./selling-units.mjs";
+import { stockJoin, stockOfferSql, stockOnly, stockParams } from "./sellable-stock.mjs";
 
 export const CATEGORY_RULE_FIELDS = [
   "website_show_on_storefront",
@@ -60,7 +61,7 @@ async function loadCategoryRules() {
   const fields = await availableCustomFields("Item Group", CATEGORY_RULE_FIELDS);
   const selected = Object.keys(fields);
   const exclusions = Object.fromEntries(EXCLUDED_STOREFRONT_GROUPS.map((name, index) => [`group${index}`, name]));
-  const itemFields = await availableCustomFields("Item", ["website_show_on_storefront"]);
+  const itemFields = await availableCustomFields("Item", ["website_show_on_storefront", "website_stock_display_override"]);
   const selectFields = selected.length ? `, ${selected.map((field) => `ig.\`${field}\``).join(", ")}` : "";
 
   const [rows] = await readCatalog(
@@ -68,10 +69,13 @@ async function loadCategoryRules() {
       SELECT ig.name, ig.parent_item_group AS parent, ig.is_group, ${fields.website_show_on_storefront ? "IF(IFNULL(ig.website_show_on_storefront, 1) = 1, COALESCE(SUM(i.offer_count), 0), 0)" : "COALESCE(SUM(i.offer_count), 0)"} AS item_count${selectFields}
       FROM \`tabItem Group\` ig
       LEFT JOIN (
-        SELECT i.name, i.item_group, price.offer_count
+        SELECT i.name, i.item_group, 1 AS offer_count
         FROM \`tabItem\` i
-        JOIN (${await publicPriceSummarySql()}) price ON price.item_code = i.name
+        JOIN (${await publicSellingUnitsSql({ requireImage: true })}) price ON price.item_code = i.name
+        ${stockOnly ? stockJoin() : ""}
+        LEFT JOIN \`tabItem Group\` ig ON ig.name = i.item_group
         WHERE IFNULL(i.disabled, 0) = 0
+          AND ${stockOfferSql(itemFields, fields)}
           AND IFNULL(i.is_sales_item, 1) = 1
           AND IFNULL(i.has_variants, 0) = 0
           AND IFNULL(i.item_group, '') NOT IN (${Object.keys(exclusions).map(key => ":" + key).join(", ")})
@@ -81,7 +85,7 @@ async function loadCategoryRules() {
       GROUP BY ig.name, ig.parent_item_group, ig.is_group, ig.lft${selected.map((field) => `, ig.\`${field}\``).join("")}
       ORDER BY ${fields.website_sort_order ? "IFNULL(ig.website_sort_order, 0)," : ""} ig.lft
     `
-  , { ...storePriceParams(), ...exclusions });
+  , { ...storePriceParams(), ...stockParams(), ...exclusions });
 
   return rows.map(normalizeCategoryRule);
 }

@@ -1,12 +1,12 @@
+import { quotationTracker } from "./quoteMeasurement.mjs";
+
 // Keep the Google tag out of testing, sign-in and payment documents.
 const tagId = "AW-16846924125";
 const phoneAction = tagId + "/deZnCJqezsodEN3SnuE-";
 const quoteAction = tagId + "/kgCXCJ2ezsodEN3SnuE-";
 const origins = new Set(["https://greenleafpacific.com", "https://www.greenleafpacific.com"]);
 const publicPath = /^\/(?:catalog(?:\/.*)?|products\/.+|(?:wooden-furniture|about|about-us|how-we-operate|privacy|privacy-policy|terms|terms-and-conditions|shipping|delivery|returns|refunds|cancellation|payment-security)\/?)?$/;
-const quoteId = /^GLQ-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const historyKey = "greenleaf.ads.confirmed-quotes.v1";
-const historyLimit = 64;
+const recordQuote = quotationTracker("greenleaf.ads.confirmed-quotes.v1");
 const documents = new WeakMap();
 
 export function publicAdsPage(location) {
@@ -20,19 +20,10 @@ function pageParameters(location) {
   return { page_location: location.origin + path, page_referrer: "", page_title: "Green Leaf Pacific" };
 }
 
-function storedQuotes(win) {
-  try {
-    const raw = win.localStorage.getItem(historyKey);
-    if (!raw || raw.length > historyLimit * 50) return [];
-    const ids = JSON.parse(raw);
-    return Array.isArray(ids) ? ids.slice(-historyLimit).filter(id => typeof id === "string" && quoteId.test(id)) : [];
-  } catch { return []; }
-}
-
 export function installGoogleAds(win = globalThis.window) {
   if (!origins.has(win?.location?.origin) || documents.has(win)) return;
   // A document keeps its initial response CSP even when history changes its URL.
-  const state = { publicPage: publicAdsPage(win.location), recent: null };
+  const state = { publicPage: publicAdsPage(win.location), installed: false };
   documents.set(win, state);
   if (!state.publicPage) return;
   try {
@@ -59,7 +50,7 @@ export function installGoogleAds(win = globalThis.window) {
         catch { /* A blocked tag must not interrupt a phone call. */ }
       }
     }, { capture: true, passive: true });
-    state.recent = [];
+    state.installed = true;
   } catch { /* Measurement is optional when scripts or browser APIs are blocked. */ }
 }
 
@@ -71,14 +62,8 @@ export function needsFreshAdsDocument(location, win = globalThis.window) {
 
 export function trackQuoteConversion(id, win = globalThis.window) {
   const state = documents.get(win);
-  if (!state?.recent || !publicAdsPage(win.location) || typeof id !== "string" || !quoteId.test(id)) return;
-  const recent = state.recent;
-  const stored = storedQuotes(win);
-  if (recent.includes(id) || stored.includes(id)) return;
-  try {
+  if (!state?.installed || !publicAdsPage(win.location)) return;
+  recordQuote(win, id, () => {
     win.gtag("event", "conversion", { send_to: quoteAction, transaction_id: id, ...pageParameters(win.location) });
-    const ids = [...new Set([...recent, ...stored, id])].slice(-historyLimit);
-    state.recent = ids;
-    try { win.localStorage.setItem(historyKey, JSON.stringify(ids)); } catch { /* Keep this page's history. */ }
-  } catch { /* A blocked tag must not affect a confirmed quotation. */ }
+  });
 }

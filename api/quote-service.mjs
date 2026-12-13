@@ -3,6 +3,7 @@ import { documentTotal } from "./document-money.mjs";
 import { withoutEmbeddedPrices } from "./catalog-verified-content.mjs";
 import crypto from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { assignedList, tradeRates } from "./trade-prices.mjs";
 import { woodDraftRates } from "./wood-draft-rates.mjs";
 import { normalizeWood, woodDetails, woodSelection } from "./wood-collection.mjs";
 import mysql from "mysql2/promise";
@@ -11,7 +12,7 @@ import { createDoc, hasErpnextRestCredentials } from "./erpnext-rest.mjs";
 import { EXCLUDED_STOREFRONT_GROUPS } from "./catalog-service.mjs";
 import { getCatalogPublicationSql } from "./catalog-publication-rules.mjs";
 import { erpLocalDate as quoteTransactionDate, publicSellingUnitsSql, sellingName, skuPlaceholders, storePriceParams } from "./selling-units.mjs";
-import { exceedsAvailable, sellableQuantity, stockDemand, stockJoin, stockParams } from "./sellable-stock.mjs";
+import { exceedsAvailable, sellableQuantity, stockDemand, stockJoin, stockOfferSql, stockOnly, stockParams } from "./sellable-stock.mjs";
 import { deliveryError } from "./fiji-delivery.mjs";
 import { legacySyncRules } from "./legacy-sync-rules.mjs";
 import { availableCustomFields } from "./storefront-rules.mjs";
@@ -119,8 +120,8 @@ export async function getErpItemsBySku(skus) {
   });
   Object.assign(params, storePriceParams(), stockParams());
   const [itemFields, groupFields, publication] = await Promise.all([
-    availableCustomFields("Item", ["website_show_on_storefront"]),
-    availableCustomFields("Item Group", ["website_show_on_storefront"]),
+    availableCustomFields("Item", ["website_show_on_storefront", "website_stock_display_override"]),
+    availableCustomFields("Item Group", ["website_show_on_storefront", "website_stock_display"]),
     getCatalogPublicationSql()
   ]);
   const publicationClauses = [
@@ -128,7 +129,8 @@ export async function getErpItemsBySku(skus) {
     "IFNULL(i.is_sales_item, 1) = 1",
     "IFNULL(i.has_variants, 0) = 0",
     `IFNULL(i.item_group, '') NOT IN (${excludedGroups})`,
-    publication.productReady
+    publication.productReady,
+    stockOfferSql(itemFields, groupFields)
   ];
   if (itemFields.website_show_on_storefront) {
     publicationClauses.push("IFNULL(i.website_show_on_storefront, 1) = 1");
@@ -265,7 +267,7 @@ export function resolveSellingLines(lines, erpItems) {
     // Older requests omitted the unit. Recover only an unambiguous offer.
     const item = line.uom ? offers.find((offer) => offer.uom === line.uom)
       : offers.length === 1 ? offers[0] : null;
-    if (!item) {
+    if (!item || (stockOnly && sellableQuantity(item) <= 0)) {
       missing.push({ sku: line.sku, uom: line.uom, reason: offers.length ? "selling_unit_unavailable" : "item_not_found" });
       continue;
     }
@@ -319,6 +321,27 @@ async function prepareQuoteRequest(payload, account) {
   const ordinary = lines.filter(line => !line.wood);
   const erpItems = await getErpItemsBySku([...new Set(ordinary.map(line => line.sku))]);
   const { missing, validLines } = resolveSellingLines(ordinary, erpItems);
+  // Re-read the current assignment and rates from ERP at submission. No price
+  // or list supplied by the browser participates in this draft.
+  const tradeList = validLines.length ? await assignedList(account) : null;
+  const reviewRates = [];
+  if (tradeList) {
+    const offers = validLines.map(line => ({
+      sku: line.item_code, uom: line.uom,
+      packingUnit: erpItems.get(line.item_code)?.find(o => o.uom === line.uom)?.packing_unit
+    }));
+    const rates = await tradeRates(account.customer, tradeList, offers);
+    for (const line of validLines) {
+      const rate = rates.find(row => row.sku === line.item_code && row.uom === line.uom);
+      if (rate) line.rate = rate.net;
+      else {
+        // A missing negotiated price is for sales review, never a silent
+        // switch to the public list or another customer's trade tier.
+        line.rate = 0;
+        reviewRates.push(line.item_code);
+      }
+    }
+  }
   const custom = lines.filter(line => line.wood);
   const products = await woodDetails(custom.map(line => line.wood.id));
   const rates = await woodDraftRates(products.values());
@@ -365,6 +388,7 @@ async function prepareQuoteRequest(payload, account) {
     "Customer confirmed delivery or collection in Fiji. Sales must verify the location and contact details.",
     `Website quotation request: ${fulfillment.mode}`,
     "Sales review required. No online payment or confirmed Sales Order is created by this request.",
+    reviewRates.length ? "No matching trade price. Zero is a placeholder. Set a selling price before issue for " + reviewRates.join(", ") : "",
     "Sales will confirm availability, VAT, delivery and the final quotation with the customer.",
     ...validLines.filter(line => line.specification).map(line => line.item_code + " × " + line.qty + " " + line.uom + " — " + line.specification +
       (line.rate > 0 ? " Check the ERP base rate and any extras." : " Set a selling price before issue. Zero is a placeholder.")),
@@ -379,7 +403,7 @@ async function prepareQuoteRequest(payload, account) {
     company: process.env.ERP_COMPANY || DEFAULTS.company,
     transaction_date: quoteTransactionDate(),
     currency: process.env.DEFAULT_CURRENCY || "FJD",
-    selling_price_list: process.env.DEFAULT_PRICE_LIST || DEFAULTS.priceList,
+    selling_price_list: tradeList || process.env.DEFAULT_PRICE_LIST || DEFAULTS.priceList,
     order_type: "Sales",
     ignore_pricing_rule: 1,
     items: validLines.map((line) => ({

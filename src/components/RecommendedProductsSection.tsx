@@ -1,3 +1,4 @@
+import { OfferPrice } from "./OfferPrice";
 import { ProductPhoto } from "./ProductPhoto";
 import { useEffect, useRef } from "react";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
@@ -89,6 +90,7 @@ export function RecommendedProductsSection({ products, onSelectProduct }: Recomm
             <ProductPhoto product={product} size="card" sizes="240px" />
             <span>{product.name}</span>
             <strong>{sellingUnitLabel(product)}</strong>
+              <OfferPrice product={product} />
           </button>
         ))}
       </div>

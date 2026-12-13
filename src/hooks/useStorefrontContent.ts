@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { websiteCatalogDownloads } from "../data/catalogDownloadsSeed.mjs";
 import { heroBanners } from "../data/heroBannersSeed.mjs";
 import { websiteManufacturers } from "../data/manufacturersSeed.mjs";
 import { websiteCategories } from "../data/websiteCategories";
@@ -45,9 +44,7 @@ const initialSources: StorefrontContentSources = {
 export function useStorefrontContent(catalogVisible: boolean, home: boolean) {
   const [departments, setDepartments] = useState<WebsiteCategory[]>(websiteCategories);
   const [banners, setBanners] = useState<WebsiteBanner[]>(heroBanners as WebsiteBanner[]);
-  const [catalogs, setCatalogs] = useState<WebsiteCatalogDownload[]>(
-    websiteCatalogDownloads as WebsiteCatalogDownload[]
-  );
+  const [catalogs, setCatalogs] = useState<WebsiteCatalogDownload[]>([]);
   const [manufacturers, setManufacturers] = useState<WebsiteManufacturer[]>(
     websiteManufacturers as WebsiteManufacturer[]
   );
@@ -95,10 +92,11 @@ export function useStorefrontContent(catalogVisible: boolean, home: boolean) {
 
       if (catalogResult.status === "fulfilled") {
         const valid = catalogResult.value.catalogs.filter((catalog) => catalog.fileUrl && catalog.title);
-        if (valid.length) setCatalogs(valid);
-        nextSources.catalogs = valid.length ? catalogResult.value.source : "local_static_catalogs";
+        setCatalogs(valid);
+        nextSources.catalogs = catalogResult.value.source;
       } else {
-        nextSources.catalogs = "local_static_catalogs";
+        setCatalogs([]);
+        nextSources.catalogs = "unavailable";
       }
 
       if (manufacturerResult.status === "fulfilled") {

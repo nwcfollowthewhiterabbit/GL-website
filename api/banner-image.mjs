@@ -27,7 +27,7 @@ export function bannerImages(name, image) {
 export function bannerImageHandler(getEnabledImage) {
   return async (req, res) => {
     res.set("Cache-Control", "no-store");
-    const { w } = req.query;
+    const { w = "480" } = req.query;
     if (w !== "480" && w !== "960") return res.sendStatus(400);
     const { id } = req.params;
     if (!id || id.length > 140) return res.sendStatus(404);

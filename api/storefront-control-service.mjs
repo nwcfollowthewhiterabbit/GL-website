@@ -1,6 +1,7 @@
 import { slugify } from "../src/lib/catalogNavigation.mjs";
 import { getErpPool } from "./erpnext-db.mjs";
 import { bannerImages } from "./banner-image.mjs";
+import { publishedCatalogues } from "./brand-catalogues.mjs";
 
 async function tableExists(tableName) {
   const [rows] = await getErpPool().execute(
@@ -59,6 +60,18 @@ export async function getWebsiteDepartments() {
     const current = itemGroupsByParent.get(mapping.parent) || [];
     current.push(mapping.item_group);
     itemGroupsByParent.set(mapping.parent, current);
+  }
+
+  // The new sibling of Bedroom was created after the departments were seeded.
+  // Defer to any explicit ERP mapping. The browse index suppresses empty groups.
+  if (!mappings.some(row => row.item_group === "Mattresses")) {
+    const [[group]] = await getErpPool().execute(
+      "SELECT name FROM `tabItem Group` WHERE name = 'Mattresses' AND IFNULL(website_show_on_storefront, 1) = 1"
+    );
+    if (group) {
+      const furniture = itemGroupsByParent.get("furniture-fitouts");
+      if (furniture?.includes("Bedroom")) furniture.splice(furniture.indexOf("Bedroom") + 1, 0, group.name);
+    }
   }
 
   return {
@@ -132,6 +145,7 @@ export async function getWebsiteCatalogs() {
     `
       SELECT
         name,
+        modified,
         IFNULL(NULLIF(catalog_id, ''), name) AS catalog_id,
         IFNULL(title, '') AS title,
         IFNULL(description, '') AS description,
@@ -140,25 +154,20 @@ export async function getWebsiteCatalogs() {
         IFNULL(source_label, '') AS source_label
       FROM \`${catalogTable}\`
       WHERE IFNULL(enabled, 1) = 1
+        AND IFNULL(docstatus, 0) < 2
         AND IFNULL(file_url, '') <> ''
       ORDER BY IFNULL(sort_order, 0), idx, creation
     `
   );
 
-  if (!catalogs.length) {
+  const published = publishedCatalogues(catalogs);
+  if (!published.length) {
     return { source: "erp_website_catalog_empty", catalogs: [] };
   }
 
   return {
     source: "erp_website_catalog",
-    catalogs: catalogs.map((catalog) => ({
-      id: slugify(catalog.catalog_id || catalog.name),
-      title: catalog.title || catalog.name,
-      description: catalog.description || "",
-      fileUrl: catalog.file_url,
-      coverImage: catalog.cover_image || "",
-      sourceLabel: catalog.source_label || "Catalogue"
-    }))
+    catalogs: published
   };
 }
 

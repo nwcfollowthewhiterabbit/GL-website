@@ -1,3 +1,4 @@
+import { OfferPrice, TradeApplication } from "./OfferPrice";
 import { flushSync } from "react-dom";
 import { ProductPhoto } from "./ProductPhoto";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -175,6 +176,7 @@ export function CatalogSection({
       <div className="section-heading">
         <div>
           <h1>Commercial catalog</h1>
+          <TradeApplication />
           <p>Choose products and selling units for your cart. Sales will confirm pricing, availability and delivery.</p>
         </div>
         <a className="secondary-button wood-entry" href="/wooden-furniture">Wooden Furniture <ChevronRight size={17} /></a>
@@ -310,8 +312,10 @@ export function CatalogSection({
               </div>
               <div className="filter-panel__section filter-panel__section--rules">
                 <div>
-                  <span className="filter-panel__label">Excluded warehouses</span>
-                  <p>{catalogFacets?.rules.excludedWarehouses.join(", ") || "Showroom warehouses excluded"}</p>
+                  <span className="filter-panel__label">Availability</span>
+                  <p>{catalogFacets?.rules.includedWarehouses?.length
+                    ? "Only items in stock at Shops 1, 2, 3, 8 or the showroom are listed."
+                    : "Sales will confirm availability and delivery."}</p>
                 </div>
               </div>
             </div>
@@ -366,7 +370,8 @@ export function CatalogSection({
                     </div>
                     <h3>{product.name}</h3>
                     <p>{plainTextDescription(product, "Contact sales for product details and availability.")}</p>
-                    <div className="product-card__footer">
+                    <OfferPrice product={product} />
+                <div className="product-card__footer">
                       <div>
                         <strong className="selling-unit">{sellingUnitLabel(product)}</strong>
                         <small>

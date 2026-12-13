@@ -1,0 +1,14 @@
+.offer-price, .trade-application {
+  display: block;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-block: .45rem;
+  overflow-wrap: anywhere;
+}
+.offer-price > span { display: block; }
+.offer-price > span + span { font-size: .82rem; font-weight: 400; }
+.trade-application a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.trade-application a:hover { text-decoration-thickness: 2px; }
+.quote-line .offer-price { font-size: .82rem; }
+.product-card__body .offer-price { margin-top: auto; }

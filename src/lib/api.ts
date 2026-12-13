@@ -1,4 +1,5 @@
 import { trackQuoteConversion } from "./googleAds.mjs";
+import { trackMetaLead } from "./metaPixel.mjs";
 import type {
   AccountLoginResponse,
   AccountConfig,
@@ -128,6 +129,15 @@ export async function fetchRelatedCatalogProducts(sku: string, limit = 4) {
   return data.products || [];
 }
 
+export async function fetchCartRecommendations(body: string, signal: AbortSignal) {
+  const path = "/api/catalog/cart-related";
+  const response = await fetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body, signal
+  });
+  const data = await parseJson<{ products: CatalogProduct[] }>(path, response);
+  return data.products;
+}
+
 export function fetchHomeFeaturedProducts() {
   return getJson<{ source: string; products: CatalogProduct[] }>("/api/catalog/home-featured");
 }
@@ -188,7 +198,7 @@ export async function fetchAccountSession() {
   return { ...account, scope };
 }
 
-async function getAccountJson<T>(path: string, scope: string): Promise<T> {
+export async function getAccountJson<T>(path: string, scope: string): Promise<T> {
   const response = await fetch(path);
   if ((response.ok || response.status === 404) && (!scope || response.headers.get("X-Account-Scope") !== scope)) {
     throw Object.assign(new Error("Account changed"), { status: 401 });
@@ -297,7 +307,10 @@ export async function createQuoteRequest(payload: QuoteRequestPayload): Promise<
   const result = await response.json() as QuoteRequestResponse;
   const reference = typeof result.quotation === "string" ? result.quotation : result.quotation?.name;
   if (response.ok && typeof reference === "string" && reference.trim() && (result.mode === "created" || result.mode === "idempotent") && typeof window !== "undefined") {
-    if (result.id === id) trackQuoteConversion(id);
+    if (result.id === id) {
+      trackQuoteConversion(id);
+      trackMetaLead(id);
+    }
     if (pageQuote?.id === id) pageQuote = undefined;
     try {
       const cached = JSON.parse(window.localStorage.getItem(storageKey) || "null");

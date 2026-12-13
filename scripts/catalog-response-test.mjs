@@ -36,12 +36,12 @@ const lookups = [];
 let metadata = 0;
 pool.execute = async (sql, params) => {
   if (params?.fieldname === "retry" && !metadata++) throw new Error("temporary");
-  if (sql.includes("SELECT i.item_group, COUNT(*) AS item_count")) {
-    assert.doesNotMatch(sql, /tabItem Price|tabBin/);
-    return [[{ item_group: "Cups", item_count: 1 }]];
+  if (sql.includes("SUM(i.offer_count)")) {
+    assert.match(sql, /stock.free_qty >= price.conversion_factor/);
+    return [[{ name: "Cups", item_count: 1 }]];
   }
   if (sql.includes("SELECT DISTINCT i.name")) {
-    assert.doesNotMatch(sql, /tabBin/);
+    assert.match(sql, /stock.free_qty >= price.conversion_factor/);
     assert.match(sql, /tabItem Price/);
     return [[{ name: row.sku }]];
   }
@@ -137,7 +137,7 @@ try {
     website_price_list: "Private", website_show_products_without_price: 1
   });
   const enquiry = await getVisibleItemReference("FUR-AT-K1556-1", { withDetails: true });
-  assert.equal(enquiry.uom, "Each");
+  assert.equal(enquiry, null);
   assert.equal(await isPublishedProductImage("public.jpg"), true);
   assert.equal(await isPublishedProductImage("shared.jpg"), true);
   for (const path of ["private.jpg", "PUBLIC.jpg", "invoice.pdf", "x.svg", "../private.jpg", "%2fprivate.jpg"]) {

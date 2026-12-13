@@ -26,6 +26,7 @@ export function SiteFooter({ departments }: SiteFooterProps) {
         </div>
         <div>
           <span>Information</span>
+          <a href="/catalog#ideas">Browse for ideas</a>
           <a href="/about-us">About Us</a>
           <a href="/how-we-operate">How We Operate</a>
           <a href="/account">Account</a>

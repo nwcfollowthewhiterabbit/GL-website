@@ -1,3 +1,4 @@
+import { OfferPrices } from "./components/OfferPrice";
 import { useCatalogCardPhotos } from "./hooks/useCatalogCardPhotos";
 import { selectCatalogPage, selectCatalogSuggestions } from "./lib/catalogBrowse";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import { HomeCollection } from "./components/HomeCollection";
 import { HeroSection } from "./components/HeroSection";
 import { HowWeOperatePage } from "./components/HowWeOperatePage";
 import { LegacyContentSection } from "./components/LegacyContentSection";
+import { BrandCatalogues } from "./components/BrandCatalogues";
 import { NotFoundPage, PolicyPage, policyContent } from "./components/PolicyPage";
 import { ProductDetailPage } from "./components/ProductDetailPage";
 import { ProductModal } from "./components/ProductModal";
@@ -25,6 +27,8 @@ import { useCustomerAccount } from "./hooks/useCustomerAccount";
 import { useStorefrontContent } from "./hooks/useStorefrontContent";
 import { type CatalogSeed, useCatalogBrowseIndex, useCatalogPage, useFreshCatalogSeed } from "./hooks/useCatalogPage";
 import { needsFreshAdsDocument } from "./lib/googleAds.mjs";
+import { trackProductEvent } from "./lib/metaPixel.mjs";
+import { WhatsAppLink } from "./components/WhatsAppLink";
 import { useRouteScroll } from "./hooks/useRouteScroll";
 import { useTheme } from "./hooks/useTheme";
 import {
@@ -91,6 +95,14 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   const [quoteEmail, setQuoteEmail] = useState("");
   const [quoteStatus, setQuoteStatus] = useState("");
   const [quoteLines, setQuoteLines] = useState<QuoteLine[]>([]);
+  const pendingCartAdd = useRef<{ key: string; before: number } | null>(null);
+  useEffect(() => {
+    const added = pendingCartAdd.current;
+    pendingCartAdd.current = null;
+    if (!added) return;
+    const line = quoteLines.find(item => offerKey(item) === added.key);
+    if (line && line.qty > added.before) trackProductEvent("AddToCart", line.sku);
+  }, [quoteLines]);
   const [basketRestored, setBasketRestored] = useState(false);
   // The first client render must match the server-rendered editorial pages.
   useLayoutEffect(() => {
@@ -292,6 +304,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
         if (ignore) return;
         setActiveProduct(product);
         setProductLoading(false);
+        if (product?.sku === route.sku) trackProductEvent("ViewContent", product.sku);
       })
       .catch((error) => {
         if (ignore) return;
@@ -462,6 +475,10 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   }
 
   function addToQuote(product: CatalogProduct) {
+    // Reconfirming a saved unit or hitting a pack limit does not add a product.
+    const key = offerKey(product);
+    const needsUnit = !product.wood && quoteLines.some(line => !line.wood && !line.unitConfirmed && line.sku === product.sku);
+    pendingCartAdd.current = needsUnit ? null : { key, before: quoteLines.find(line => offerKey(line) === key)?.qty ?? 0 };
     if (quoteResult) {
       try { window.localStorage.removeItem("greenleaf.lastQuoteRequest"); } catch { /* No persistent request cache. */ }
     }
@@ -471,7 +488,6 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
       if (unresolved) {
         return current.map((line) => line === unresolved ? basketLine(product, line.qty, true) : line);
       }
-      const key = offerKey(product);
       const existing = current.find((line) => offerKey(line) === key);
       if (existing) {
         return current.map((line) => (offerKey(line) === key ? basketLine(product, nextOrderQuantity(product, line.qty, 1), true) : line));
@@ -594,6 +610,7 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
   }
 
   return (
+    <OfferPrices scope={account.session?.scope || ""} salesEmail={storefront.customerCorner.salesEmail}>
     <main className="app">
       <SiteHeader
         quoteCount={quoteCount}
@@ -702,15 +719,22 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
       {catalogVisible && !homeLayout ? (
         <RecommendedProductsSection products={storefront.recommendedProducts} onSelectProduct={openProductPreview} />
       ) : null}
-      {route.view === "catalog" ? <LegacyContentSection manufacturers={storefront.manufacturers} /> : null}
+      {route.view === "catalog" && <>
+        <BrandCatalogues catalogs={storefront.catalogs} loading={storefront.sources.catalogs === "loading"} />
+        <LegacyContentSection manufacturers={storefront.manufacturers} />
+      </>}
       {route.view === "how-we-operate" || route.view === "about" || route.view === "account" || route.view === "payment-return" ? null : (
         <ServiceContactSection onOpenQuote={openQuoteBasket} />
       )}
       <SiteFooter departments={websiteNavigationCategories} />
+      {route.view !== "wood" && !previewProduct && !quoteOpen && (
+        <WhatsAppLink product={route.view === "product" && route.sku === activeProduct?.sku ? activeProduct : null} />
+      )}
       <ProductModal product={previewProduct} publishedOffers={browse.error ? null : browse.index?.products ?? null}
         stockDisplayRule={catalog.displayed?.data.categoryRule?.stockDisplay} onClose={() => setPreviewProduct(null)} onAddToQuote={addToQuote} onSelectRelated={openProductPage} />
       <QuoteDrawer
         isOpen={quoteOpen}
+        onSelectRelated={openProductPage}
         isAuthenticated={Boolean(account.session)}
         isAccountLoading={!account.sessionReady}
         quoteLines={quoteLines}
@@ -749,5 +773,6 @@ export function App({ initialRoute, initialCatalog: seed = null }: AppProps = {}
         quoteResult={quoteResult}
       />
     </main>
+    </OfferPrices>
   );
 }

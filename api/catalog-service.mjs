@@ -1,5 +1,5 @@
 import { isPublicCatalogGroup } from "../src/lib/catalogNavigation.mjs";
-import { excludedWarehouses, sellableQuantity, stockJoin, stockParams } from "./sellable-stock.mjs";
+import { includedWarehouses, excludedWarehouses, sellableQuantity, stockJoin, stockOfferSql, stockOnly, stockParams } from "./sellable-stock.mjs";
 import { readCatalog } from "./catalog-reads.mjs";
 import { catalogProductImage } from "./catalog-product-media.mjs";
 import { reviewedEnquiryDescription, reviewedProductDescription, reviewedProductImage } from "./reviewed-product-specs.mjs";
@@ -54,7 +54,7 @@ function itemWhere({ q, category, categoryNames, categories, featured, includeHi
     clauses.push("IFNULL(i.website_featured, 0) = 1");
   }
 
-  if (!includeHidden) clauses.push(productReadySql);
+  if (!includeHidden) clauses.push(productReadySql, stockOfferSql(hasItemFields, hasGroupFields));
 
   if (!includeWeakGroups) {
     const excluded = EXCLUDED_STOREFRONT_GROUPS.map((_, index) => `:excludedGroup${index}`).join(", ");
@@ -86,6 +86,8 @@ function itemWhere({ q, category, categoryNames, categories, featured, includeHi
 }
 
 export async function getVisibleItemReference(sku, { withDetails = false } = {}) {
+  // Exact-code enquiries for unlisted ERP items must not re-publish them via search or old URLs.
+  if (stockOnly) return null;
   const [hasItemFields, hasGroupFields, publication] = await Promise.all([
     availableCustomFields("Item", ["website_show_on_storefront", "website_price_mode_override"]),
     availableCustomFields("Item Group", ["website_show_on_storefront", "website_price_mode"]),
@@ -258,7 +260,7 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
       "website_sort_order",
       "website_featured"
     ]),
-    availableCustomFields("Item Group", ["website_show_on_storefront"]),
+    availableCustomFields("Item Group", ["website_show_on_storefront", "website_stock_display"]),
     getCatalogPublicationSql()
   ]);
 
@@ -548,9 +550,9 @@ export async function getRelatedCatalogProducts(sku, limit = 4) {
 
 export async function getPublishedCatalogSkus() {
   const [base, publication, hasItemFields, hasGroupFields] = await Promise.all([
-    itemBaseSql({ stock: false }), getCatalogPublicationSql(),
-    availableCustomFields("Item", ["website_show_on_storefront"]),
-    availableCustomFields("Item Group", ["website_show_on_storefront"])
+    itemBaseSql({ stock: stockOnly }), getCatalogPublicationSql(),
+    availableCustomFields("Item", ["website_show_on_storefront", "website_stock_display_override"]),
+    availableCustomFields("Item Group", ["website_show_on_storefront", "website_stock_display"])
   ]);
   const where = itemWhere({ categories: [], hasItemFields, hasGroupFields, productReadySql: publication.productReady });
   const params = { ...baseParams(), ...where.params };
@@ -644,24 +646,17 @@ async function loadCatalogDiagnostics() {
   return { ...await getCatalogFacetInfo(), totals: rows[0] };
 }
 
-// Facets need group counts, without a full price and description audit.
+// Reuse the same published offer counts as suggestions and the facets endpoint.
 export const getCatalogFacetInfo = cachePublicRead(async () => {
-  const [groups] = await readCatalog(
-    `
-      SELECT i.item_group, COUNT(*) AS item_count
-      FROM \`tabItem\` i
-      WHERE IFNULL(i.disabled, 0) = 0
-        AND IFNULL(i.is_sales_item, 1) = 1
-        AND IFNULL(i.has_variants, 0) = 0
-      GROUP BY i.item_group
-      ORDER BY item_count DESC
-      LIMIT 20
-    `
-  );
+  const groups = (await getCategoryRules()).filter(isCatalogFacetGroup)
+    .sort((a, b) => b.itemCount - a.itemCount)
+    .slice(0, 20)
+    .map(group => ({ item_group: group.name, item_count: group.itemCount }));
 
   return {
     storefrontRules: {
       excludedGroups: EXCLUDED_STOREFRONT_GROUPS,
+      includedWarehouses,
       excludedWarehouses,
       source: "ERPNext Item Group website fields when present"
     },

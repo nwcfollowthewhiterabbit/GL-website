@@ -92,6 +92,7 @@ export type WebsiteBanner = {
 
 export type WebsiteCatalogDownload = {
   id: string;
+  brand: string;
   title: string;
   description: string;
   fileUrl: string;
@@ -142,6 +143,7 @@ export type CatalogDiagnostics = {
 
 export type StorefrontRules = {
   excludedGroups: string[];
+  includedWarehouses?: string[];
   excludedWarehouses: string[];
 };
 

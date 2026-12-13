@@ -78,6 +78,7 @@ export function SiteHeader({ quoteCount, theme, onToggleTheme, onOpenQuote }: Si
           </button>
           <div className="nav__links" id="site-navigation-links" ref={linksRef} data-open={menuOpen}>
             <a href="/catalog#brands" onClick={closeMenu}>Brands</a>
+            <a href="/catalog#ideas" onClick={closeMenu}>Browse for ideas</a>
             <a href="/catalog#service" onClick={closeMenu}>Service</a>
             <a href="/account" onClick={closeMenu}>Account</a>
             <a href="/catalog#contact" onClick={closeMenu}>Contact</a>

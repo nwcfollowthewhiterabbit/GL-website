@@ -52,7 +52,9 @@ export const policyContent: Record<PolicySlug, PolicyContent> = {
       {
         title: "Advertising measurement",
         paragraphs: [
-          "We use Google Ads on public storefront pages to measure clicks on our telephone links and confirmed quotation requests. Google may use cookies and online identifiers to attribute these actions to an ad. Each quotation event identifies the request with a random code. Your name, contact details and quotation contents are excluded from the event."
+          "We use Google Ads on public storefront pages to measure clicks on our telephone links and confirmed quotation requests. Google may use cookies and online identifiers to attribute these actions to an ad. Each quotation event identifies the request with a random code. Your name, contact details and quotation contents are excluded from the event.",
+          "The Meta Pixel measures public page visits, product views, additions to the cart and confirmed quote requests. Meta may use cookies, page addresses and device identifiers to measure advertising. Product events include the product code. For a confirmed request we send a random code, without the form contents or prices. We do not load the pixel on account or payment return pages, or when the browser signals Global Privacy Control or Do Not Track.",
+          "Choosing WhatsApp opens a chat with our sales team. On a product page the draft includes the product name and SKU. You can edit it before sending. WhatsApp handles the chat under its own privacy policy."
         ]
       },
       {

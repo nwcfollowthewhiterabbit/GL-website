@@ -1,3 +1,6 @@
+const company = process.env.ERP_COMPANY || "Green Leaf Ltd";
+const greenLeaf = company.trim().toLowerCase() === "green leaf ltd";
+
 export const legacySyncRules = {
   catalog: {
     direction: "erpnext_to_storefront",
@@ -10,13 +13,21 @@ export const legacySyncRules = {
     defaults: {
       priceList: process.env.DEFAULT_PRICE_LIST || "Standard Selling",
       currency: process.env.DEFAULT_CURRENCY || "FJD",
-      excludedWarehouses: ["Showroom - GL", "Furniture Showroom (Upstairs) - GL"],
-      excludedWarehousePattern: "showroom"
+      includedWarehouses: greenLeaf ? [
+        "Bulk warehouse-shop 1 - GL",
+        "Shop 2 Bulk Warehouse - GL",
+        "Shop 3 Bulk Warehouse - GL",
+        "Shop 8 Bulk Warehouse - GL",
+        "Showroom - GL"
+      ] : [],
+      excludedWarehouses: greenLeaf ? [] : ["Showroom - GL", "Furniture Showroom (Upstairs) - GL"],
+      excludedWarehousePattern: greenLeaf ? null : "showroom"
     },
     behavior: [
       "disable products without a positive selling price",
       "show complete selling packs using the largest free stock at one eligible company warehouse",
-      "exclude showroom warehouses from stock availability",
+      greenLeaf ? "list only in-stock offers from the five eligible warehouses"
+        : "exclude showroom warehouses from stock availability",
       "preserve SKU as the stable item identity",
       "treat new item insertion as an explicit migration action"
     ]
@@ -25,7 +36,7 @@ export const legacySyncRules = {
     direction: "storefront_to_erpnext",
     targetDoctype: "Quotation",
     defaults: {
-      company: process.env.ERP_COMPANY || "Green Leaf Ltd",
+      company,
       customerGroup: process.env.ERP_CUSTOMER_GROUP || "Individual",
       territory: process.env.ERP_TERRITORY || "Nadi, Lautoka",
       priceList: process.env.DEFAULT_PRICE_LIST || "Standard Selling"

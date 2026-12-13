@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "react";
 import type { StorefrontRoute } from "../lib/routes";
 
-const catalogSections = new Set(["catalog", "brands", "service", "contact"]);
+const catalogSections = new Set(["catalog", "brands", "ideas", "service", "contact"]);
 
 export function useRouteScroll(route: StorefrontRoute, homeLayout: boolean) {
   // Applying a catalog filter updates its URL in place. Keep the pressed control and its viewport position.

@@ -2,6 +2,7 @@ import cors from "cors";
 import { woodCollectionResponse, woodDetails, woodMedia } from "./wood-collection.mjs";
 import "dotenv/config";
 import express from "express";
+import { accountPrices } from "./trade-prices.mjs";
 import { bannerImageHandler } from "./banner-image.mjs";
 import { createHash } from "node:crypto";
 import { cardPreviewsHandler } from "./catalog-card-previews.mjs";
@@ -24,6 +25,7 @@ import {
   getFeaturedCatalogProducts
 } from "./catalog-service.mjs";
 import { browseIndexResponse, readBrowseSnapshot } from "./browse-index.mjs";
+import { cartRecommendations, validCartSkus } from "./cart-related.mjs";
 import { catalogPreview } from "./catalog-preview.mjs";
 import { findCatalogReference, getCatalogRoutes, installPublicNavigation } from "./public-navigation.mjs";
 import { pingErpDb, startApiPool } from "./erpnext-db.mjs";
@@ -361,6 +363,18 @@ app.get("/api/catalog/product", async (req, res) => {
   }
 });
 
+app.post("/api/catalog/cart-related", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const skus = req.body?.skus;
+  if (!validCartSkus(skus)) return res.status(400).json({ error: "invalid_cart_skus" });
+  try {
+    const { index } = await readBrowseSnapshot();
+    res.json({ products: await cartRecommendations(skus, index.products) });
+  } catch (error) {
+    serviceFailure(res, "erpnext_related_products_unavailable", error);
+  }
+});
+
 app.get("/api/catalog/related", async (req, res) => {
   try {
     const sku = String(req.query.sku || "").trim();
@@ -509,6 +523,17 @@ for (const [kind, loader] of Object.entries({
     }
   });
 }
+
+app.get("/api/account/prices", catalogLimiter, async (req, res) => {
+  try {
+    const session = await getVerifiedAccountSession(req);
+    if (!session) return res.status(401).json({ error: "not_authenticated" });
+    tagAccountResponse(res, session);
+    res.json(await accountPrices(session, readBrowseSnapshot));
+  } catch (error) {
+    serviceFailure(res, "account_prices_unavailable", error);
+  }
+});
 
 app.get("/api/account/config", (_req, res) => {
   res.json(accountSelfServiceConfig());

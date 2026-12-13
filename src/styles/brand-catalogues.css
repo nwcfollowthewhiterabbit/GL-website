@@ -1,0 +1,59 @@
+.brand-catalogues__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 288px), 1fr));
+  gap: 14px;
+}
+
+.brand-catalogues__grid article {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 10px 14px;
+  padding: 20px 20px 10px;
+  color: var(--leaf-dark);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.brand-catalogues__grid h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.brand-catalogues__grid p {
+  margin: 5px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.brand-catalogues__links {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+}
+
+.brand-catalogues__links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.brand-catalogues a:hover, .brand-catalogues > p a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.quote-drawer .related-products { margin-top: 12px; }
+.quote-drawer .related-products h2 { font-size: 18px; }
+.quote-drawer .related-products__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.quote-drawer .related-product { font-size: 13px; overflow-wrap: anywhere; }
+.quote-drawer .related-product img { object-fit: contain; height: 96px; }
+.related-product .offer-price > span { padding: 0; }

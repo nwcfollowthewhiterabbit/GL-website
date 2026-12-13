@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createQuoteRequest } from "../src/lib/api.ts";
 import { installGoogleAds, needsFreshAdsDocument, trackQuoteConversion } from "../src/lib/googleAds.mjs";
+import { installMetaPixel, trackMetaLead, trackProductEvent } from "../src/lib/metaPixel.mjs";
+import { whatsAppLink } from "../src/lib/whatsApp.mjs";
 
 const origin = "https://greenleafpacific.com";
 const quoteAction = "AW-16846924125/kgCXCJ2ezsodEN3SnuE-";
@@ -27,6 +29,83 @@ function browser(url = origin, data = new Map()) {
   const events = () => Array.from(win.dataLayer ?? [], row => [...row]).filter(row => row[0] === "event").map(row => row[2]);
   return { win, data, events, scripts, listeners };
 }
+
+test("WhatsApp opens the sales number with only the product name and SKU escaped as one editable message", () => {
+  assert.equal(whatsAppLink(), "https://wa.me/6796702222");
+  const item = { sku: "A#3/1+X", name: 'Large 8" dish & tray?', rate: 505, notes: "private", email: "private" };
+  const target = new URL(whatsAppLink(item));
+  assert.equal(target.origin + target.pathname, whatsAppLink());
+  assert.deepEqual([...target.searchParams], [["text", 'Hi Green Leaf, could you tell me more about Large 8" dish & tray? (SKU: A#3/1+X)?']]);
+});
+
+test("Meta uses one public production pixel, skips private screens, opt-outs and test sites", () => {
+  for (const path of ["/", "/catalog", "/products/A-1?uom=Each", "/wooden-furniture?id=1"]) {
+    const { win, scripts } = browser(origin + path);
+    installMetaPixel(win);
+    installMetaPixel(win);
+    assert.equal(scripts.length, 1);
+    assert.equal(scripts[0].src, "https://connect.facebook.net/en_US/fbevents.js");
+    assert.equal(scripts[0].referrerPolicy, "no-referrer");
+    trackProductEvent("ViewContent", "A-1", win);
+    trackProductEvent("AddToCart", "A-1", win);
+    const id = "1379259778770731";
+    const params = { content_type: "product", content_ids: ["A-1"] };
+    assert.deepEqual(win.fbq.queue.map(row => [...row]), [
+      ["set", "autoConfig", false, id], ["init", id], ["trackSingle", id, "PageView"],
+      ["trackSingle", id, "ViewContent", params], ["trackSingle", id, "AddToCart", params]
+    ]);
+    win.location = new URL("/account", origin);
+    trackMetaLead(newId(), win);
+    trackProductEvent("ViewContent", "A-1", win);
+    assert.equal(win.fbq.queue.length, 5);
+  }
+  for (const [url, navigator] of [[origin + "/account"], [origin + "/payment/approved"], [origin + "/?" + new URLSearchParams({ token: "example" })],
+    [origin + "/catalog?q=buyer%40example.org"], ["https://testing.greenleafpacific.com/"], ["https://stage.greenleafpacific.com/"],
+    [origin, { globalPrivacyControl: true }], [origin, { doNotTrack: "1" }]]) {
+    const { win, scripts } = browser(url);
+    win.navigator = navigator;
+    installMetaPixel(win);
+    trackMetaLead(newId(), win);
+    trackProductEvent("AddToCart", "A-1", win);
+    assert.equal(scripts.length, 0);
+    assert.equal(win.fbq, undefined);
+  }
+});
+
+test("both tags measure a confirmed quote only once, without any form fields, independently of each other", async t => {
+  const { win, data, events } = browser(origin + "/catalog");
+  globalThis.window = win;
+  t.after(() => { delete globalThis.window; });
+  installGoogleAds(win);
+  installMetaPixel(win);
+  const id = newId();
+  const payload = { id, customer: { email: "private@example.invalid" }, notes: "private", lines: [] };
+  let receipt;
+  t.mock.method(globalThis, "fetch", async () => Response.json(receipt));
+  for (receipt of [{ mode: "validated_dry_run", id }, { mode: "created", id, quotation: "" },
+    { mode: "created", id: newId(), quotation: "Q-1" }]) {
+    await createQuoteRequest(payload);
+    assert.equal(win.fbq.queue.length, 3);
+  }
+  for (const mode of ["created", "idempotent"]) {
+    receipt = { mode, id, quotation: "Q-1" };
+    await createQuoteRequest(payload);
+  }
+  assert.equal(events().length, 1);
+  assert.equal(win.fbq.queue.length, 4);
+  assert.deepEqual([...win.fbq.queue[3]], ["trackSingle", "1379259778770731", "Lead", {}, { eventID: id }]);
+  const reloaded = browser(origin, data).win;
+  installMetaPixel(reloaded);
+  trackMetaLead(id, reloaded);
+  assert.equal(reloaded.fbq.queue.length, 3);
+  win.gtag = () => { throw new Error("blocked"); };
+  receipt = { ...receipt, id: newId() };
+  await createQuoteRequest({ ...payload, id: receipt.id });
+  assert.equal(win.fbq.queue.length, 5);
+  win.fbq = () => { throw new Error("blocked"); };
+  assert.doesNotThrow(() => trackProductEvent("ViewContent", "A-1", win));
+  assert.doesNotThrow(() => trackMetaLead(newId(), win));
+});
 
 test("only public HTTPS documents on the production origins install one tag and listener", () => {
   for (const url of ["https://www.greenleafpacific.com/catalog/kitchen", origin + "/?utm_source=sentinel#secret",

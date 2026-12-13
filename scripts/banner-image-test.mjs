@@ -60,8 +60,8 @@ test("only enabled banner artwork is resized, keeping its edges and following ed
   assert.equal((await fetch(url + "?w=1")).status, 400);
   assert.equal((await fetch(base + "/api/storefront/banners/other/image?w=480")).status, 404);
   assert.deepEqual(requests, []);
-  for (const width of [480, 960]) {
-    const res = await fetch(url + "?w=" + width);
+  for (const [suffix, width] of [["", 480], ["?w=480", 480], ["?w=960", 960]]) {
+    const res = await fetch(url + suffix);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("Content-Type"), "image/webp");
     const bytes = Buffer.from(await res.arrayBuffer());
