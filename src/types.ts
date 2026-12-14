@@ -92,12 +92,14 @@ export type WebsiteBanner = {
 
 export type WebsiteCatalogDownload = {
   id: string;
+  category: string;
   brand: string;
   title: string;
   description: string;
   fileUrl: string;
+  isPdf: boolean;
   coverImage?: string;
-  sourceLabel?: string;
+  sourceLabel: string;
 };
 
 export type WebsiteManufacturer = {

@@ -322,7 +322,6 @@ async function loadCatalogProducts(options, includeTotal = true, imagePath = nul
         ${hasItemFields.website_stock_display_override ? "i.website_stock_display_override" : "NULL"} AS stock_display_override,
         ${sortField} AS website_sort_order,
         CASE
-          WHEN IFNULL(price.price_list_rate, 0) <= 0 THEN 'hidden_no_price'
           WHEN IFNULL(stock.free_qty, 0) < price.conversion_factor * GREATEST(1, price.packing_unit) THEN 'special_order'
           ELSE 'available'
         END AS availability
@@ -615,7 +614,7 @@ export async function getCatalogQualityReport() {
 
   return {
     generatedAt: new Date().toISOString(),
-    publicationRule: "Image, positive Standard Selling price, and a non-placeholder description of at least 24 characters",
+    publicationRule: "Image and a valid selling unit. Missing base prices require a quote. Description required except for 120 approved Cookware codes.",
     summary: normalizeQualityRows(summaryRows, "scope")[0],
     byItemGroup: normalizeQualityRows(groupRows, "item_group"),
     byBrand: normalizeQualityRows(brandRows, "brand")

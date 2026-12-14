@@ -19,17 +19,23 @@ export function OfferPrices({ scope, salesEmail, children }: { scope: string; sa
   const [result, setResult] = useState<PriceBook>();
   useEffect(() => {
     setResult(undefined);
-    if (!scope) return;
     let current = true;
     let generation = 0;
     async function refresh() {
       const request = ++generation;
       try {
-        const data = await getAccountJson<Prices>("/api/account/prices", scope);
+        const data = scope ? await getAccountJson<Prices>("/api/account/prices", scope)
+          : await fetch("/api/catalog/prices", { cache: "no-store", credentials: "omit", redirect: "error" })
+            .then(async (response): Promise<Prices> => {
+              if (!response.ok) throw new Error("Retail prices unavailable");
+              const retail = await response.json();
+              if (retail.assigned !== false) throw new Error("Unexpected price scope");
+              return retail;
+            });
         if (!current || request !== generation) return;
         const vat = Number(data.vat);
         const rates = new Map<string, number>();
-        if (data.assigned && data.currency === "FJD" && vat > 0 && vat <= 100) {
+        if (data.currency === "FJD" && vat > 0 && vat <= 100) {
           for (const row of data.prices) if (Number.isFinite(row.net) && row.net > 0) rates.set(offerKey(row), row.net);
         }
         setResult({scope, vat, rates, assigned: data.assigned});
@@ -44,7 +50,7 @@ export function OfferPrices({ scope, salesEmail, children }: { scope: string; sa
     const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
     return () => { current = false; clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
   }, [scope]);
-  const book = scope && result?.scope === scope ? result : undefined;
+  const book = result?.scope === scope ? result : undefined;
   const message = "Hello Green Leaf, please review my business for trade access.\n\nCompany:\nContact name:\nWork email:\nPhone:\n";
   const contact = "mailto:" + salesEmail + "?subject=Trade%20login%20application&body=" + encodeURIComponent(message);
   return <PricesContext.Provider value={{book, contact, guest: !scope}}>{children}</PricesContext.Provider>;

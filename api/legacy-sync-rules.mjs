@@ -1,5 +1,5 @@
 const company = process.env.ERP_COMPANY || "Green Leaf Ltd";
-const greenLeaf = company.trim().toLowerCase() === "green leaf ltd";
+export const greenLeaf = company.trim().toLowerCase() === "green leaf ltd";
 
 export const legacySyncRules = {
   catalog: {
@@ -24,7 +24,8 @@ export const legacySyncRules = {
       excludedWarehousePattern: greenLeaf ? null : "showroom"
     },
     behavior: [
-      "disable products without a positive selling price",
+      greenLeaf ? "keep otherwise eligible items without a base rate available for quotation"
+        : "disable products without a positive selling price",
       "show complete selling packs using the largest free stock at one eligible company warehouse",
       greenLeaf ? "list only in-stock offers from the five eligible warehouses"
         : "exclude showroom warehouses from stock availability",

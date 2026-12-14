@@ -1,8 +1,24 @@
+import { readFileSync } from "node:fs";
+import { greenLeaf } from "./legacy-sync-rules.mjs";
 import { reviewedSpecSql } from "./reviewed-product-specs.mjs";
 import { imageReadySql, reviewedDescriptionMatchSql, reviewedDescriptionSql, reviewedImageSql } from "./catalog-verified-content.mjs";
 import { getErpPool } from "./erpnext-db.mjs";
 
 export { EXCLUDED_STOREFRONT_GROUPS } from "../src/lib/catalogNavigation.mjs";
+
+// Decision 4B, 2026-12-12 workbook, “Cookware details” rows marked only
+// “Product details needed”. A renamed SKU or a move to another group ends the exception.
+const cookwareSkus = JSON.parse(readFileSync(new URL("./cookware-description-exceptions.json", import.meta.url), "utf8"));
+if (cookwareSkus.length !== 120 || new Set(cookwareSkus).size !== 120 ||
+    !cookwareSkus.every(sku => typeof sku === "string" && /^[A-Za-z0-9._-]+$/.test(sku))) {
+  throw new Error("Invalid approved Cookware item codes");
+}
+// Use byte-exact comparisons even on ERP tables with case-insensitive collations.
+const approvedCookware = greenLeaf ? `(
+  HEX(i.item_group) = HEX('Cookware')
+  AND TRIM(IFNULL(i.item_name, '')) <> ''
+  AND HEX(i.name) IN (${cookwareSkus.map(sku => `HEX('${sku}')`).join(", ")})
+)` : "FALSE";
 
 let publicationSql;
 
@@ -57,8 +73,8 @@ export async function getCatalogPublicationSql() {
     descriptionReady,
     productReady: `
       (${imageReady})
-      AND IFNULL(price.price_list_rate, 0) > 0
-      AND ${descriptionReady}
+      AND price.item_code IS NOT NULL
+      AND (${descriptionReady} OR ${approvedCookware})
     `
   };
   return publicationSql;

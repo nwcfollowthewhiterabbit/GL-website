@@ -48,9 +48,10 @@ db.exec(`
     packing_unit REAL, valid_from TEXT, valid_upto TEXT, modified TEXT, docstatus INTEGER, selling INTEGER,
     customer TEXT, supplier TEXT, batch_no TEXT);
 `);
+db.exec("ALTER TABLE `tabItem Price` ADD COLUMN min_qty REAL DEFAULT 0");
 const sku = "UNVERIFIED";
 db.prepare("INSERT INTO \`tabItem\` VALUES (?, 'Other - 1/Case','Case','Case','General',NULL)").run(sku);
-db.prepare("INSERT INTO \`tabItem Price\` VALUES (?, 'Each','Standard Selling','FJD',10,0,NULL,NULL,'2026-11-18',0,1,NULL,NULL,NULL)").run(sku);
+db.prepare("INSERT INTO \`tabItem Price\` VALUES (?, 'Each','Standard Selling','FJD',10,0,NULL,NULL,'2026-11-18',0,1,NULL,NULL,NULL,0)").run(sku);
 const params = { priceList: "Standard Selling", currency: "FJD", priceDate: "2026-11-19" };
 async function offers(options = {}) {
   const query = await publicSellingUnitsSql(options);
@@ -74,12 +75,24 @@ assert.equal((await offers(enquiry)).length, 0);
 // full catalogue result for those SKUs (including the same priority rules).
 db.exec("UPDATE \`tabItem Price\` SET supplier = NULL, uom = 'Case' WHERE rowid = 1");
 db.exec("INSERT INTO \`tabItem\` SELECT 'SECOND', item_name, stock_uom, sales_uom, item_group, variant_of FROM \`tabItem\`");
-db.exec("INSERT INTO \`tabItem Price\` SELECT 'SECOND', uom, price_list, currency, price_list_rate, packing_unit, valid_from, valid_upto, modified, docstatus, selling, customer, supplier, batch_no FROM \`tabItem Price\`");
+db.exec("INSERT INTO \`tabItem Price\` SELECT 'SECOND', uom, price_list, currency, price_list_rate, packing_unit, valid_from, valid_upto, modified, docstatus, selling, customer, supplier, batch_no, min_qty FROM \`tabItem Price\`");
 const all = await offers();
 assert.equal(all.length, 2);
 const subset = db.prepare(await publicSellingUnitsSql({ skuCount: 2 }));
 assert.deepEqual(subset.all({ ...params, sku0: sku, sku1: "absent" }), all.filter(row => row.item_code === sku));
 assert.deepEqual(subset.all({ ...params, sku0: sku, sku1: "SECOND" }), all);
+db.exec("UPDATE `tabItem Price` SET min_qty = 5 WHERE item_code = 'SECOND'");
+assert.equal((await offers()).find(row => row.item_code === "SECOND").price_list_rate, 0);
+db.exec("UPDATE `tabItem Price` SET min_qty=0 WHERE item_code='SECOND'");
+db.exec("INSERT INTO `tabItem Price` VALUES ('SECOND','Case','Standard Selling','FJD',0,0,NULL,NULL,'2026-11-19',0,1,NULL,NULL,NULL,0)");
+assert.equal((await offers()).find(row => row.item_code === "SECOND").price_list_rate, 0);
+db.exec("DELETE FROM `tabItem Price` WHERE item_code = 'SECOND'");
+const noPrice = (await offers()).filter(row => row.item_code === "SECOND");
+assert.equal(noPrice.length, 1);
+assert.equal(noPrice[0].uom, "Case");
+assert.equal(noPrice[0].price_list_rate, 0);
+assert.equal(noPrice[0].conversion_factor, 1);
+assert.equal((await offers({exactSku:true})).length, 1);
 await pool.end();
 db.close();
 console.log("Verified case bindings, native master priority and quotation lines passed.");

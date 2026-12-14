@@ -145,7 +145,6 @@ export async function getWebsiteCatalogs() {
     `
       SELECT
         name,
-        modified,
         IFNULL(NULLIF(catalog_id, ''), name) AS catalog_id,
         IFNULL(title, '') AS title,
         IFNULL(description, '') AS description,
@@ -156,7 +155,7 @@ export async function getWebsiteCatalogs() {
       WHERE IFNULL(enabled, 1) = 1
         AND IFNULL(docstatus, 0) < 2
         AND IFNULL(file_url, '') <> ''
-      ORDER BY IFNULL(sort_order, 0), idx, creation
+      ORDER BY IFNULL(sort_order, 0), idx, creation, name
     `
   );
 

@@ -252,7 +252,7 @@ async function main() {
       mobile: false
     }, ".product-card");
     assert(mobile.productCards > 0 && desktop.productCards > 0, "Catalog has no product cards");
-    await waitForSelector(page.send, "#ideas a[download]");
+    await waitForSelector(page.send, "#ideas details[open] article a");
     const catalogueDownloadState = await page.send("Runtime.evaluate", {
       returnByValue: true,
       expression: `({
@@ -260,12 +260,16 @@ async function main() {
         paired: Array.from(document.querySelectorAll('#ideas article')).every(card => {
           const download = card.querySelector('a[download]');
           const view = card.querySelector('a[target="_blank"]:not([download])');
-          return download && view && download.href === view.href && view.protocol === "https:";
+          if (!view || view.protocol !== "https:" || !view.textContent.trim() || !card.querySelector('h3')?.textContent.trim()) return false;
+          if (decodeURIComponent(view.pathname).toLowerCase().endsWith('.pdf')) {
+            return download && download.href === view.href && download.textContent.trim();
+          }
+          return !download && card.querySelectorAll('a').length === 1;
         })
       })`
     });
     assert(catalogueDownloadState.result.result.value.navigation, "Browse for ideas navigation link missing");
-    assert(catalogueDownloadState.result.result.value.paired, "Catalogue links must view and download the same PDF");
+    assert(catalogueDownloadState.result.result.value.paired, "Catalogue links must open the ERP website or view and download the same PDF");
 
     const initialTheme = await page.send("Runtime.evaluate", {
       returnByValue: true,

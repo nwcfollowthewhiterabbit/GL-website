@@ -1,3 +1,4 @@
+import { greenLeaf } from "./legacy-sync-rules.mjs";
 import { getErpPool, hasCustomField } from "./erpnext-db.mjs";
 import { listDoc, readDoc } from "./erpnext-rest.mjs";
 import { documentIdentity, identitySql } from "./document-access.mjs";
@@ -29,6 +30,8 @@ export function matchRates(offers, rows) {
 }
 
 export async function tradeRates(customer, priceList, offers) {
+  const standard = customer === null;
+  if (standard && (!greenLeaf || priceList !== "Standard Selling")) return [];
   const [itemMode, groupMode] = await Promise.all([
     hasCustomField("Item", "website_price_mode_override"),
     hasCustomField("Item Group", "website_price_mode")
@@ -47,11 +50,11 @@ export async function tradeRates(customer, priceList, offers) {
         FROM \`tabItem Price\` ip
         JOIN \`tabItem\` i ON i.name = ip.item_code
         LEFT JOIN \`tabItem Group\` g ON g.name = i.item_group
-        JOIN \`tabCustomer\` c ON c.name = :customer AND BINARY c.name = BINARY :customer
-          AND c.disabled = 0 AND c.default_price_list = ip.price_list
+        ${standard ? "" : `JOIN \`tabCustomer\` c ON c.name = :customer AND BINARY c.name = BINARY :customer
+          AND c.disabled = 0 AND c.default_price_list = ip.price_list`}
         WHERE ip.item_code IN (${skuPlaceholders(batch.length)})
           AND ip.price_list = :priceList AND ip.currency = 'FJD' AND ip.selling = 1 AND ip.docstatus = 0
-          AND (IFNULL(ip.customer, '') = '' OR BINARY ip.customer = BINARY :customer)
+          AND (IFNULL(ip.customer, '') = '' ${standard ? "" : "OR BINARY ip.customer = BINARY :customer"})
           AND IFNULL(ip.supplier, '') = '' AND IFNULL(ip.batch_no, '') = '' AND IFNULL(ip.min_qty, 0) <= 1
           AND (ip.valid_from IS NULL OR ip.valid_from <= :priceDate)
           AND (ip.valid_upto IS NULL OR ip.valid_upto >= :priceDate)
@@ -80,10 +83,36 @@ async function readStandardVat() {
   return rows.length === 1 ? standardVat(await readDoc(dt, rows[0].name), company) : null;
 }
 
+let vatCache;
+function currentVat() {
+  if (!vatCache || Date.now() >= vatCache.until) {
+    vatCache = { until: Date.now() + 60000, value: readStandardVat().catch(error => {
+      vatCache = undefined;
+      throw error;
+    }) };
+  }
+  return vatCache.value;
+}
+
+// Only concurrent readers share a query. No persisted prices in the browse
+// snapshot, public CDN or browser storage. Never accept a list from the client.
+let publicRead;
+export async function publicPrices(snapshot) {
+  if (!greenLeaf) return { assigned: false, prices: [] };
+  if (!publicRead) {
+    publicRead = Promise.all([snapshot(), currentVat()]).then(async ([{ index }, vat]) => {
+      const prices = vat === null ? [] : await tradeRates(null, "Standard Selling", index.products);
+      return { assigned: false, currency: "FJD", vat, prices };
+    }).finally(() => { publicRead = undefined; });
+  }
+  return publicRead;
+}
+
 export async function accountPrices(session, snapshot) {
+  if (!documentIdentity(session)) return { assigned: false, prices: [] };
   const list = await assignedList(session);
-  if (!list) return { assigned: false, prices: [] };
-  const [{ index }, vat] = await Promise.all([snapshot(), readStandardVat()]);
+  if (!list) return publicPrices(snapshot);
+  const [{ index }, vat] = await Promise.all([snapshot(), currentVat()]);
   if (vat === null) return { assigned: true, prices: [] };
   const prices = await tradeRates(session.customer, list, index.products);
   return { assigned: true, currency: "FJD", vat, prices };

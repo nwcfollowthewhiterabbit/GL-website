@@ -4,11 +4,11 @@
 
 The standard catalog lists available packs at Shops 1, 2, 3, 8 and the Showroom. Stock already reserved is excluded. Made-to-order wood designs have their own collection. Select **Apply for a trade login** to open an email to Sales, fill in your business details and send it. Once Sales has linked your company and assigned a selling list, sign in with your work email. A website login alone does not grant a special rate.
 
-On priced items, check the selling unit, net rate and amount including standard VAT. The cart shows the total including VAT for the selected quantity. **Request a quote** means Sales needs to confirm the price. Add items to your cart and send your request as usual. There is no card charge. The WhatsApp shortcut opens a chat. On a product it prepares the name and item code for you to review before sending.
+Visitors see current Standard Selling prices from ERP. On priced items, check the selling unit, net rate and amount including standard VAT. The cart shows the total including VAT for the selected quantity. **Request a quote** means Sales needs to confirm the price. Add items to your cart and send your request as usual. There is no card charge. The WhatsApp shortcut opens a chat. On a product it prepares the name and item code for you to review before sending.
 
 ## Browse for ideas and matching items
 
-Open **Browse for ideas** in the catalog. Choose **View** to open the PDF or **Download PDF** to save it. Some external file hosts open a PDF viewer first. Use its download button in that case. In ERP, use **Website Catalog**, enter the brand in **Source Label** and supply a public HTTPS PDF link. Reuse the same label for every edition. The most recently updated enabled edition is shown. Disable obsolete editions.
+Open **Browse for ideas** in the catalog. Expand a category or search by brand, category or title. Use the button on each entry to open its link. PDF files also have a viewing link. In ERP, add an enabled **Website Catalog** record for each edition. Enter a title and use the format `Category: Crockery | Brand: Luzerne` in Description. Set Source Label to the button text, set File URL to the public HTTPS address and set Sort Order. Disable obsolete editions. Reopen the section to see current entries.
 
 Use **Website Related Product** in ERP to link items. The product page and the cart show available matches under **Pairs well with**. The cart skips items you already selected.
 

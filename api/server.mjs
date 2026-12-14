@@ -2,7 +2,7 @@ import cors from "cors";
 import { woodCollectionResponse, woodDetails, woodMedia } from "./wood-collection.mjs";
 import "dotenv/config";
 import express from "express";
-import { accountPrices } from "./trade-prices.mjs";
+import { accountPrices, publicPrices } from "./trade-prices.mjs";
 import { bannerImageHandler } from "./banner-image.mjs";
 import { createHash } from "node:crypto";
 import { cardPreviewsHandler } from "./catalog-card-previews.mjs";
@@ -304,6 +304,7 @@ app.get("/api/storefront/banners", async (_req, res) => {
 });
 
 app.get("/api/storefront/catalogs", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
     res.json(applyStorefrontFallbackPolicy(await getWebsiteCatalogs(), "catalogs"));
   } catch (error) {
@@ -523,6 +524,15 @@ for (const [kind, loader] of Object.entries({
     }
   });
 }
+
+app.get("/api/catalog/prices", catalogLimiter, async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.json(await publicPrices(readBrowseSnapshot));
+  } catch (error) {
+    serviceFailure(res, "catalog_prices_unavailable", error);
+  }
+});
 
 app.get("/api/account/prices", catalogLimiter, async (req, res) => {
   try {

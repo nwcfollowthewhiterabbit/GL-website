@@ -1,3 +1,4 @@
+import { greenLeaf } from "./legacy-sync-rules.mjs";
 import { getCatalogPublicationSql } from "./catalog-publication-rules.mjs";
 import { hasCustomField } from "./erpnext-db.mjs";
 
@@ -11,7 +12,7 @@ export function erpLocalDate(now = new Date(), timeZone = process.env.ERP_TIME_Z
 
 export function storePriceParams() {
   return {
-    priceList: process.env.DEFAULT_PRICE_LIST || "Standard Selling",
+    priceList: greenLeaf ? "Standard Selling" : process.env.DEFAULT_PRICE_LIST || "Standard Selling",
     currency: process.env.DEFAULT_CURRENCY || "FJD",
     priceDate: erpLocalDate()
   };
@@ -39,8 +40,41 @@ export function skuPlaceholders(count) {
 // Rank effective dates before edit times; equally current conflicting rates need ERP review.
 export async function publicSellingUnitsSql({ exactSku = false, skuCount = 0, groupPlaceholders = "", search = false, featured = false, requireImage = false, requireConversion = true } = {}) {
   const imageFilter = requireImage ? `AND (${(await getCatalogPublicationSql()).priceImageReady})` : "";
-  const customPriceList = await hasCustomField("Item Group", "website_price_list");
+  const customPriceList = !greenLeaf && await hasCustomField("Item Group", "website_price_list");
   const priceList = customPriceList ? "COALESCE(NULLIF(g.website_price_list, ''), :priceList)" : ":priceList";
+  const filter = `
+        ${exactSku ? "AND item.name = :exactSku" : ""}
+        ${skuCount ? `AND item.name IN (${skuPlaceholders(skuCount)})` : ""}
+        ${groupPlaceholders ? `AND item.item_group IN (${groupPlaceholders})` : ""}
+        ${search ? "AND (item.name LIKE :q OR item.item_name LIKE :q OR item.brand LIKE :q OR item.item_group LIKE :q OR item.description LIKE :q)" : ""}
+        ${featured ? "AND IFNULL(item.website_featured, 0) = 1" : ""}
+        ${imageFilter}`;
+  const eligible = `ip.price_list = ${priceList} AND ip.currency = :currency
+        AND ip.docstatus = 0 AND ip.selling = 1
+        AND IFNULL(ip.customer, '') = '' AND IFNULL(ip.supplier, '') = ''
+        AND IFNULL(ip.batch_no, '') = ''
+        ${greenLeaf ? "AND IFNULL(ip.min_qty, 0) <= 1" : ""}
+        AND (ip.valid_from IS NULL OR ip.valid_from <= :priceDate)
+        AND (ip.valid_upto IS NULL OR ip.valid_upto >= :priceDate)`;
+  // Only a missing base rate can create a stock-unit enquiry. A conflict,
+  // invalid pack or missing conversion on a priced item still needs review.
+  const quoteOnly = greenLeaf && requireConversion ? `
+    UNION ALL
+    SELECT item.name, item.stock_uom, :priceList, :currency, 1, 0, 1
+    FROM \`tabItem\` item
+    WHERE TRIM(IFNULL(item.stock_uom, '')) <> '' ${filter}
+      AND item.name NOT IN (
+        SELECT ranked.item_code FROM (
+          SELECT ip.item_code, ip.price_list_rate,
+            DENSE_RANK() OVER (
+              PARTITION BY ip.item_code, COALESCE(NULLIF(ip.uom, ''), item.stock_uom)
+              ORDER BY ip.valid_from DESC, ip.modified DESC
+            ) AS priority
+          FROM \`tabItem Price\` ip
+          JOIN \`tabItem\` item ON item.name = ip.item_code
+          WHERE ${eligible} ${filter}
+        ) ranked WHERE ranked.priority = 1 AND ranked.price_list_rate > 0
+      )` : "";
   const completeConversion = `COUNT(current_price.conversion_factor) = COUNT(*)
       AND MIN(current_price.conversion_factor) = MAX(current_price.conversion_factor)
       AND MIN(current_price.conversion_factor) > 0`;
@@ -66,18 +100,7 @@ export async function publicSellingUnitsSql({ exactSku = false, skuCount = 0, gr
       LEFT JOIN \`tabUOM Conversion Detail\` conv
         ON conv.parent = ip.item_code AND conv.parenttype = 'Item' AND conv.parentfield = 'uoms'
         AND conv.uom = ip.uom
-      WHERE ip.price_list = ${priceList} AND ip.currency = :currency
-        ${exactSku ? "AND ip.item_code = :exactSku" : ""}
-        ${skuCount ? `AND ip.item_code IN (${skuPlaceholders(skuCount)})` : ""}
-        ${groupPlaceholders ? `AND item.item_group IN (${groupPlaceholders})` : ""}
-        ${search ? "AND (item.name LIKE :q OR item.item_name LIKE :q OR item.brand LIKE :q OR item.item_group LIKE :q OR item.description LIKE :q)" : ""}
-        ${featured ? "AND IFNULL(item.website_featured, 0) = 1" : ""}
-        ${imageFilter}
-        AND ip.docstatus = 0 AND ip.selling = 1
-        AND IFNULL(ip.customer, '') = '' AND IFNULL(ip.supplier, '') = ''
-        AND IFNULL(ip.batch_no, '') = ''
-        AND (ip.valid_from IS NULL OR ip.valid_from <= :priceDate)
-        AND (ip.valid_upto IS NULL OR ip.valid_upto >= :priceDate)
+      WHERE ${eligible} ${filter}
     ) current_price
     WHERE current_price.priority = 1
     GROUP BY current_price.item_code, current_price.uom, current_price.price_list, current_price.currency
@@ -85,7 +108,8 @@ export async function publicSellingUnitsSql({ exactSku = false, skuCount = 0, gr
       AND MIN(current_price.price_list_rate) > 0
       AND MIN(current_price.packing_unit) = MAX(current_price.packing_unit)
       AND MAX(current_price.packing_unit) <= 1000
-      AND ${conversionCheck}`;
+      AND ${conversionCheck}
+    ${quoteOnly}`;
 }
 
 export async function publicPriceSummarySql() {

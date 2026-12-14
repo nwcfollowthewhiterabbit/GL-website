@@ -324,7 +324,7 @@ async function prepareQuoteRequest(payload, account) {
   // Re-read the current assignment and rates from ERP at submission. No price
   // or list supplied by the browser participates in this draft.
   const tradeList = validLines.length ? await assignedList(account) : null;
-  const reviewRates = [];
+  const reviewRates = tradeList ? [] : validLines.filter(line => !line.rate).map(line => line.item_code);
   if (tradeList) {
     const offers = validLines.map(line => ({
       sku: line.item_code, uom: line.uom,
@@ -388,7 +388,7 @@ async function prepareQuoteRequest(payload, account) {
     "Customer confirmed delivery or collection in Fiji. Sales must verify the location and contact details.",
     `Website quotation request: ${fulfillment.mode}`,
     "Sales review required. No online payment or confirmed Sales Order is created by this request.",
-    reviewRates.length ? "No matching trade price. Zero is a placeholder. Set a selling price before issue for " + reviewRates.join(", ") : "",
+    reviewRates.length ? "No matching selling price. Zero is a placeholder. Set a selling price before issue for " + reviewRates.join(", ") : "",
     "Sales will confirm availability, VAT, delivery and the final quotation with the customer.",
     ...validLines.filter(line => line.specification).map(line => line.item_code + " × " + line.qty + " " + line.uom + " — " + line.specification +
       (line.rate > 0 ? " Check the ERP base rate and any extras." : " Set a selling price before issue. Zero is a placeholder.")),
@@ -403,7 +403,7 @@ async function prepareQuoteRequest(payload, account) {
     company: process.env.ERP_COMPANY || DEFAULTS.company,
     transaction_date: quoteTransactionDate(),
     currency: process.env.DEFAULT_CURRENCY || "FJD",
-    selling_price_list: tradeList || process.env.DEFAULT_PRICE_LIST || DEFAULTS.priceList,
+    selling_price_list: tradeList || storePriceParams().priceList,
     order_type: "Sales",
     ignore_pricing_rule: 1,
     items: validLines.map((line) => ({
